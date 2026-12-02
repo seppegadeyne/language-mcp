@@ -49,4 +49,26 @@ describe('missing nl-zipf.tsv degrades gracefully (#183)', { timeout: 30000 }, (
     assert.match(body, /Voice consistency: OK/);
     await client.close();
   });
+
+  it('check_french_b1_text succeeds with a skipped-notice for fr-zipf.tsv', async () => {
+    const client = new Client({ name: 'nozipf-fr-test', version: '1.0.0' });
+    await client.connect(new StdioClientTransport({
+      command: process.execPath,
+      args: [path.join(brokenInstall, 'dist', 'cli.js')],
+      cwd: brokenInstall,
+      stderr: 'pipe',
+    }));
+    const result = await client.callTool({
+      name: 'check_french_b1_text',
+      arguments: { text: 'Afin de vous aider, nous procédons à la vérification de votre dossier.' },
+    });
+    assert.ok(!result.isError, `tool must not fail: ${JSON.stringify(result.content)}`);
+    const body = (result.content as Array<{ type: string; text?: string }>)
+      .filter(i => i.type === 'text').map(i => i.text).join('\n');
+    assert.match(body, /Word frequency: skipped \(assets\/frequency\/fr-zipf\.tsv not found/);
+    assert.match(body, /Readability:/);
+    assert.match(body, /Hidden verbs/);
+    assert.match(body, /Nominalization density/);
+    await client.close();
+  });
 });

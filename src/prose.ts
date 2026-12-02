@@ -63,6 +63,8 @@ const ABBREVIATIONS: Record<ProseLang, string[]> = {
     'tél', 'av', 'bd', 'fig', 'pp', 'vol', 'p.ex', 'c.-à-d', 'qqch', 'qqn',
     'max', 'min', 'réf', 'éd', 'cie', 'ets', 'sté', 'incl', 'excl', 'ca',
     'n.b', 'p.s', 'a.m', 'p.m', 'j.-c', 'e.g', 'i.e',
+    // Legal and reference abbreviations: p. ex., art. 5, al. 2, chap. 3, apr. J.-C.
+    'ex', 'chap', 'apr', 'boul', 's.a', 'bte', 'vs',
     // Not listed on purpose: "est" (ordinary verb) and single letters ("M."
     // is covered by the capital-initial rule below).
   ],
@@ -98,6 +100,9 @@ export function protectAbbreviations(text: string, lang: ProseLang = 'nl'): stri
     const re = new RegExp(`(^|[\\s(\u00a0[])(${escapeRe(ab)})\\.`, 'gi');
     t = t.replace(re, (_m, p1: string, p2: string) => `${p1}${p2.replace(/\./g, DOT)}${DOT}`);
   }
+  // French "l'art. 5": after an elision only when a number follows ("l'art." can end a sentence).
+  // p., art., al., no. are also words ("le pop art."): only before a number.
+  if (lang === 'fr') t = t.replace(/(^|[\s(\u00a0['’])(art|al|chap|ex|p|no)\.(?=[\s\u00a0]+(?:\d|ex[.\x00]))/gi, (_m, p1: string, p2: string) => `${p1}${p2}${DOT}`);
   // Single capital initials: "J. Jansen" — letter + dot + space + capital.
   t = t.replace(/(^|[\s(\u00a0[])([A-Z])\.(?=\s+[A-Z])/g, (_m, p1: string, p2: string) => `${p1}${p2}${DOT}`);
   // Ordinals and decimals: "3.5", "art. 5"? keep art.; decimals:
@@ -192,5 +197,8 @@ export function analyzeProse(
       words: wordTokens(stripped.slice(s.start, s.end).replace(new RegExp(DOT, 'g'), '.')),
     };
   });
-  return { sentences, paragraphs: splitParagraphs(stripped) };
+  // A leftover "sentence" without words (a stray abbreviation dot) would lower
+  // the average sentence length; French drops them (Dutch and English keep the
+  // calibrated behavior).
+  return { sentences: lang === 'fr' ? sentences.filter((s) => s.words.length > 0) : sentences, paragraphs: splitParagraphs(stripped) };
 }

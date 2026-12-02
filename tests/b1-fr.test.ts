@@ -265,10 +265,37 @@ describe('French passive proxy', () => {
     assert.ok(jobs.every((h) => h.confidence === 'low'));
   });
 
+  it('skips reflexive compound tenses (review round 3)', async () => {
+    const hits = await detect('Nous nous sommes trompés de date. Vous vous êtes connecté. Les prix se sont envolés. Ils se sont lavés. Je me suis inscrit. Nous ne nous sommes pas vus.');
+    assert.deepEqual(hits, []);
+    assert.deepEqual(await detect('Étant donné que tout va bien. Elle est redevenue calme. Il est issu de la ville.'), []);
+    const indirect = await detect('Les documents me sont transmis par la poste.');
+    assert.deepEqual(indirect.map((h) => h.participle), ['transmis']);
+  });
+
+  it('finds été after a negation and être after d\' (review round 3)', async () => {
+    const hits = await detect("Le colis n'a pas encore été envoyé. Il faut attendre avant d'être livré. La façade est repeinte.");
+    assert.deepEqual(hits.map((h) => `${h.aux}|${h.participle}`), ["n'a pas encore été|envoyé", "d'être|livré", 'est|repeinte']);
+  });
+
   it('does not flag être-compound tenses, reflexives, c\'est, or active sentences', async () => {
     const hits = await detect(
       "Il est arrivé hier. Elle est partie. Nous sommes venus. Elle s'est blessée. C'est fini. Nous installons des lignes de vie. L'été est chaud. C'est un été sec.",
     );
     assert.deepEqual(hits, []);
+  });
+});
+
+describe('French sentence splitter (review round 3)', () => {
+  const split = (t: string) => analyzeProse(t, 'fr').sentences.map((x) => x.text);
+  it('keeps legal and reference abbreviations inside the sentence', () => {
+    assert.equal(split('Prenez un document (p. ex. un passeport). Ensuite, attendez.').length, 2);
+    assert.equal(split("Selon l'art. 5, al. 2 de la loi, voir chap. 3. C'est de l'art. Fin.").length, 3);
+    assert.equal(split('Né en 52 apr. J.-C. à Rome. Il meurt.').length, 2);
+    // art. and p. are words too: only before a number they are abbreviations.
+    assert.equal(split('Il aime le pop art. Ensuite il part. Voir p. 12 et le no. 5. Fin.').length, 4);
+  });
+  it('drops sentences without words', () => {
+    assert.ok(analyzeProse('Voir . . . La suite.', 'fr').sentences.every((x) => x.words.length > 0));
   });
 });

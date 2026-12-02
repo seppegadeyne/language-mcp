@@ -35,7 +35,8 @@ describe('French tools over MCP (scrubbed env, source server)', { timeout: 12000
       args: ['--import', 'tsx', 'src/cli.ts'],
       cwd: path.resolve(__dirname, '..'),
       stderr: 'pipe',
-      env: { PATH: process.env.PATH, HOME: process.env.HOME },
+      // Deterministic: the optional Grammalecte lane has its own tests.
+      env: { PATH: process.env.PATH, HOME: process.env.HOME, LANGUAGE_MCP_GRAMMALECTE: 'off' },
     }));
   });
   after(async () => {
@@ -43,10 +44,10 @@ describe('French tools over MCP (scrubbed env, source server)', { timeout: 12000
     rmSync(dir, { recursive: true, force: true });
   });
 
-  it('registers the three French tools with the shared check parameters', async () => {
+  it('registers the four French tools with the shared check parameters', async () => {
     const tools = (await client.listTools()).tools;
     const names = tools.map((t) => t.name);
-    for (const n of ['check_french_text', 'check_french_b1_text', 'validate_french_word']) assert.ok(names.includes(n), n);
+    for (const n of ['check_french_text', 'check_french_b1_text', 'validate_french_word', 'get_french_word_details']) assert.ok(names.includes(n), n);
     const props = (n: string) => Object.keys((tools.find((t) => t.name === n)!.inputSchema as { properties: object }).properties).sort();
     const shared = ['end', 'expected_sha256', 'path', 'start', 'text'];
     for (const p of shared) assert.ok(props('check_french_text').includes(p), p);
@@ -73,7 +74,7 @@ describe('French tools over MCP (scrubbed env, source server)', { timeout: 12000
       const r = await spell("Nous installons des lignes de vie et des points d'ancrage conformes à la norme EN 795.");
       assert.ok(!r.isError);
       assert.match(r.text, /0 unknown words/);
-      assert.match(r.text, /OK: no unknown words found/);
+      assert.match(r.text, /OK: no unknown words or selected rule findings found/);
     });
 
     it('accepts elisions with straight and typographic apostrophes', async () => {

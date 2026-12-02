@@ -70,7 +70,7 @@ const PAR_WINDOW = 6;
 const ETRE_COMPOUND = new Set([
   'allé', 'venu', 'arrivé', 'parti', 'entré', 'sorti', 'monté', 'descendu',
   'né', 'mort', 'resté', 'tombé', 'devenu', 'revenu', 'retourné', 'rentré',
-  'décédé', 'parvenu', 'intervenu', 'survenu', 'passé', 'remonté', 'redescendu',
+  'décédé', 'parvenu', 'redevenu', 'accouru', 'issu', 'intervenu', 'survenu', 'passé', 'remonté', 'redescendu',
   'retombé', 'reparti', 'ressorti', 'éclos', 'décédé', 'apparu', 'disparu',
 ]);
 
@@ -84,7 +84,7 @@ const IRREGULAR = new Set([
   'admis', 'transmis', 'remis', 'commis', 'omis', 'vu', 'prévu', 'pourvu',
   'reçu', 'perçu', 'conçu', 'aperçu', 'connu', 'reconnu', 'tenu', 'obtenu',
   'contenu', 'maintenu', 'retenu', 'soutenu', 'voulu', 'dû', 'su', 'lu',
-  'bu', 'cru', 'vécu', 'résolu', 'joint', 'atteint', 'peint', 'éteint',
+  'bu', 'cru', 'vécu', 'résolu', 'joint', 'atteint', 'peint', 'repeint', 'éteint',
   'contraint', 'restreint', 'défait', 'refait', 'satisfait', 'interdit',
   'prédit', 'inscrit', 'décrit', 'prescrit', 'souscrit', 'transcrit',
   'acquis', 'requis', 'conquis', 'élu', 'relu', 'ému', 'assis', 'revu',
@@ -153,10 +153,30 @@ export function participleConfidenceFr(word: string, info: MorphInfo | undefined
   return null;
 }
 
+const REFLEXIVE = new Set(['se', 'me', 'te', "s'", "m'", "t'"]);
+
+/** se/me/te (optionally after ne) or a doubled nous/vous right before the auxiliary. */
+function isReflexiveBefore(words: Sentence['words'], i: number): boolean {
+  const w = (k: number) => (k >= 0 ? words[k].clean.toLowerCase().replace(/’/g, "'") : '');
+  let k = i - 1;
+  if (w(k) === 'ne' || w(k) === "n'") k--;
+  const p = w(k);
+  // me/te are reflexive only with the matching person (je me suis, tu t'es);
+  // "les documents me sont transmis" is a passive with an indirect object.
+  const aux = w(i);
+  if (/^(?:me|m')$/.test(p)) return /^(?:suis|étais|serai|serais|sois|fus|fusse)$/.test(aux);
+  if (/^(?:te|t')$/.test(p)) return /^(?:es|étais|seras|serais|sois|fus)$/.test(aux);
+  if (REFLEXIVE.has(p)) return true;
+  if (/^(?:nous|vous)$/.test(p) && w(k - 1) === p) return true;
+  // "Nous ne nous sommes pas": ne between the two pronouns.
+  if (/^(?:nous|vous)$/.test(p) && (w(k - 1) === 'ne' || w(k - 1) === "n'") && w(k - 2) === p) return true;
+  return false;
+}
+
 function normalizeAux(raw: string): string {
   let w = raw.toLowerCase().replace(/’/g, "'");
   if (/^[sc]'/.test(w)) return ''; // reflexive (s'est) and c'est
-  w = w.replace(/^(?:n|j|qu)'/, '');
+  w = w.replace(/^(?:n|j|qu|d)'/, '');
   const hy = w.indexOf('-');
   if (hy > 0 && PRONOUN_AFTER_HYPHEN.test(w.slice(hy + 1))) w = w.slice(0, hy);
   return w;
@@ -176,9 +196,20 @@ export async function detectPassivesFr(sentences: Sentence[]): Promise<PassiveHi
     for (let i = 0; i < words.length; i++) {
       const aux = normalizeAux(words[i].clean);
       const prev = i > 0 ? normalizeAux(words[i - 1].clean) : '';
-      // "été" is the participle of être: an auxiliary only after avoir.
-      const isAux = BE_AUX.has(aux) || (aux === 'été' && HAVE_AUX.has(prev));
+      // "été" is the participle of être: an auxiliary only after avoir, also
+      // with a negation or adverb in between (n'a pas encore été envoyé).
+      let haveAt = HAVE_AUX.has(prev) ? i - 1 : -1;
+      for (let k = i - 1, n = 0; haveAt < 0 && k >= 0 && n < BRIDGE_MAX && BRIDGE.has(words[k].clean.toLowerCase()); k--, n++) {
+        if (k > 0 && HAVE_AUX.has(normalizeAux(words[k - 1].clean))) haveAt = k - 1;
+      }
+      const haveBefore = haveAt >= 0;
+      const isAux = BE_AUX.has(aux) || (aux === 'été' && haveBefore);
       if (!isAux) continue;
+      // Reflexive compound tenses are not passive: nous nous sommes trompés,
+      // vous vous êtes connecté, les prix se sont envolés.
+      if (aux !== 'été' && isReflexiveBefore(words, i)) continue;
+      // "étant donné (que)" is a fixed conjunction, not a passive.
+      if (aux === 'étant' && /^donnée?s?$/.test(words[i + 1]?.clean ?? '')) continue;
 
       let participle: string | null = null;
       let pIndex = -1;
@@ -203,7 +234,7 @@ export async function detectPassivesFr(sentences: Sentence[]): Promise<PassiveHi
         index: s.start,
         sentenceText: s.text,
         // "ont été contrôlées": show the avoir form that carries été.
-        aux: aux === 'été' ? `${words[i - 1].raw} ${words[i].raw}` : words[i].raw,
+        aux: aux === 'été' ? words.slice(haveAt, i + 1).map((x) => x.raw).join(' ') : words[i].raw,
         participle,
         withPar: after.some((x) => x.clean === 'par'),
         confidence,

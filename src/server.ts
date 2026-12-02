@@ -1,7 +1,7 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { z } from 'zod';
-import { dictAvailable, hunspellWords, type HunspellResult } from './hunspell.js';
+import { dictAvailable, hunspellCheck, hunspellWords, SUGGESTION_LIMIT, type HunspellResult } from './hunspell.js';
 import { MolexClient } from './molex.js';
 import { extractWords, scanWords, MAX_SPELL_WORDS, type Token } from './tokenize.js';
 import { findBritticisms } from './britticisms.js';
@@ -9,9 +9,13 @@ import { findDutchSpellingIssues } from './dutch-spelling.js';
 import { analyzeProse, wordTokens } from './prose.js';
 import { bandTarget, computeReadability, fleschDoumaBand, fleschReadingEaseBand } from './readability.js';
 import { findB1Hits, findNominalizations, analyzeVoice } from './b1rules.js';
-import { getDutchZipf, frequencyTableAvailable } from './frequency.js';
+import { getZipf, frequencyTableAvailable, stripFrenchElision, type FrequencyLang } from './frequency.js';
 import { suggestSynonyms } from './synonyms.js';
 import { findB1HitsEn, findNominalizationsEn, analyzeAddressEn } from './b1rules-en.js';
+import { findB1HitsFr, findNominalizationsFr, findReaderRefsFr } from './b1rules-fr.js';
+import { findFrenchSpellingIssues } from './french-spelling.js';
+import { findFrenchGrammarIssues } from './grammar-fr.js';
+import { formatFrenchWordDetails, formatWiktionaryFr, frenchLexiconAvailable, frenchLexiconError, lookupFrenchWord, lookupWiktionaryFr } from './lexicon-fr.js';
 import { detectPassives } from './passive.js';
 import { detectPassivesEn } from './passive-en.js';
 import { detectPassivesFr } from './passive-fr.js';
@@ -21,7 +25,7 @@ import { inputErrorResult, resolveInput, sourceSchema, type SourceArgs } from '.
 const molex = new MolexClient();
 
 const server = new McpServer(
-  { name: 'language-mcp', version: '0.11.1' },
+  { name: 'language-mcp', version: '0.12.0' },
   { capabilities: { tools: {} } }
 );
 
@@ -49,7 +53,7 @@ server.tool(
   withInput(async ({ text, protected_terms }) => {
     const { tokens, truncatedAt, protectedSkipped, isProtected } = spellTokens(text, protected_terms, 'en_US');
     const words = tokens.map((t) => t.clean);
-    const results = await hunspellWords(words, 'en_US');
+    const { results, suggestionsOmitted } = await hunspellCheck(words, 'en_US');
 
     const flagged = unknownWords(tokens, results);
 
@@ -81,7 +85,7 @@ server.tool(
     if (britts.length === 0 && flagged.length === 0) {
       lines.push('OK: no typos, no British forms found.');
     }
-    return spellLimitNote(lines, truncatedAt);
+    return spellLimitNote(lines, truncatedAt, suggestionsOmitted);
   })
 );
 
@@ -101,7 +105,7 @@ server.tool(
   withInput(async ({ text, protected_terms }) => {
     const { tokens, truncatedAt, protectedSkipped } = spellTokens(text, protected_terms, 'nl');
     const words = tokens.map((t) => t.clean);
-    const results = await hunspellWords(words);
+    const { results, suggestionsOmitted } = await hunspellCheck(words, 'nl');
     const flagged = unknownWords(tokens, results);
 
     const rules = findDutchSpellingIssues(text, { protectedTerms: protected_terms });
@@ -125,15 +129,8 @@ server.tool(
         lines.push(`- ${f.word}${cnt} → ${sug} (position ${f.first_index})`);
       }
     }
-    if (rules.length > 0) {
-      lines.push('Rule-based spelling findings:');
-      for (const hit of rules) {
-        lines.push(`- [${hit.ruleId}] "${hit.matched}" → "${hit.suggestion}" (position ${hit.index}, end ${hit.end}; ${hit.confidence} confidence)`);
-        lines.push(`  ${hit.explanation}`);
-        lines.push(`  Source: ${hit.source.url} (${hit.source.name}, ${hit.source.rule}; checked ${hit.source.checked})`);
-      }
-    }
-    return spellLimitNote(lines, truncatedAt);
+    ruleLines(lines, rules);
+    return spellLimitNote(lines, truncatedAt, suggestionsOmitted);
   })
 );
 
@@ -232,46 +229,7 @@ server.tool(
         plainLines(lines, idioms, 'Idioms (consider plain phrasing for NT2 readers):');
       }
 
-      // Word-frequency layer (Zipf, OpenSubtitles2018 top-50k table).
-      // Known-but-rare words get flagged; unknown words are never flagged
-      // (compounds and names dominate the unknown set — precision first).
-      // A missing table skips the layer with a notice instead of failing
-      // the whole check (regression: ENOENT crash, moonshot #183).
-      const zipfMax = rare_word_zipf_max ?? 3;
-      if (!frequencyTableAvailable()) {
-        lines.push('');
-        lines.push(`Word frequency: skipped (assets/frequency/nl-zipf.tsv not found in this install).`);
-      } else {
-      const seenRare = new Map<string, { zipf: number; index: number; count: number }>();
-      let knownWords = 0;
-      for (const tok of extractWords(text, Number.POSITIVE_INFINITY)) {
-        const zipf = getDutchZipf(tok.clean);
-        if (zipf === null) continue;
-        knownWords++;
-        if (zipf >= zipfMax) continue;
-        const key = tok.clean.toLowerCase();
-        const prev = seenRare.get(key);
-        if (prev) prev.count++;
-        else seenRare.set(key, { zipf, index: tok.index, count: 1 });
-      }
-      const rareList = [...seenRare.entries()].sort((a, b) => a[1].zipf - b[1].zipf);
-      lines.push('');
-      lines.push(`Word frequency (Zipf, OpenSubtitles2018 — spoken-language bias, top 50k table):`);
-      if (rareList.length === 0) {
-        lines.push(`- No rare words below Zipf ${zipfMax}.`);
-      } else {
-        for (const [word, info] of rareList.slice(0, 20)) {
-          const syn = suggestSynonyms(word);
-          const tail = syn
-            ? `rare word, try: ${syn.suggestions.join(', ')}`
-            : 'rare word, consider a plain alternative';
-          lines.push(`- "${word}" (Zipf ${info.zipf.toFixed(1)}, ${info.count}x, position ${info.index}) — ${tail}`);
-        }
-        if (rareList.length > 20) lines.push(`- ...and ${rareList.length - 20} more`);
-      }
-      lines.push(`- Rare words: ${rareList.length} (${knownWords > 0 ? Math.round((rareList.length / knownWords) * 100) : 0}% of known words; ${knownWords} in table)`);
-      lines.push(`- Synonym suggestions: Open Dutch WordNet (CC BY-SA), only shown when clearly more frequent`);
-      }
+      rareWordLines(lines, text, 'nl', rare_word_zipf_max ?? 3);
 
       lines.push('');
       lines.push(`Nominalization density: ${nomReport.per100} per 100 words${nomReport.per100 > 8 ? ' (high — prefer verbs over nouns)' : ''}`);
@@ -447,6 +405,20 @@ function spellTokens(text: string, protectedTerms: string[] | undefined, lang: '
   let protectedSkipped = 0;
   const kept = tokens.filter((t) => {
     if (lang === 'fr' && /^(?:[cdjlmnst]|qu|jusqu|lorsqu|puisqu|quoiqu)['’]\p{Lu}[\p{Lu}\d]+$/u.test(t.clean)) return false;
+    // French ordinal suffix after digits (1er, 2es, 3ème): the tokenizer drops
+    // the digits; findFrenchSpellingIssues reports nonstandard endings.
+    if (lang === 'fr' && t.index > 0 && /\d/.test(text[t.index - 1])
+      && /^(?:er|re|ers|res|es|d|de|ds|des|i?[eèé]mes?|[eè]res?|iers?)$/i.test(t.clean)) return false;
+    if (lang === 'fr') {
+      const end = t.index + t.word.length;
+      // Roman ordinals (XXème, Vème, IIIe): the rule layer reports the suffix.
+      if (/^(?:[IVXLC]{2,}(?:i?[eèé]mes?|es?|ers?|res?)|[IVXLC]i?[eèé]mes?)$/.test(t.clean)) return false;
+      // HTML entities (&nbsp;, &eacute;) are markup, not words.
+      if (text[t.index - 1] === '&' && text[end] === ';') return false;
+      // Inclusive writing with a middle dot (auteur·rice·s, tou·te·s): the parts
+      // around the dot are not separate words.
+      if (text[t.index - 1] === '·' || text[end] === '·') return false;
+    }
     if (isProtected(t.index, t.index + t.word.length)) {
       protectedSkipped++;
       return false;
@@ -461,26 +433,42 @@ function spellTokens(text: string, protectedTerms: string[] | undefined, lang: '
  */
 server.tool(
   'check_french_text',
-  'Spell-check French text locally with hunspell and the Dicollecte/Grammalecte French dictionary ("toutes variantes": both the traditional and the 1990 reform spellings are accepted). Returns unknown words with suggestions and positions. Elisions (l\'ancrage, d\'un, qu\'il, aujourd\'hui) are checked with straight and typographic apostrophes; hyphenated words and non-breaking spaces before ; : ? ! do not cause false flags. Not a grammar checker: agreement, conjugation, and the choice between valid words are not checked. Mark brand or product names with protected_terms. Use for French pages, blogs, and copy.',
+  'Spell-check French text locally with hunspell and the Dicollecte/Grammalecte French dictionary ("toutes variantes": both the traditional and the 1990 reform spellings are accepted), plus selected rules that a word check cannot see: missing elisions (que il, si il, je ai), hyphenated locutions (c\'est-à-dire, ci-dessus, celui-ci, eux-mêmes, rendez-vous), capitalized months and weekdays in dates, ordinal abbreviations (2e, not 2ème), etc. punctuation, the euphonic t (y a-t-il), vis-à-vis, est-ce que, quel que soit, en termes de, elisions before a mute h and wrong elisions before an aspirated h (l\'haricot), a capital À, and spacing before : ; ! ? and inside « » (by default following the text\'s own convention for each sign). Returns unknown words with suggestions and rule findings with rule IDs, explanations, confidence, positions, and sources (OQLF, Clés de la rédaction, Académie française). Elisions (l\'ancrage, d\'un, aujourd\'hui) are checked with straight and typographic apostrophes. Grammar (agreement, participles, conjugation, a/à and similar confusions) is checked only when Grammalecte is installed locally (optional external process); the report\'s Grammar line says whether it ran. Mark brand or product names with protected_terms. Use for French pages, blogs, and copy.',
   {
     text: z.string().optional().describe('The French text to check (or pass path)'),
     ...sourceSchema,
     context: z.string().optional().describe('Optional label, e.g. "page À propos"'),
-    protected_terms: PROTECTED_TERMS_SCHEMA.describe('Case-sensitive names or titles whose words are not reported as unknown (up to 100; horizontal whitespace may vary).'),
+    protected_terms: PROTECTED_TERMS_SCHEMA.describe('Case-sensitive names or titles (up to 100; horizontal whitespace may vary). Words inside an occurrence are not reported as unknown and the rule layer skips it.'),
+    grammar: z.enum(['auto', 'off']).optional().describe('Grammar findings from a locally installed Grammalecte (GPL-3.0, run as a separate process; found via LANGUAGE_MCP_GRAMMALECTE_DIR or ~/.local/share/grammalecte/<version>): "auto" (default; used when installed, otherwise the report says it is not available) or "off"'),
+    punctuation_spacing: z.enum(['auto', 'france', 'quebec', 'off']).optional().describe('Spacing before : ; ! ? and inside « »: "auto" (default; follows the text\'s own convention and reports only glued marks, guillemets included, in a text that mostly spaces them), "france" (France/Belgium norm: a non-breaking space before all four signs), "quebec" (OQLF: only before the colon), or "off"'),
   },
-  withInput(async ({ text, context, protected_terms }) => {
+  withInput(async ({ text, context, protected_terms, punctuation_spacing, grammar = 'auto' }) => {
     if (!dictAvailable('fr')) return { content: [{ type: 'text', text: FRENCH_DICT_MISSING }], isError: true };
     const { tokens, truncatedAt, protectedSkipped } = spellTokens(text, protected_terms, 'fr');
-    const results = await hunspellWords(tokens.map((t) => t.clean), 'fr');
+    const [{ results, suggestionsOmitted }, gram] = await Promise.all([
+      hunspellCheck(tokens.map((t) => t.clean), 'fr'),
+      grammar === 'off' ? null : findFrenchGrammarIssues(text, { protectedTerms: protected_terms }),
+    ]);
     const flagged = unknownWords(tokens, results);
+    const rules = findFrenchSpellingIssues(text, { protectedTerms: protected_terms, punctuationSpacing: punctuation_spacing });
+    // Our own rules explain a span first; drop grammar findings that overlap them.
+    const grammarIssues = (gram?.issues ?? []).filter((g) => !rules.some((r) => g.index < r.end && r.index < g.end));
     const lines: string[] = [
       `French spell check (hunspell, Dicollecte "toutes variantes" dictionary, local)`,
     ];
     if (context) lines.push(`Context: ${context}`);
     lines.push(`${tokens.length} words checked, ${flagged.length} unknown words.`);
+    lines.push(`${rules.length} rule findings (selected patterns; review before changing text; punctuation spacing: ${punctuation_spacing ?? 'auto'}).`);
+    if (!gram) lines.push('Grammar: off.');
+    else if (gram.status === 'ok') lines.push(`Grammar: Grammalecte ${gram.version} (GPL-3.0, external process; agreement, participles, conjugation, confusions, moods), ${grammarIssues.length} findings.`);
+    else if (gram.status === 'unavailable') lines.push(`Grammar: not checked (${gram.detail}${/=off/.test(gram.detail ?? '') ? '' : '; install Grammalecte under ~/.local/share/grammalecte/<version> or set LANGUAGE_MCP_GRAMMALECTE_DIR'}).`);
+    else lines.push(`Grammar: not checked (Grammalecte error: ${gram.detail}).`);
     if (protectedSkipped > 0) lines.push(`${protectedSkipped} words skipped inside protected terms.`);
+    const grammarNote = gram?.status === 'ok' ? '' : ' (Grammar and agreement are not checked.)';
     if (flagged.length === 0) {
-      lines.push('OK: no unknown words found. (Spelling only: grammar and agreement are not checked.)');
+      lines.push(rules.length === 0 && grammarIssues.length === 0
+        ? `OK: no unknown words or selected rule findings found.${grammarNote}`
+        : `No unknown words found.${grammarNote}`);
     } else {
       lines.push('Potential spelling errors (suggestions = closest corrections):');
       for (const f of flagged) {
@@ -489,7 +477,11 @@ server.tool(
         lines.push(`- ${f.word}${cnt} → ${sug} (position ${f.first_index})`);
       }
     }
-    return spellLimitNote(lines, truncatedAt);
+    ruleLines(lines, rules);
+    // A long sloppy text can give a thousand Grammalecte hits; keep the report readable.
+    ruleLines(lines, grammarIssues.slice(0, GRAMMAR_LIMIT), 'Grammar findings (Grammalecte; review hints, not verdicts):');
+    if (grammarIssues.length > GRAMMAR_LIMIT) lines.push(`- ...and ${grammarIssues.length - GRAMMAR_LIMIT} more grammar findings (check the text in ranges to see them).`);
+    return spellLimitNote(lines, truncatedAt, suggestionsOmitted);
   })
 );
 
@@ -499,7 +491,7 @@ server.tool(
  */
 server.tool(
   'check_french_b1_text',
-  'Check French text for B1-level plain-language proxies: readability (Kandel & Moles 1958, the French adaptation of Flesch Reading Ease), sentence and paragraph length, passive voice (être + past participle; precision first), and address-form consistency (voice "vous" by default: reports tu/toi/te/ton/ta/tes/tien forms, or the reverse for voice "tu"). These are deterministic proxies, not a validated B1 verdict. Local (hunspell fr); no network. Use together with check_french_text (spelling) for complete language review.',
+  'Check French text for B1-level plain-language proxies: readability (Kandel & Moles 1958, the French adaptation of Flesch Reading Ease), sentence and paragraph length, passive voice (être + past participle; precision first), administrative jargon and buzzwords and wordy phrases with plain replacements, hidden verbs (procéder à la vérification -> vérifier), filler words, idioms, rare-word flags from a Zipf frequency table (OpenSubtitles2018 top 50k, spoken-language bias), nominalization density, third-person references to the reader, and address-form consistency (voice "vous" by default: reports tu/toi/te/ton/ta/tes/tien forms, or the reverse for voice "tu"). These are deterministic proxies, not a validated B1 verdict. Local (hunspell fr); no network. Use together with check_french_text (spelling) for complete language review.',
   {
     text: z.string().optional().describe('The French text to check (or pass path)'),
     ...sourceSchema,
@@ -509,8 +501,9 @@ server.tool(
     max_para_words: z.number().int().positive().optional().describe('Flag paragraphs above this many words (default 150)'),
     kandel_moles_min: z.number().min(0).max(100).optional().describe('Minimum Kandel & Moles score for the B1 band (default 60)'),
     voice: z.enum(['vous', 'tu']).optional().describe('Expected address form (default vous)'),
+    rare_word_zipf_max: z.number().optional().describe('Flag known words with a Zipf frequency below this value as rare/difficult (default 3). Zipf table: top 50k French forms from OpenSubtitles2018 (spoken-language bias); unknown words are never flagged.'),
   },
-  withInput(async ({ text, context, max_sentence_words, warn_sentence_words, max_para_words, kandel_moles_min, voice = 'vous' }) => {
+  withInput(async ({ text, context, max_sentence_words, warn_sentence_words, max_para_words, kandel_moles_min, voice = 'vous', rare_word_zipf_max }) => {
     try {
       const { sentences, paragraphs } = analyzeProse(text, 'fr');
       const paraWordCounts = paragraphs.map((p) => wordTokens(p.text).length);
@@ -520,6 +513,9 @@ server.tool(
         maxParaWords: max_para_words,
       }, 'fr');
       const voiceReport = analyzeVoiceFr(text, voice);
+      const hits = findB1HitsFr(text);
+      const nomReport = findNominalizationsFr(text, stats.wordCount);
+      const readerReport = findReaderRefsFr(text);
       const dictOk = dictAvailable('fr');
       const passives = dictOk ? await detectPassivesFr(sentences) : [];
 
@@ -565,6 +561,44 @@ server.tool(
         if (passives.length > 15) lines.push(`- ...and ${passives.length - 15} more`);
       }
 
+      const byCat = (c: string) => hits.filter((h) => h.category === c);
+      lines.push('');
+      lines.push(`Jargon and buzzwords (plain alternatives):`);
+      const jargon = byCat('jargon');
+      if (jargon.length === 0) {
+        lines.push(`- None found.`);
+      } else {
+        for (const h of jargon.slice(0, 20)) {
+          lines.push(`- "${h.matched}" → ${h.plain} (position ${h.index})${h.note ? ` — ${h.note}` : ''}`);
+        }
+        if (jargon.length > 20) lines.push(`- ...and ${jargon.length - 20} more`);
+      }
+      const wordy = byCat('wordy');
+      if (wordy.length > 0) plainLines(lines, wordy, 'Wordy phrases:');
+      const hidden = byCat('hidden-verb');
+      if (hidden.length > 0) plainLines(lines, hidden, 'Hidden verbs (use the verb, not the noun):');
+      const fillers = byCat('filler');
+      if (fillers.length > 0) plainLines(lines, fillers, 'Filler words:');
+      const idioms = byCat('idiom');
+      if (idioms.length > 0) plainLines(lines, idioms, 'Idioms and metaphors (consider plain phrasing for readers of French as a second language):');
+
+      rareWordLines(lines, text, 'fr', rare_word_zipf_max ?? 3);
+
+      lines.push('');
+      // 5: about the 90th percentile of 155 French web and Wikipedia texts (2026-12-01).
+      lines.push(`Nominalization density: ${nomReport.per100} per 100 words${nomReport.per100 > 5 ? ' (high — prefer verbs over nouns)' : ''} (-tion, -sion, -ance, -ence, -ité; -ment only after a determiner)`);
+      if (nomReport.top.length > 0) {
+        lines.push(`  Top: ${nomReport.top.map((t) => `${t.word} (${t.count}x)`).join(', ')}`);
+      }
+
+      lines.push('');
+      if (readerReport.readerRefs > 0) {
+        const refs = readerReport.readerTop.map((r) => `${r.word} (${r.count}x)`).join(', ');
+        lines.push(`Reader address: third-person references to the reader ${readerReport.readerRefs}x (first at position ${readerReport.readerFirstIndex}): ${refs} — address the reader as "${voice}" where they are the audience.`);
+      } else {
+        lines.push(`Reader address: no third-person references to the reader found.`);
+      }
+
       lines.push('');
       const quoted = voiceReport.quotedIgnored > 0 ? ` (${voiceReport.quotedIgnored} more inside quotations, not counted)` : '';
       const forms = (top: Array<{ word: string; count: number }>) => top.map((t) => `${t.word} (${t.count}x)`).join(', ');
@@ -599,6 +633,10 @@ server.tool(
 type CheckResult = { content: Array<{ type: 'text'; text: string }>; isError?: boolean };
 
 /** validate_*_word with an empty or blank word: hunspell would answer with zero blocks. */
+const MULTI_WORD: CheckResult = {
+  content: [{ type: 'text', text: 'Input error: pass a single word; use the check_*_text tools for phrases and sentences.' }],
+  isError: true,
+};
 const EMPTY_WORD: CheckResult = { content: [{ type: 'text', text: 'Input error: word is empty or has no letters; pass a single word.' }], isError: true };
 
 /**
@@ -631,7 +669,8 @@ function withInput<A extends SourceArgs>(
  * Fail closed when the spell check hit its word cap: the partial report is
  * kept, but the result is an error so no caller can count it as full coverage.
  */
-function spellLimitNote(lines: string[], truncatedAt: number | null): CheckResult {
+function spellLimitNote(lines: string[], truncatedAt: number | null, suggestionsOmitted = 0): CheckResult {
+  if (suggestionsOmitted > 0) lines.push(`Suggestions were computed for the first ${SUGGESTION_LIMIT} unknown words only; ${suggestionsOmitted} more are listed without suggestions.`);
   if (truncatedAt === null) return { content: [{ type: 'text', text: lines.join('\n') }] };
   lines.splice(1, 0, `INCOMPLETE: spelling stopped after ${MAX_SPELL_WORDS} words; text from position ${truncatedAt} on was NOT spell-checked. Split the input into ranges and check each one.`);
   return { content: [{ type: 'text', text: lines.join('\n') }], isError: true };
@@ -648,6 +687,89 @@ function unknownWords(tokens: Token[], results: Map<string, HunspellResult>) {
     seen.set(t.clean, entry);
   }
   return [...seen.values()].sort((a, b) => b.count - a.count || a.word.localeCompare(b.word));
+}
+
+/**
+ * Word-frequency layer (Zipf, OpenSubtitles2018 top-50k table), shared by the
+ * Dutch and French B1 tools. Known-but-rare words get flagged; unknown words
+ * are never flagged (compounds and names dominate the unknown set — precision
+ * first). A missing table skips the layer with a notice instead of failing
+ * the whole check (regression: ENOENT crash, moonshot #183). Synonym
+ * suggestions exist for Dutch only (Open Dutch WordNet).
+ */
+// Religion, ethnicity, and nationality words: a sense-blind thesaurus hint here can offend.
+const FR_NO_HINT = /^(?:islam|musulm|juif|juive|judaï|chrétien|catholi|protestant|arabe|noir|nègre|blanc|asiat|africain|gitan|rom$|tzigane|homosex|gay|lesbien|handicap)/;
+
+/** Thesaurus hints that share a part of speech with the word in LeXiK. */
+function frenchSynonyms(word: string): ReturnType<typeof suggestSynonyms> {
+  if (FR_NO_HINT.test(word)) return null;
+  const syn = suggestSynonyms(word, 6, 0.5, 'fr');
+  if (!syn) return null;
+  const pos = new Set(lookupFrenchWord(word).map((e) => e.upos));
+  const kept = syn.suggestions.filter((s) => {
+    if (FR_NO_HINT.test(s)) return false;
+    const sp = lookupFrenchWord(s).map((e) => e.upos);
+    return pos.size === 0 || sp.length === 0 || sp.some((p) => pos.has(p));
+  }).slice(0, 2);
+  return kept.length > 0 ? { ...syn, suggestions: kept } : null;
+}
+
+function rareWordLines(lines: string[], text: string, lang: FrequencyLang, zipfMax: number): void {
+  if (!frequencyTableAvailable(lang)) {
+    lines.push('');
+    lines.push(`Word frequency: skipped (assets/frequency/${lang}-zipf.tsv not found in this install).`);
+    return;
+  }
+  const seenRare = new Map<string, { zipf: number; index: number; count: number }>();
+  let knownWords = 0;
+  for (const tok of extractWords(text, Number.POSITIVE_INFINITY)) {
+    let zipf = getZipf(tok.clean, lang);
+    if (zipf === null) continue;
+    knownWords++;
+    // French: a rare form of a common lemma is not rare (cliquez -> cliquer, générales -> général).
+    if (lang === 'fr' && zipf < zipfMax) {
+      for (const e of lookupFrenchWord(stripFrenchElision(tok.clean))) zipf = Math.max(zipf, getZipf(e.lemma, 'fr') ?? 0);
+    }
+    if (zipf >= zipfMax) continue;
+    // French: report the word without its elided clitic (l'ancrage -> ancrage).
+    const key = (lang === 'fr' ? stripFrenchElision(tok.clean) : tok.clean).toLowerCase();
+    const prev = seenRare.get(key);
+    if (prev) prev.count++;
+    else seenRare.set(key, { zipf, index: tok.index, count: 1 });
+  }
+  const rareList = [...seenRare.entries()].sort((a, b) => a[1].zipf - b[1].zipf);
+  lines.push('');
+  lines.push(`Word frequency (Zipf, OpenSubtitles2018 — spoken-language bias, top 50k table):`);
+  if (rareList.length === 0) {
+    lines.push(`- No rare words below Zipf ${zipfMax}.`);
+  } else {
+    for (const [word, info] of rareList.slice(0, 20)) {
+      const syn = lang === 'nl' ? suggestSynonyms(word, 3, 0.5, lang) : frenchSynonyms(word);
+      const tail = !syn
+        ? 'rare word, consider a plain alternative'
+        : lang === 'nl'
+          ? `rare word, try: ${syn.suggestions.join(', ')}`
+          : `rare word, thesaurus hint (check the meaning): ${syn.suggestions.join(', ')}`;
+      lines.push(`- "${word}" (Zipf ${info.zipf.toFixed(1)}, ${info.count}x, position ${info.index}) — ${tail}`);
+    }
+    if (rareList.length > 20) lines.push(`- ...and ${rareList.length - 20} more`);
+  }
+  lines.push(`- Rare words: ${rareList.length} (${knownWords > 0 ? Math.round((rareList.length / knownWords) * 100) : 0}% of known words; ${knownWords} in table)`);
+  if (lang === 'nl') lines.push(`- Synonym suggestions: Open Dutch WordNet (CC BY-SA), only shown when clearly more frequent`);
+  else lines.push(`- Synonym hints: Dicollecte thesaurus (LGPL), loose and sense-blind, only shown when clearly more frequent`);
+}
+
+/** Rule findings block, same format for every spelling tool with a rule layer. */
+const GRAMMAR_LIMIT = 100;
+
+function ruleLines(lines: string[], rules: ReturnType<typeof findDutchSpellingIssues>, header = 'Rule-based spelling findings:'): void {
+  if (rules.length === 0) return;
+  lines.push(header);
+  for (const hit of rules) {
+    lines.push(`- [${hit.ruleId}] "${hit.matched}" → "${hit.suggestion}" (position ${hit.index}, end ${hit.end}; ${hit.confidence} confidence)`);
+    lines.push(`  ${hit.explanation}`);
+    lines.push(`  Source: ${hit.source.url} (${hit.source.name}, ${hit.source.rule}; checked ${hit.source.checked})`);
+  }
 }
 
 function truncate(s: string, n: number): string {
@@ -729,6 +851,7 @@ server.tool(
   async ({ word }) => {
     const clean = word.trim();
     if (!/\p{L}/u.test(clean)) return EMPTY_WORD;
+    if (/[\s,;:/|]/u.test(clean)) return MULTI_WORD;
     const britts = findBritticisms(clean);
     const results = await hunspellWords([clean], 'en_US');
     const r = results.get(clean);
@@ -760,6 +883,7 @@ server.tool(
   async ({ word }) => {
     const clean = word.trim();
     if (!/\p{L}/u.test(clean)) return EMPTY_WORD;
+    if (/[\s,;:/|]/u.test(clean)) return MULTI_WORD;
     const results = await hunspellWords([clean]);
     const r = results.get(clean);
     if (!r) {
@@ -770,6 +894,28 @@ server.tool(
     }
     const sug = r.suggestions.length ? r.suggestions.join(', ') : '(no suggestions)';
     return { content: [{ type: 'text', text: `"${clean}" is NOT correct. Suggestions: ${sug}` }] };
+  }
+);
+
+/**
+ * get_french_word_details: bundled LeXiK lexicon, Wiktionnaire only as a fallback.
+ */
+server.tool(
+  'get_french_word_details',
+  'Get French word details from the bundled LeXiK 1.0 lexicon (local, CC BY-SA 4.0): lemma, part of speech, gender and number, conjugation features, auxiliary and verb group, feminine and plural forms, pronunciation (IPA), syllables, liaison consonant, h aspiré, and Zipf frequency. When the lexicon has no entry, falls back to fr.wiktionary.org (network) for pronunciation, gender, and h aspiré.',
+  {
+    word: z.string().describe('French word or word form to look up'),
+  },
+  async ({ word }) => {
+    const clean = word.trim();
+    if (!/\p{L}/u.test(clean)) return EMPTY_WORD;
+    // Full form first: c'est-à-dire and qu'en-dira-t-on are entries with their elision.
+    let entries = lookupFrenchWord(clean);
+    if (entries.length === 0) entries = lookupFrenchWord(stripFrenchElision(clean));
+    if (entries.length > 0) return { content: [{ type: 'text', text: formatFrenchWordDetails(clean, entries) }] };
+    const note = frenchLexiconAvailable() ? `No entry for "${clean}" in the bundled French lexicon (LeXiK 1.0).` : `French lexicon not available (assets/lexicon/fr-lexik.tsv.gz: ${frenchLexiconError() ?? 'not found'}).`;
+    const w = await lookupWiktionaryFr(clean);
+    return { content: [{ type: 'text', text: `${note}\n${formatWiktionaryFr(clean, w)}` }], isError: !w.found && !!w.error && w.error !== 'missingtitle' };
   }
 );
 
@@ -785,6 +931,7 @@ server.tool(
   async ({ word }) => {
     const clean = word.trim();
     if (!/\p{L}/u.test(clean)) return EMPTY_WORD;
+    if (/[\s,;:/|]/u.test(clean)) return MULTI_WORD;
     if (!dictAvailable('fr')) return { content: [{ type: 'text', text: FRENCH_DICT_MISSING }], isError: true };
     const results = await hunspellWords([clean], 'fr');
     const r = results.get(clean);

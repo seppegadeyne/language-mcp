@@ -18,9 +18,10 @@ they are not supported automatically by selecting an arbitrary language.
 | `check_dutch_text` | OpenTaal/hunspell + selected spelling rules (local) | No | Check words and selected compounds, hyphens, and calendar capitalization; return suggestions, positions, rule IDs, explanations, confidence, and source links |
 | `check_dutch_b1_text` | OpenTaal/hunspell `-m` + rule layers (local) | No | B1 simplicity proxies: readability (Flesch-Douma, ARI, LIX, Brouwer Leesindex), sentence/paragraph length, passive voice, officialese jargon, filler, idioms, rare-word flags from a Zipf frequency table with plain-synonym suggestions (Open Dutch WordNet), nominalization density, je/u voice |
 | `validate_dutch_word` | OpenTaal/hunspell (local) | No | Check a single Dutch word locally for correct spelling, with suggestions |
-| `check_french_text` | hunspell fr (Dicollecte, "toutes variantes") (local) | No | Spell-check French text: unknown words with suggestions and positions; elisions with straight or typographic apostrophes, hyphenated words, and non-breaking spaces handled |
-| `check_french_b1_text` | hunspell fr `-m` + rule layers (local) | No | B1 plain-language proxies: readability (Kandel & Moles), sentence/paragraph length, passive voice (être + participle), tu/vous address form (default `vous`) |
+| `check_french_text` | hunspell fr (Dicollecte, "toutes variantes") + selected rules (local) | No | Spell-check French text: unknown words with suggestions and positions, plus rule findings for missing elisions (also before a mute h) and wrong elisions before an aspirated h, hyphenated locutions, capitalized months and weekdays in dates, ordinal abbreviations, `etc.`, a capital `À`, and punctuation spacing (auto, France, Quebec, or off), optional grammar findings from a locally installed Grammalecte, each with a rule ID, confidence, and OQLF/Académie source |
+| `check_french_b1_text` | hunspell fr `-m` + rule layers (local) | No | B1 plain-language proxies: readability (Kandel & Moles), sentence/paragraph length, passive voice (être + participle), administrative jargon, wordy phrases, hidden verbs, filler, idioms, rare-word flags from a Zipf frequency table, nominalization density, reader references, tu/vous address form (default `vous`) |
 | `validate_french_word` | hunspell fr (local) | No | Check a single French word for correct spelling and suggest replacements |
+| `get_french_word_details` | LeXiK 1.0 lexicon (bundled, CC BY-SA 4.0); Wiktionnaire fallback | Only for words not in the lexicon | Lemma, part of speech, gender/number, conjugation features, auxiliary and verb group, feminine and plural forms, IPA, syllables, liaison consonant, h aspiré, frequency |
 | `get_dutch_word_details` | woordenlijst.org (MolexServe) | Yes | Retrieve lemma details: part of speech, pronunciation, hyphenation, paradigm, and diminutive forms |
 
 The local tools use bundled hunspell dictionaries: OpenTaal for Dutch (v2.20.23)
@@ -165,12 +166,39 @@ accuracy statements in [docs/french.md](docs/french.md)):
   sentence, 150 per paragraph; all are tool parameters.
 - Passive voice: être + past participle, precision first. Regular `-é` participles come
   from the dictionary morphology, common irregular ones from a closed list; participles
-  of verbs that take être in compound tenses (`arrivé`, `parti`) and reflexive forms are
-  skipped. Hits are review flags.
+  of verbs that take être in compound tenses (`arrivé`, `parti`) and reflexive compound
+  tenses (`se sont envolés`, `nous nous sommes trompés`) are skipped. Hits are review flags.
 - Address form: `voice` defaults to `vous` and reports `tu`, `toi`, `te`, `t'`, `ton`, `ta`,
   `tes`, `tien(ne)(s)` (or the reverse for `voice: tu`). Quotations are reported
-  separately.
-- No B1 verdict, no jargon or wordy-phrase layers.
+  separately. Third-person references to the reader (`le demandeur`, `les
+  utilisateurs`) are reported as well.
+- Plain language: administrative jargon and buzzwords (`nonobstant`, `ledit`,
+  `solliciter`, `innovant`), wordy phrases (`afin de`, `dans le cadre de`, `dans les
+  plus brefs délais`), hidden verbs (`procéder à la vérification` → `vérifier`,
+  `effectuer un paiement` → `payer`), filler words, and idioms, with plain
+  replacements. The lists are original and follow the advice of "Écrire pour être
+  lu" (Fédération Wallonie-Bruxelles) and "Rédiger clairement" (European
+  Commission).
+- Word frequency: rare-word flags from a bundled Zipf table of the top 50,000 French
+  word forms (FrequencyWords/OpenSubtitles2018, same method and bias as the Dutch
+  table), with loose synonym hints from the Dicollecte thesaurus (LGPL).
+- Nominalization density: `-tion`, `-sion`, `-ance`, `-ence`, `-ité`, and `-ment` after
+  a determiner (so adverbs such as `rapidement` are not counted); "high" above 5 per
+  100 words, about the 90th percentile of 155 French web and Wikipedia texts.
+- No B1 verdict.
+
+`check_french_text` adds a rule layer next to the dictionary check (details in
+[docs/french.md](docs/french.md)): missing elisions (`que il` → `qu'il`, `si il` →
+`s'il`, `la école` → `l'école`, `le hôtel` → `l'hôtel`), wrong elisions before an aspirated h
+(`l'haricot` → `le haricot`), `A propos` → `À propos`, hyphenated locutions (`c'est-à-dire`, `ci-dessus`, `celui-ci`, `eux-mêmes`,
+`rendez-vous`, `y a-t-il`, `vis-à-vis`, `est-ce que`), `quel que soit` and `en termes de`, capitalized months and weekdays in a date context, ordinal
+abbreviations (`2e`, not `2ème`), `etc.` punctuation, and spacing before `: ; ! ?` and
+inside `« »`. The `punctuation_spacing` parameter defaults to `auto`, which follows the
+text's own convention for each sign, guillemets included (Belgian copy is split between
+spaced and glued signs, and Swiss and some French papers glue guillemets); `france`,
+`quebec` (OQLF), and `off` select a fixed convention. With a local Grammalecte install
+(GPL-3.0, run as a separate process, never bundled; see ADR 002), the report adds
+grammar findings: agreement, participles, conjugation, and confusions such as a/à.
 
 ## Checking a file: `path`, ranges, and hashes
 
@@ -268,6 +296,17 @@ separate from the MIT code):
   word forms, derived from hermitdave/FrequencyWords `nl_50k.txt`
   (OpenSubtitles2018). Content CC BY-SA 4.0; see
   `assets/frequency/README.md` (includes the spoken-language bias caveat).
+- `assets/frequency/fr-zipf.tsv`: Zipf frequencies for the top 50,000 French
+  word forms, derived the same way from FrequencyWords `fr_50k.txt`
+  (OpenSubtitles2018). Content CC BY-SA 4.0; see `assets/frequency/README.md`.
+- `assets/synonyms/fr-synonyms.tsv`: French synonym table (31,458 words),
+  derived from the Dicollecte/LibreOffice French thesaurus `thes_fr.dat` 2.3
+  (Frédéric Labbé). LGPL 2.1 or later; see `assets/synonyms/fr-LICENSE-LGPL-2.1.txt`
+  and `assets/synonyms/README.md`.
+- `assets/lexicon/fr-lexik.tsv.gz`: French lexicon (473,203 entries, 373,129 distinct forms) derived from
+  LeXiK 1.0 (CARRIERE, Maxime (2026), LeXiK — lexique phonétique et grammatical du
+  français, version 1.0, Lectura, https://lectura.world, ORTOLANG). Modified
+  adaptation, CC BY-SA 4.0; see `assets/lexicon/LICENSE` and `assets/lexicon/README.md`.
 - `assets/synonyms/nl-synonyms.tsv`: Dutch synonym table (31,199 lemmas),
   derived from Open Dutch WordNet release 1.4 (VU Amsterdam, CLTL). CC BY-SA
   4.0; see `assets/synonyms/LICENSE` and `assets/synonyms/README.md`. When

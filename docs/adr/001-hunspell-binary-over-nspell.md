@@ -48,3 +48,17 @@ Keep the C hunspell binary. Do **not** switch to nspell.
   hosting environment), reevaluate using an A/B parity test with the same
   word list: compare correctness and suggestions, including the top eight.
   Do not rely on assumptions.
+
+## Addendum (2026-12-01): `-L` prepass for long texts
+
+French suggestions cost about 0.14 s per unknown word, so a long text with many names
+hit the 20 s timeout (a short list of 199 names did too). Above 25 unique words (one
+chunk), `hunspellCheck` (`src/hunspell.ts`) first
+runs `hunspell -L`, which prints the input lines that hold a misspelling without
+computing suggestions, and then runs `-a` only on those words (chunks of 25, four
+processes in parallel, the first 200 unknown words; the report says how many more are
+listed without suggestions). Both modes use the same tokenizer, so a hyphenated word is
+rejected when any part is wrong. A/B parity on the same word lists: identical rejected
+sets for 12,000 French, 1,714 Dutch, and 2,818 English words; suggestions come from the
+same `-a` call, so they are unchanged. `tests/hunspell-prepass.test.ts` keeps this parity
+for hyphens, em dashes, apostrophes, and accents in all three languages.

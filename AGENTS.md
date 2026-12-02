@@ -22,6 +22,9 @@ Guidelines for AI agents (Hermes, etc.) working in this repository.
 - `check_<language>_text` → check the spelling of a complete text (`dutch`, `us_english`, or `french`).
 - `validate_<language>_word` → check a single word: yes/no plus suggestions.
 - `get_dutch_word_details` → detailed lemma data from woordenlijst.org (network access).
+- `get_french_word_details` → lemma data from the bundled LeXiK lexicon
+  (`assets/lexicon/`, CC BY-SA 4.0, rebuild with `scripts/build-fr-lexicon.py`);
+  fr.wiktionary.org only when the lexicon has no entry.
 - Naming convention: verb + language + object. Do not omit the verb prefix
   (for example, `dutch_word_details` is obsolete and has been renamed).
 - Use consistent language identifiers: `dutch`, `us_english`, and `french`.
@@ -103,7 +106,7 @@ Guidelines for AI agents (Hermes, etc.) working in this repository.
 ## File input and provenance (since v0.9.0)
 
 - `src/source.ts` resolves `text` or `path` (+ `start`/`end` code-point range,
-  `expected_sha256`) for the four check tools; `withInput` in `src/server.ts`
+  `expected_sha256`) for the six check tools; `withInput` in `src/server.ts`
   adds the `Input:` provenance line after each report header.
 - Hash the exact UTF-8 bytes and never normalize (BOM, newlines): callers
   compare `input_sha256` with `sha256sum` and with coverage manifests.
@@ -130,6 +133,27 @@ Guidelines for AI agents (Hermes, etc.) working in this repository.
   participles and reflexives rather than guess.
 - The default address form is `vous` (website copy). The tu/vous detector
   (`src/voice-fr.ts`) matches pronouns and possessives only.
+- Since v0.12.0 French has the same layers as Dutch and English:
+  `src/french-spelling.ts` (elision, hyphenated locutions, calendar capitals,
+  ordinals, `etc.`, punctuation spacing with `punctuation_spacing`
+  france/quebec/off) reuses `protectText` and the finding shape from
+  `src/dutch-spelling.ts`; `src/b1rules-fr.ts` holds jargon, wordy phrases,
+  hidden verbs, filler, idioms, nominalization density, and reader references;
+  `assets/frequency/fr-zipf.tsv` feeds the shared `rareWordLines` in `src/server.ts`;
+  `assets/synonyms/fr-synonyms.tsv` (LGPL, Dicollecte thesaurus) gives loose hints.
+- Optional grammar: `src/grammar-fr.ts` runs a user-installed Grammalecte (GPL-3.0)
+  as a separate process only (ADR 002). Never import, vendor, or download it, and keep
+  every test independent of a real install (fake CLI with recorded JSON, run by Node
+  through `LANGUAGE_MCP_GRAMMALECTE_PYTHON`). Its explanations are Grammalecte's French
+  messages: an intentional exception to the US English message policy (upstream data).
+- `punctuation_spacing` defaults to `auto` (follow the text's own convention): Belgian
+  copy is split between spaced and glued signs. Elision rules report an h-word only
+  when it is on the mute-h list; the aspirated-h list follows the OQLF list.
+- French regexes need Unicode word edges: JavaScript `\b` is ASCII-only and
+  never matches next to `é`. Use the `w()` helper in `src/b1rules-fr.ts` or
+  `WORD_EDGE` lookarounds. Every new French rule gets incorrect examples and
+  accepted alternatives in `tests/french-spelling.test.ts` or
+  `tests/b1-fr-rules.test.ts`; run it over real French prose for false positives.
 
 ## Development practices
 

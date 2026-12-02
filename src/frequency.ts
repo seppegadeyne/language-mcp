@@ -1,12 +1,12 @@
 /**
- * Dutch Zipf word-frequency lookups for the B1 layer.
+ * Zipf word-frequency lookups for the B1 layers (Dutch and French).
  *
- * Data: assets/frequency/nl-zipf.tsv — top 50k Dutch word forms with Zipf
- * frequencies derived from hermitdave/FrequencyWords nl_50k.txt
+ * Data: assets/frequency/<lang>-zipf.tsv — top 50k word forms with Zipf
+ * frequencies derived from hermitdave/FrequencyWords <lang>_50k.txt
  * (OpenSubtitles2018; content CC BY-SA 4.0). See that directory's README for
  * provenance, license, and the spoken-language bias caveat.
  *
- * The table is parsed once per process (lazy singleton). Lookup candidates
+ * Each table is parsed once per process (lazy singleton). Lookup candidates
  * mirror src/hunspell.ts: the install-relative path first, then the current
  * working directory (so a checkout can be run via dist/ from anywhere).
  *
@@ -16,23 +16,26 @@
  * (regression: a missing nl-zipf.tsv used to fail check_dutch_b1_text with
  * ENOENT — see straffesites-moonshot #183).
  *
- * Unknown words return null and are never treated as rare: Dutch compounds
- * and proper names dominate the unknown set, so flagging them would destroy
+ * Unknown words return null and are never treated as rare: compounds and
+ * proper names dominate the unknown set, so flagging them would destroy
  * precision.
  */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-let table: Map<string, number> | null = null;
-let tableAvailable = false;
+export type FrequencyLang = 'nl' | 'fr';
 
-function loadTable(): Map<string, number> {
-  if (table) return table;
+const tables = new Map<FrequencyLang, { map: Map<string, number>; available: boolean }>();
+
+function loadTable(lang: FrequencyLang): Map<string, number> {
+  const cached = tables.get(lang);
+  if (cached) return cached.map;
   const candidates = [
-    join(__dirname, '..', 'assets', 'frequency', 'nl-zipf.tsv'),
-    join(process.cwd(), 'assets', 'frequency', 'nl-zipf.tsv'),
+    join(__dirname, '..', 'assets', 'frequency', `${lang}-zipf.tsv`),
+    join(process.cwd(), 'assets', 'frequency', `${lang}-zipf.tsv`),
   ];
   const map = new Map<string, number>();
+  let available = false;
   for (const file of candidates) {
     try {
       for (const line of readFileSync(file, 'utf8').split('\n')) {
@@ -41,30 +44,46 @@ function loadTable(): Map<string, number> {
         const zipf = Number.parseFloat(line.slice(tab + 1));
         if (Number.isFinite(zipf)) map.set(line.slice(0, tab), zipf);
       }
-      tableAvailable = true;
+      available = true;
       break;
     } catch {
       // try the next candidate; a missing table degrades the rare-word
       // layer but must never fail the whole B1 check
     }
   }
-  table = map;
+  tables.set(lang, { map, available });
   return map;
 }
 
-/** True when a frequency table was found and parsed. */
-export function frequencyTableAvailable(): boolean {
-  loadTable();
-  return tableAvailable;
+/** True when the frequency table for a language was found and parsed. */
+export function frequencyTableAvailable(lang: FrequencyLang = 'nl'): boolean {
+  loadTable(lang);
+  return tables.get(lang)?.available ?? false;
+}
+
+/**
+ * Zipf frequency of a word form, or null when not in the top-50k table.
+ * French: the source list keeps an elided clitic (l', d', qu') as its own
+ * token, so it is stripped before the lookup.
+ */
+export function getZipf(word: string, lang: FrequencyLang): number | null {
+  // The French table uses straight apostrophes (aujourd'hui, quelqu'un).
+  const w = (lang === 'fr' ? stripFrenchElision(word.normalize('NFC')).replace(/’/g, "'") : word).toLowerCase();
+  const v = loadTable(lang).get(w);
+  return v === undefined ? null : v;
+}
+
+/** The word without a leading elided clitic: l'ancrage -> ancrage, aujourd'hui stays. */
+export function stripFrenchElision(word: string): string {
+  return word.replace(/^(?:[cdjlmnst]|qu|jusqu|lorsqu|puisqu|quoiqu)['’](?=\p{L})/iu, '');
 }
 
 /** Zipf frequency of a Dutch word form, or null when not in the top-50k table. */
 export function getDutchZipf(word: string): number | null {
-  const v = loadTable().get(word.toLowerCase());
-  return v === undefined ? null : v;
+  return getZipf(word, 'nl');
 }
 
-/** True when the table knows the word at all (used by tests). */
+/** True when the Dutch table knows the word at all (used by tests). */
 export function knowsDutchWord(word: string): boolean {
-  return loadTable().has(word.toLowerCase());
+  return loadTable('nl').has(word.toLowerCase());
 }

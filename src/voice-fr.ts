@@ -66,7 +66,8 @@ function previousWord(text: string, index: number): string {
 /** Length-preserving mask of quoted spans, so offsets stay valid. */
 function maskQuotes(text: string): string {
   // A straight quote right after a digit or letter is an inch mark or a closing quote, not an opener.
-  return text.replace(/«[^»]*»|“[^”]*”|(?<![\d\p{L}])"[^"\n]*"/gu, (m) => ' '.repeat(m.length));
+  // [^«»] and [^“”]: a run of unclosed openers must not rescan the rest of the text.
+  return text.replace(/«[^«»]*»|“[^“”]*”|(?<![\d\p{L}])"[^"\n]*"/gu, (m) => ' '.repeat(m.length));
 }
 
 function findForms(text: string, re: RegExp, form: VoiceFr): VoiceHitFr[] {

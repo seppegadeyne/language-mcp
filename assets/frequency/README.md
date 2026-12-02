@@ -1,4 +1,9 @@
-# Dutch Zipf word-frequency table (OpenSubtitles2018)
+# Zipf word-frequency tables (OpenSubtitles2018)
+
+Two tables, built the same way: `nl-zipf.tsv` (Dutch, below) and `fr-zipf.tsv`
+(French, see the French section at the end).
+
+## Dutch
 
 `nl-zipf.tsv` maps the top 50,000 Dutch word forms to Zipf frequencies,
 derived from `content/2018/nl/nl_50k.txt` of
@@ -31,3 +36,25 @@ states this bias explicitly.
 
 The table is a static snapshot (2018 corpus); it is not refreshed
 automatically.
+
+## French
+
+`fr-zipf.tsv` maps the top 50,000 French word forms to Zipf frequencies,
+derived from `content/2018/fr/fr_50k.txt` of the same repository
+(downloaded 2026-12-01, SHA-256
+`f81f7c570b6433764da99aa30f4dfb08d81c5926301377b709af23a13b1f9596`).
+Forms are lowercased (first occurrence kept); totalTokens = 312,994,233 over
+the 50k list. Examples: `de` 7.431, `sécurité` 5.281, `entreprise` 4.645,
+`ultérieurement` 2.651.
+
+The source list keeps an elided clitic as its own token (`l'`, `d'`, `qu'`),
+so the server strips a leading clitic before the lookup (`l'entreprise` →
+`entreprise`). Forms such as `aujourd'hui` and `peut-être` are in the table
+as written.
+
+License, bias, and regeneration follow the Dutch table: content CC BY-SA 4.0
+with attribution and share-alike for this data file; spoken language, so
+formal and technical vocabulary scores low (`ancrage` 2.745).
+
+    curl -sL -o fr_50k.txt https://raw.githubusercontent.com/hermitdave/FrequencyWords/master/content/2018/fr/fr_50k.txt
+    # zipf = log10(count / sum(counts) * 1e9) per lowercased word, first occurrence kept
