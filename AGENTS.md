@@ -155,6 +155,25 @@ Guidelines for AI agents (Hermes, etc.) working in this repository.
   accepted alternatives in `tests/french-spelling.test.ts` or
   `tests/b1-fr-rules.test.ts`; run it over real French prose for false positives.
 
+## Translation check (since v0.13.0)
+
+- `check_french_translation` (`src/translation.ts`: pure, no I/O) compares a French
+  translation with its Dutch source: glossary terms, avoid forms, numbers, and sentence
+  counts per block. Details, limits, and measured results: `docs/translation.md`.
+- Positioning: review prompts, not verdicts, and no judgment on idiom. Do not add
+  rules that guess whether French "sounds translated"; that is a reviewer's job
+  (`templates/translation-workflow.md`).
+- The glossary is caller data (TSV: source, target, avoid, note). Fix a false prompt
+  in the glossary first (a target variant, or `!` for an exact form); change the
+  matching only for a whole class of cases, with a test for both directions.
+- Edges differ per language: Dutch source terms use `WORD_EDGE`; French forms use
+  letters, digits, and the hyphen as word characters, so an apostrophe is a boundary
+  (`l'acrotère`) and `terrasse` does not match inside `toit-terrasse`.
+- A block-count mismatch fails closed (`INCOMPLETE:`, `isError`), like the spelling
+  word cap. Keep the three inputs on `resolveInput` (roots, size, UTF-8 rules).
+- `templates/` holds a starter glossary and a workflow for other installs; a test
+  parses the starter glossary, so keep it valid.
+
 ## Development practices
 
 - TypeScript, Node 18+. Tests: `npx tsx --test tests/*.test.ts` (node:test + assert).

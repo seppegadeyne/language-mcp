@@ -21,6 +21,7 @@ they are not supported automatically by selecting an arbitrary language.
 | `check_french_text` | hunspell fr (Dicollecte, "toutes variantes") + selected rules (local) | No | Spell-check French text: unknown words with suggestions and positions, plus rule findings for missing elisions (also before a mute h) and wrong elisions before an aspirated h, hyphenated locutions, capitalized months and weekdays in dates, ordinal abbreviations, `etc.`, a capital `À`, and punctuation spacing (auto, France, Quebec, or off), optional grammar findings from a locally installed Grammalecte, each with a rule ID, confidence, and OQLF/Académie source |
 | `check_french_b1_text` | hunspell fr `-m` + rule layers (local) | No | B1 plain-language proxies: readability (Kandel & Moles), sentence/paragraph length, passive voice (être + participle), administrative jargon, wordy phrases, hidden verbs, filler, idioms, rare-word flags from a Zipf frequency table, nominalization density, reader references, tu/vous address form (default `vous`) |
 | `validate_french_word` | hunspell fr (local) | No | Check a single French word for correct spelling and suggest replacements |
+| `check_french_translation` | Project glossary (TSV) + deterministic comparison (local) | No | Compare a French translation with its Dutch source, block by block: glossary terms without an agreed rendering, wordings to avoid, numbers and standard codes that differ, and blocks with fewer sentences. Review prompts, not verdicts; no judgment on idiom |
 | `get_french_word_details` | LeXiK 1.0 lexicon (bundled, CC BY-SA 4.0); Wiktionnaire fallback | Only for words not in the lexicon | Lemma, part of speech, gender/number, conjugation features, auxiliary and verb group, feminine and plural forms, IPA, syllables, liaison consonant, h aspiré, frequency |
 | `get_dutch_word_details` | woordenlijst.org (MolexServe) | Yes | Retrieve lemma details: part of speech, pronunciation, hyphenation, paradigm, and diminutive forms |
 
@@ -200,6 +201,43 @@ spaced and glued signs, and Swiss and some French papers glue guillemets); `fran
 (GPL-3.0, run as a separate process, never bundled; see ADR 002), the report adds
 grammar findings: agreement, participles, conjugation, and confusions such as a/à.
 
+## Translation check (Dutch to French)
+
+`check_french_translation` is the only tool that reads a translation next to its
+source. Give it the Dutch text (`source_text` or `source_path`), the French text
+(`text` or `path`), and optionally a project glossary (`glossary_path`). Both texts
+need the same blocks in the same order, separated by blank lines.
+
+```text
+French translation check (Dutch source; glossary terms, numbers, sentence counts; deterministic)
+Input: file /abs/page.fr.txt, range [0, 138) of 138 code points, 138 code points checked, input_sha256 e68a…, file_sha256 e68a…
+Source input: file /abs/page.nl.txt, range [0, 165) of 165 code points, 165 code points checked, input_sha256 880e…, file_sha256 880e…
+Glossary: /abs/glossary.tsv, 3 entries, file_sha256 15f4…
+2 blocks compared, 3 glossary term occurrences checked, 5 findings (2 term-missing, 1 avoid, 1 number, 1 sentence-count).
+Findings (review prompts, not verdicts):
+- [tr-term-missing] block 1 (position 0, end 42; medium confidence, glossary line 4)
+  The source has "plat dak", but the translation has none of the glossary renderings: "toiture plate". A shortened or pronominal rendering can be fine; check it.
+  Dutch: "Sandwichpanelen voor je plat dak"
+  French: "Panneaux sandwich pour votre toit-terrasse"
+- [tr-term-avoid] block 1 (position 29, end 42; high confidence, glossary line 4)
+  "toit-terrasse" is listed as a wording to avoid; use: "toiture plate". Note: French from France
+- [tr-number-mismatch] block 2 (position 44, end 137; medium confidence)
+  Numbers differ: missing in the translation: 2500, 3. A number written out in words is fine; check it.
+  Dutch: "Wij plaatsen ze op bedrijfsdaken in heel België, van plaatsbezoek tot afgewerkte dakrand. Een dak van 2.500 m² ligt er in 3 dagen."
+  French: "Nous les posons sur des toits d'entreprise partout en Belgique, de la visite à la rive finie."
+- [tr-sentence-count] block 2 (position 44, end 137; low confidence)
+  The source block has 2 sentences and the translation has 1. Merging sentences is fine; check that nothing was dropped.
+- [tr-term-missing] block 2 (position 44, end 137; medium confidence, glossary line 2)
+  The source has "plaatsbezoek", but the translation has none of the glossary renderings: "visite sur place". A shortened or pronominal rendering can be fine; check it.
+  Dutch: "Wij plaatsen ze op bedrijfsdaken in heel België, van plaatsbezoek tot afgewerkte dakrand. Een dak van 2.500 m² ligt er in 3 dagen."
+This check does not judge whether the French is idiomatic; have a reviewer who reads only the French do that.
+```
+
+It does not judge whether the French is idiomatic: pair it with a reviewer who reads
+only the French. The glossary format, the matching rules, the limits, and measured
+results are in [docs/translation.md](docs/translation.md). A starter glossary and a
+workflow for agent guidelines are in [templates/](templates/).
+
 ## Checking a file: `path`, ranges, and hashes
 
 The six check tools (`check_dutch_text`, `check_dutch_b1_text`,
@@ -225,6 +263,9 @@ relative to the range start. To limit which folders the server may read, set
 `LANGUAGE_MCP_ROOTS` to one or more folders (separated by `:`, or `;` on
 Windows); without it, any file readable by the server process is allowed. A set
 variable that names no folder refuses every path.
+
+`check_french_translation` reads its source, translation, and glossary files under
+the same rules, without ranges.
 
 Spell checks stop after 20,000 words. When that happens the report starts with
 `INCOMPLETE:` and the tool returns an error, so a partial check never counts as

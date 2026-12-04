@@ -20,12 +20,13 @@ import { detectPassives } from './passive.js';
 import { detectPassivesEn } from './passive-en.js';
 import { detectPassivesFr } from './passive-fr.js';
 import { analyzeVoiceFr } from './voice-fr.js';
-import { inputErrorResult, resolveInput, sourceSchema, type SourceArgs } from './source.js';
+import { InputError, inputErrorResult, resolveInput, sourceSchema, type ResolvedInput, type SourceArgs } from './source.js';
+import { checkTranslation, GlossaryError, parseGlossary, type GlossaryEntry } from './translation.js';
 
 const molex = new MolexClient();
 
 const server = new McpServer(
-  { name: 'language-mcp', version: '0.12.0' },
+  { name: 'language-mcp', version: '0.13.0' },
   { capabilities: { tools: {} } }
 );
 
@@ -788,6 +789,84 @@ function plainLines(
   }
   if (hits.length > 10) lines.push(`- ...and ${hits.length - 10} more`);
 }
+
+/**
+ * check_french_translation: compare a French translation with its Dutch
+ * source. The only tool that sees both texts; it reports review prompts
+ * (glossary, numbers, sentence counts) and never judges idiom.
+ */
+server.tool(
+  'check_french_translation',
+  'Compare a French translation with its Dutch source, block by block (blocks are separated by blank lines, in the same order in both texts). Reports glossary terms without an agreed French rendering, wordings the glossary lists to avoid, numbers and standard codes that differ, and blocks with fewer sentences than the source. Deterministic review prompts, not verdicts: it does not judge whether the French is idiomatic. Use after translating, next to check_french_text.',
+  {
+    source_text: z.string().optional().describe('The Dutch source text (or pass source_path)'),
+    source_path: z.string().min(1).optional().describe('Absolute path of a local UTF-8 file with the Dutch source. Use either source_text or source_path.'),
+    text: z.string().optional().describe('The French translation to check (or pass path)'),
+    path: sourceSchema.path,
+    expected_sha256: sourceSchema.expected_sha256.describe('SHA-256 (hex) the translation must have. On a mismatch the check does not run and the tool returns an error.'),
+    glossary_path: z.string().min(1).optional().describe('Absolute path of a UTF-8 TSV glossary: columns source, target, avoid, note; variants inside a cell are separated by "|"; lines starting with "#" are comments. Without it only numbers and sentence counts are compared.'),
+  },
+  async ({ source_text, source_path, text, path, expected_sha256, glossary_path }) => {
+    const labeled = (label: string, input: Promise<ResolvedInput>) => input.catch((e) => {
+      throw new InputError(`${label}: ${(e as Error).message}`);
+    });
+    let input: ResolvedInput;
+    let source: ResolvedInput;
+    let glossaryFile: ResolvedInput | null;
+    try {
+      input = await labeled('translation (text or path)', resolveInput({ text, path, expected_sha256 }));
+      source = await labeled('source (source_text or source_path)', resolveInput({ text: source_text, path: source_path }));
+      glossaryFile = glossary_path === undefined ? null : await labeled('glossary_path', resolveInput({ path: glossary_path }));
+    } catch (e) {
+      return inputErrorResult(e);
+    }
+    let glossary: GlossaryEntry[] = [];
+    if (glossaryFile) {
+      try {
+        glossary = parseGlossary(glossaryFile.text);
+      } catch (e) {
+        if (!(e instanceof GlossaryError)) throw e;
+        return { content: [{ type: 'text', text: `Glossary error: ${e.message}` }], isError: true };
+      }
+    }
+    const report = checkTranslation(source.text, input.text, glossary);
+    if (report.sourceBlocks === 0 || report.targetBlocks === 0) {
+      return inputErrorResult(new InputError('the source or the translation has no text blocks'));
+    }
+
+    const count = (id: string) => report.findings.filter((f) => f.ruleId === id).length;
+    const lines: string[] = [
+      'French translation check (Dutch source; glossary terms, numbers, sentence counts; deterministic)',
+      input.summary,
+      source.summary.replace(/^Input:/, 'Source input:'),
+      glossaryFile
+        ? `Glossary: ${glossaryFile.file!.path}, ${glossary.length} entries, file_sha256 ${glossaryFile.file!.sha256}`
+        : 'Glossary: none (glossary checks skipped)',
+      `${report.aligned ? report.targetBlocks : 1} blocks compared, ${report.termOccurrences} glossary term occurrences checked, ${report.findings.length} findings (${count('tr-term-missing')} term-missing, ${count('tr-term-avoid')} avoid, ${count('tr-number-mismatch')} number, ${count('tr-sentence-count')} sentence-count).`,
+    ];
+    if (report.findings.length === 0) {
+      lines.push(report.aligned ? 'OK: no findings.' : 'No findings in the whole-text comparison.');
+    } else {
+      lines.push('Findings (review prompts, not verdicts):');
+      // The excerpts repeat for every finding in a block; print them once per block.
+      const shown = new Set<number>();
+      for (const f of report.findings) {
+        const line = f.glossaryLine === undefined ? '' : `, glossary line ${f.glossaryLine}`;
+        lines.push(`- [${f.ruleId}] block ${f.block} (position ${f.index}, end ${f.end}; ${f.confidence} confidence${line})`);
+        lines.push(`  ${f.explanation}`);
+        if (f.sourceExcerpt === undefined || (f.ruleId !== 'tr-term-missing' && shown.has(f.block))) continue;
+        lines.push(`  Dutch: "${f.sourceExcerpt}"`);
+        if (!shown.has(f.block)) lines.push(`  French: "${f.targetExcerpt}"`);
+        shown.add(f.block);
+      }
+    }
+    lines.push('This check does not judge whether the French is idiomatic; have a reviewer who reads only the French do that.');
+    if (report.aligned) return { content: [{ type: 'text', text: lines.join('\n') }] };
+    // Fail closed, like the spelling word cap: a whole-text comparison is not block coverage.
+    lines.splice(2, 0, `INCOMPLETE: the source has ${report.sourceBlocks} blocks and the translation has ${report.targetBlocks}; sentence counts were skipped, and the glossary and number checks ran on the whole text. Give both texts the same blocks in the same order, separated by blank lines.`);
+    return { content: [{ type: 'text', text: lines.join('\n') }], isError: true };
+  }
+);
 
 /**
  * get_dutch_word_details: rich lemma info from woordenlijst.org (network).

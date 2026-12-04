@@ -1,0 +1,17 @@
+# Translation glossary for check_french_translation (language-mcp). Format: docs/translation.md.
+# Columns, separated by one tab: source, target, avoid, note. Separate variants inside a cell with " | ".
+# source: the Dutch term as it occurs in running text. The last word may take -en, -s, -'s, -e, or -n; list forms with a stem change yourself.
+# target: the accepted French renderings. At least one must occur in the French block.
+# avoid: French wordings that must not occur anywhere in the translation. Only unconditional bans; put a ban that depends on context in note.
+# note: free text (who decided, when, why). It is not checked.
+# A variant that ends with "!" matches exactly as written: "hal!" matches hal, not halen.
+# The same source variant may be on one row only: merge rows and list every accepted rendering.
+# A finding is a review prompt. When a short form is always fine, add it as a target variant.
+# The rows below are examples; replace them with the terms of your project.
+source	target	avoid	note
+plaatsbezoek	visite sur place		example: one agreed rendering
+dakrand	rive de toiture | rive		example: the short form is accepted too
+plat dak | platte dak | platte daken	toiture plate	toit-terrasse	example: inflected forms listed; the avoid form is French from France
+hal! | hallen	hall		example: "!" keeps the verb "halen" out
+onderhoud!	entretien | maintenance		example: entretien for buildings, maintenance for machines
+		sous-traitant	example: a row with only an avoid form bans the wording everywhere
