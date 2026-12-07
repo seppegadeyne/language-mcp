@@ -134,3 +134,41 @@ test('speed: 20,000 words in under 2 seconds', async () => {
   assert.equal(hs.length, 4200);
   assert.ok(ms < 2000, `${ms} ms`);
 });
+
+const looseIds = new Set(B1_RULES_FI.filter((r) => r.loose).map((r) => r.id));
+const looseHits = async (text: string) => ids(await hits(text)).filter((i) => looseIds.has(i));
+
+async function timed(text: string): Promise<number> {
+  const { sentences } = analyzeProse(text, 'fi');
+  const analyses = await voikkoWords([...new Set(sentences.flatMap((s) => s.words.map((w) => w.clean)))], { morphology: true });
+  const t0 = Date.now();
+  findB1RuleHitsFi(text, sentences, analyses);
+  return Date.now() - t0;
+}
+
+test('speed: one very long sentence stays linear', async () => {
+  const a = await timed('hän on velvollinen, '.repeat(6000));
+  assert.ok(a < 2000, `${a} ms`);
+  const b = await timed('teemme päätöksen ja '.repeat(4000));
+  assert.ok(b < 2000, `${b} ms`);
+});
+
+test('loose match does not cross a clause border', async () => {
+  for (const t of ['Voit tehdä, jos saat kielteisen päätöksen.', 'Päätös – teemme.', 'Hän suoritti tutkinnon ja maksoi maksun.', 'Sain vastauksen ja annoin palautetta.', 'Ilmoittautuminen päättyy, kun tapahtuu jotain.']) {
+    assert.deepEqual(await looseHits(t), [], t);
+  }
+  assert.deepEqual(ids(await hits('Teemme tänään päätöksen.')), ['fi-hidden-verb-tehda-paatos']);
+  assert.deepEqual(ids(await hits('Päätöksen teemme huomenna.')), ['fi-hidden-verb-tehda-paatos']);
+});
+
+test('the noun tehtävä is not the verb tehdä; past passive still is its verb', async () => {
+  assert.deepEqual(await looseHits('Haluan päätöksen myös, jos haet tehtävään.'), []);
+  assert.deepEqual(await looseHits('Muutokset työajoissa tai tehtävissä päätöksen.'), []);
+  assert.ok(ids(await hits('Suoritettu maksu on voimassa.')).includes('fi-hidden-verb-suorittaa-maksu'));
+  assert.ok(ids(await hits('Suoritetun maksun summa.')).includes('fi-hidden-verb-suorittaa-maksu'));
+});
+
+test('a loose hit does not hide a one-word hit between its words', async () => {
+  assert.deepEqual(ids(await hits('Teemme ainoastaan päätöksen.')), ['fi-hidden-verb-tehda-paatos', 'fi-jargon-ainoastaan']);
+  assert.deepEqual(ids(await hits('Teemme mikäli mahdollista päätöksen.')), ['fi-hidden-verb-tehda-paatos', 'fi-jargon-mikali']);
+});
