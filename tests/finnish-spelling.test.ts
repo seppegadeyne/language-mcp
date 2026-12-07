@@ -65,12 +65,21 @@ test('fi-unit-space', () => {
 
 test('fi-decimal-comma', () => {
   expectOne('Se painaa 2.5 kg.', 'fi-decimal-comma', '2.5', '2,5');
-  expectOne('Kasvu oli 3.5%.', 'fi-decimal-comma', '3.5', '3,5');
+  expectOne('Kasvu oli 3.5 %.', 'fi-decimal-comma', '3.5', '3,5');
   expectOne('Se maksaa 5.50 euroa.', 'fi-decimal-comma', '5.50', '5,50');
   expectOne('Lämpötila oli 14.6 °C.', 'fi-decimal-comma', '14.6', '14,6');
   silent('Kokous alkaa klo 14.30 ja päättyy 7.12. mennessä.', 'fi-decimal-comma');
   silent('Versio 2.5 ja kohta 3.2.1 sekä 1.2.3 kg.', 'fi-decimal-comma');
   silent('Hinta 1.000 € ja 2,5 kg.', 'fi-decimal-comma');
+});
+
+
+test('fi-percent-space and fi-unit-space: one finding for a glued decimal number', () => {
+  assert.deepEqual(run('Pituus on 2.5m.').map((h) => [h.ruleId, h.matched, h.suggestion]), [['fi-unit-space', '2.5m', '2,5 m']]);
+  assert.deepEqual(run('Korko on 2.5%.').map((h) => [h.ruleId, h.matched, h.suggestion]), [['fi-percent-space', '2.5%', '2,5 %']]);
+  assert.deepEqual(run('Paino on 2.5 kg.').map((h) => [h.ruleId, h.matched, h.suggestion]), [['fi-decimal-comma', '2.5', '2,5']]);
+  assert.deepEqual(run('Hinta on 1.000€.').map((h) => [h.ruleId, h.matched, h.suggestion]), [['fi-unit-space', '1.000€', '1.000 €']]);
+  assert.deepEqual(run('Hinta on 59€.').map((h) => [h.ruleId, h.matched, h.suggestion]), [['fi-unit-space', '59€', '59 €']]);
 });
 
 test('fi-clock-separator', () => {
@@ -106,6 +115,16 @@ test('fi-calendar-capital: sentence start, names, headings stay silent', () => {
   silent('TERVETULOA MAANANTAINA JOULUKUUSSA', 'fi-calendar-capital');
   silent('Tapaamme maanantaina ja joulukuussa.', 'fi-calendar-capital');
   silent('Joulu-kortti ja Maanantai-yhtye.', 'fi-calendar-capital');
+});
+
+
+test('fi-calendar-capital: a greeting adjective before the name is accepted for every holiday', () => {
+  assert.deepEqual(run('Hyvää Joulua kaikille!').map((h) => [h.ruleId, h.matched, h.suggestion]), [['fi-calendar-capital', 'Joulua', 'joulua']]);
+  assert.deepEqual(run('Hauskaa Juhannusta!').map((h) => [h.ruleId, h.matched, h.suggestion]), [['fi-calendar-capital', 'Juhannusta', 'juhannusta']]);
+  assert.deepEqual(run('Hyvää Vappua!').map((h) => [h.ruleId, h.matched, h.suggestion]), [['fi-calendar-capital', 'Vappua', 'vappua']]);
+  silent('Joulu on pian.', 'fi-calendar-capital');
+  silent('Vappu Virtanen tuli.', 'fi-calendar-capital');
+  silent('Hyvää Joulua Toivottaa Virtasen Perhe', 'fi-calendar-capital');
 });
 
 test('fi-calendar-capital: capitalized titles stay silent', () => {

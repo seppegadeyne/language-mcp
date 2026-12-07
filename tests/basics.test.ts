@@ -60,6 +60,26 @@ describe('tokenizer', () => {
     assert.ok(words.includes('vandaag'));
   });
 
+  it('treats a bare .fi domain as a domain, except wi.fi / hi.fi / sci.fi', () => {
+    // A Finnish domain is not prose in any language.
+    const t = extractWords('Bestel via nokia.fi vandaag.');
+    const words = t.map((x) => x.clean);
+    assert.ok(!words.includes('nokia'));
+    assert.ok(!words.includes('fi'));
+    assert.ok(words.includes('Bestel'));
+    assert.ok(words.includes('vandaag'));
+    // wi.fi / hi.fi / sci.fi (any case) are technical jargon, not domains: the
+    // text is not blanked, so the tokens are exactly what the tokenizer gave
+    // before fi joined the list (the original words pass through unchanged).
+    assert.deepEqual(extractWords('De Wi.fi werkt niet.').map((x) => x.clean), ['De', 'Wi', 'fi', 'werkt', 'niet']);
+    assert.deepEqual(extractWords('De Hi.fi werkt niet.').map((x) => x.clean), ['De', 'Hi', 'fi', 'werkt', 'niet']);
+    assert.deepEqual(extractWords('De sci.fi werkt niet.').map((x) => x.clean), ['De', 'sci', 'fi', 'werkt', 'niet']);
+    // A .nl domain still behaves as before.
+    const nl = extractWords('Boek via Verhuurwinkel.nl vandaag.');
+    assert.ok(!nl.map((x) => x.clean).includes('nl'));
+    assert.ok(!nl.map((x) => x.clean).some((w) => w.includes('Verhuurwinkel')));
+  });
+
   it('reports each token at its own offset, not the first substring match', () => {
     // indexOf('red') would point inside "hundred"; offsets must be exact.
     const text = 'A hundred red cars, and the red one.';

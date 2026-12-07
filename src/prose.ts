@@ -42,6 +42,13 @@ export type ProseLang = 'nl' | 'en' | 'fr' | 'fi';
 const L = 'A-Za-z\\u00C0-\\u00D6\\u00D8-\\u00F6\\u00F8-\\u024F';
 // A dotted abbreviation (o.a., i.v.m., e.g., U.S.) is one word, not one per letter.
 const WORD_RE = new RegExp(`(?<![${L}])[A-Za-z](?:\\.[A-Za-z])+(?![${L}])|[${L}][${L}'’\\u00AD\\u0300-\\u036F-]*`, 'g');
+// Finnish: a word token also takes ":" plus 1-4 lowercase letters when the
+// char before the colon is an uppercase letter or a digit and no letter
+// follows those letters (EU:ssa, YK:n, SDP:n, 5:een, USA:han).
+const FI_WORD_RE = new RegExp(
+  `(?<![${L}])[A-Za-z](?:\\.[A-Za-z])+(?![${L}])|(?<![\\p{L}\\p{N}_])[${L}][${L}'’\\u00AD\\u0300-\\u036F-]*(?:(?<=[\\p{Lu}\\d]):[\\p{Ll}]{1,4})?(?![\\p{L}])|(?<![\\p{L}\\p{N}_])\\d+:[\\p{Ll}]{1,4}(?![\\p{L}])`,
+  'gu'
+);
 
 // Abbreviations whose dot must not end a sentence (lowercase, no final dot).
 const ABBREVIATIONS: Record<ProseLang, string[]> = {
@@ -182,11 +189,12 @@ export function splitSentences(protectedText: string): Array<{ text: string; sta
 }
 
 /** Word tokens with offsets inside a sentence (or any text snippet). */
-export function wordTokens(text: string): WordToken[] {
+export function wordTokens(text: string, lang: ProseLang = 'nl'): WordToken[] {
   const tokens: WordToken[] = [];
   let m: RegExpExecArray | null;
-  WORD_RE.lastIndex = 0;
-  while ((m = WORD_RE.exec(text)) !== null) {
+  const re = lang === 'fi' ? FI_WORD_RE : WORD_RE;
+  re.lastIndex = 0;
+  while ((m = re.exec(text)) !== null) {
     let clean = m[0].replace(/\u00AD/g, ''); // soft hyphens: invisible, not part of the word
     clean = clean.replace(/['’-]+$/, '');
     clean = clean.replace(/^['’]+/, '');
@@ -226,7 +234,7 @@ export function analyzeProse(
       text: sentText,
       start: s.start,
       end: s.end,
-      words: wordTokens(stripped.slice(s.start, s.end).replace(new RegExp(DOT, 'g'), '.')),
+      words: wordTokens(stripped.slice(s.start, s.end).replace(new RegExp(DOT, 'g'), '.'), lang),
     };
   });
   // A leftover "sentence" without words (a stray abbreviation dot) would lower

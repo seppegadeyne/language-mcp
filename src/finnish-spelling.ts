@@ -175,6 +175,15 @@ export function findFinnishSpellingIssues(text: string, options: FinnishSpelling
   const add = (definition: Rule, index: number, end: number, suggestion: string) =>
     hits.push({ ...definition, matched: text.slice(index, end), suggestion, index, end });
 
+  // Rule 4 would report a decimal number only when it is not a thousands
+  // grouping (three digits after the dot, unless the integer part is 0).
+  const decimalLike = (num: string) => {
+    const dot = num.indexOf('.');
+    if (dot < 0) return false;
+    const frac = num.slice(dot + 1);
+    return !(frac.length === 3 && num.slice(0, dot) !== '0');
+  };
+
   // Line limits clipped to 300 characters on each side: a scan to the real line
   // ends would be quadratic on a long line (shortcut: a rule that counts words in
   // a line sees at most 600 characters of it).
@@ -195,14 +204,22 @@ export function findFinnishSpellingIssues(text: string, options: FinnishSpelling
     // Other capitals (ALL CAPS, internal capitals) are typography or names.
   }
 
+  // Rule 4 must stay silent inside the span of a percent or unit finding:
+  // the rule itself carries the comma ("2,5 %").
+  const gluedSpans: Array<[number, number]> = [];
+
   // --- 2. Percent ------------------------------------------------------------
   for (const m of t.matchAll(new RegExp(`${NOT_NUM_START}(${NUM})%(:[\\p{L}]+)?(?![\\p{L}\\p{N}%\\-])`, 'gu'))) {
-    add(PERCENT, m.index, m.index + m[0].length, `${m[1]} %${m[2] ?? ''}`);
+    const num = decimalLike(m[1]) ? m[1].replace('.', ',') : m[1];
+    gluedSpans.push([m.index, m.index + m[0].length]);
+    add(PERCENT, m.index, m.index + m[0].length, `${num} %${m[2] ?? ''}`);
   }
 
   // --- 3. Unit and currency signs ---------------------------------------------
   for (const m of t.matchAll(new RegExp(`${NOT_NUM_START}(${NUM})(€|\\$|£|°C|°F|${UNITS})(?![\\p{L}\\p{N}\\-])`, 'gu'))) {
-    add(UNIT, m.index, m.index + m[0].length, `${m[1]} ${m[2]}`);
+    const num = decimalLike(m[1]) ? m[1].replace('.', ',') : m[1];
+    gluedSpans.push([m.index, m.index + m[0].length]);
+    add(UNIT, m.index, m.index + m[0].length, `${num} ${m[2]}`);
   }
 
   // --- 4. Decimal comma --------------------------------------------------------
@@ -210,6 +227,7 @@ export function findFinnishSpellingIssues(text: string, options: FinnishSpelling
   // may be a thousands grouping (1.000 €): only 0.xxx counts there.
   for (const m of t.matchAll(new RegExp(`(?<![\\p{L}\\p{N}_.,/:])(\\d+)\\.(\\d+)(?![.,\\d])(?=[ \\u00a0]?(?:%|€|°C|euroa(?![\\p{L}\\p{N}])|prosenttia(?![\\p{L}\\p{N}])|(?:${UNITS})(?![\\p{L}\\p{N}])))`, 'gu'))) {
     if (m[2].length === 3 && m[1] !== '0') continue;
+    if (gluedSpans.some(([a, b]) => m.index >= a && m.index + m[0].length <= b)) continue;
     add(DECIMAL, m.index, m.index + m[0].length, `${m[1]},${m[2]}`);
   }
 
@@ -230,7 +248,7 @@ export function findFinnishSpellingIssues(text: string, options: FinnishSpelling
     const prev = /(\p{L}+|\d+\.?|,)[ \t\u00a0]+$/u.exec(t.slice(Math.max(lineStart, m.index - 40), m.index));
     if (!prev) continue;
     const token = prev[1];
-    if (/^\p{Lu}/u.test(token) && !(info.greeting && GREETING_ADJ.has(lower(token)))) continue;
+    if (/^\p{Lu}/u.test(token) && !(info.kind === 'holiday' && GREETING_ADJ.has(lower(token)))) continue;
     if (token.endsWith('.')) {
       // An ordinal before a month is a date (6. Joulukuuta); elsewhere it ends a sentence.
       const day = Number(token.slice(0, -1));
