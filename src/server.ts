@@ -1307,7 +1307,7 @@ server.tool(
       const status = await voikkoStatus();
       const available = status.available;
       const { sentences, paragraphs } = analyzeProse(text, 'fi');
-      const paraWordCounts = paragraphs.map((p) => wordTokens(p.text).length);
+      const paraWordCounts = paragraphs.map((p) => wordTokens(p.text, 'fi').length);
       const warnAt = warn_sentence_words ?? 15;
       const flagAt = max_sentence_words ?? 20;
       const maxPara = max_para_words ?? 150;

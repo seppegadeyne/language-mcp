@@ -6,7 +6,7 @@
 // build report, not asserted here.
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { analyzeProse } from '../src/prose.js';
+import { analyzeProse, wordTokens } from '../src/prose.js';
 
 const sents = (text: string) => analyzeProse(text, 'fi').sentences.map((s) => s.text);
 
@@ -82,6 +82,23 @@ describe('Finnish prose', () => {
   it('keeps ao. inside a sentence', () => {
     assert.deepEqual(sents('Lähetä hakemus ao. viranomaiselle.'), ['Lähetä hakemus ao. viranomaiselle.']);
     assert.deepEqual(sents('Lähetä hakemus ao.'), ['Lähetä hakemus ao.']);
+  });
+
+  it('treats a colon + ending as part of a word (fi only)', () => {
+    const { sentences } = analyzeProse('EU:ssa on monta maata.', 'fi');
+    assert.equal(sentences[0].words.length, 4);
+    assert.equal(sentences[0].words[0].raw, 'EU:ssa');
+    assert.equal(sentences[0].words[0].clean, 'eu:ssa');
+    const tokens = wordTokens('YK:n ja SDP:n kanta.', 'fi');
+    assert.deepEqual(tokens.map((t) => t.raw), ['YK:n', 'ja', 'SDP:n', 'kanta']);
+    assert.deepEqual(tokens.map((t) => t.clean), ['yk:n', 'ja', 'sdp:n', 'kanta']);
+    assert.deepEqual(wordTokens('5:een', 'fi').map((t) => t.raw), ['5:een']);
+    assert.deepEqual(wordTokens('USA:han', 'fi').map((t) => t.raw), ['USA:han']);
+    // Unchanged cases: clock times, lowercase-before-the-colon, and non-fi languages.
+    assert.deepEqual(wordTokens('Kello on 14:30 nyt.', 'fi').map((t) => t.raw), ['Kello', 'on', 'nyt']);
+    assert.deepEqual(wordTokens('Huom:tämä on testi.', 'fi').map((t) => t.raw), ['Huom', 'tämä', 'on', 'testi']);
+    assert.equal(analyzeProse('EU:ssa on monta maata.', 'nl').sentences[0].words.length, 5);
+    assert.equal(wordTokens('EU:ssa on monta maata.').length, 5);
   });
 
   it('does not report zero-word sentences of the stray-abbreviation kind for fi', () => {

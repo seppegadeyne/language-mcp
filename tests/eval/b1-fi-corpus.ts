@@ -53,7 +53,7 @@ async function docMetrics(genre: string, file: string, text: string): Promise<Do
   const analyses = await voikkoWords(unique, { morphology: true });
   const wordCount = sentences.reduce((n, s) => n + s.words.length, 0);
   const sentenceCount = sentences.length;
-  const paraWordCounts = paragraphs.map((p) => wordTokens(p.text).length);
+  const paraWordCounts = paragraphs.map((p) => wordTokens(p.text, 'fi').length);
   const stats = computeReadability(sentences, paraWordCounts, {}, 'fi', (word) => baseFormOf(word, analyses));
 
   const passives = detectPassivesFi(sentences, analyses);
