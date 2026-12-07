@@ -144,7 +144,9 @@ every rule has incorrect examples and accepted alternatives in
 | `fi-number-compound-hyphen` | Age and number compounds without a hyphen: `35 vuotias` → `35-vuotias`, `1990 luvulla` → `1990-luvulla`, and the reverse error (`100-vuotta` → `100 vuotta`) | `24 vuotias` | high | [yhdysmerkki-yhdyssanassa-jossa-lyhenne-numero-tms-tosi-tv-f1-kilpailu](https://kielitoimistonohjepankki.fi/ohje/yhdysmerkki-yhdyssanassa-jossa-lyhenne-numero-tms-tosi-tv-f1-kilpailu/), [ajanilmaukset-ika-ja-syntymapaivat-numeroin](https://kielitoimistonohjepankki.fi/ohje/ajanilmaukset-ika-ja-syntymapaivat-numeroin/), [prosenttimerkki](https://kielitoimistonohjepankki.fi/ohje/prosenttimerkki/) |
 | `fi-comma-conjunction` | A clause starting with `että`, `jotta`, or `koska` without a comma | `... kyllä että ...` | low | [pilkku-ja-alistuskonjunktiolla-esim-etta-jos-alkava-lause](https://kielitoimistonohjepankki.fi/ohje/pilkku-ja-alistuskonjunktiolla-esim-etta-jos-alkava-lause/) |
 
-Corpus hits (215 texts, 7 genres; every hit was read in context): zero in
+| `fi-noun-string` | Two nouns side by side in the nominative, a keyword string: `Pizzeria verkkotilaus` needs a genitive (`Pizzerian verkkotilaus`) or one compound. Needs Voikko morphology, so it runs in `check_finnish_text` (`src/noun-string-fi.ts`, wired in `src/server.ts`), not in the pure rule layer | `Pizzeria verkkotilaus` | medium | [yhdyssana-vai-ei](https://kielitoimistonohjepankki.fi/ohje/yhdyssana-vai-ei/) and the native review (2026-12-06) |
+
+Corpus hits (215 texts, 7 genres; every hit was read in context) for the rules above: zero in
 easy-yle-selko, easy-selkosanomat, easy-infofinland, standard-yle, and
 official; `fi-fixed-phrase` 1 (standard-wikipedia), `fi-percent-space` 1
 (webcopy), `fi-unit-space` 4 (webcopy), `fi-clock-separator` 5 (webcopy),
@@ -152,6 +154,34 @@ official; `fi-fixed-phrase` 1 (standard-wikipedia), `fi-percent-space` 1
 correct in context. No corpus hits, so covered by unit tests only:
 `fi-decimal-comma`, `fi-calendar-capital`, `fi-colon-ending`,
 `fi-abbreviation-period`, `fi-number-compound-hyphen`.
+
+#### Noun strings (`fi-noun-string`)
+
+Match: two adjacent letter-only words with only a space or tab between them (no
+punctuation, conjunction, or line break), where every Voikko reading of each word
+is a common noun in the nominative singular (`CLASS=nimisana`, `SIJAMUOTO=nimento`,
+`NUMBER=singular`). A word with no analysis (an unknown brand), a proper name
+(`NAME_CLASSES`), a protected term, code, a quotation, and a digit never match; an
+adjective before the noun (`Intialainen ravintola`) is no noun, so the finding
+covers `ravintola verkkotilaus`. The suggestion `<genitive> <second word>` appears
+only when Voikko verifies word 1 + `n` as the singular genitive of the same word
+(`Pizzerian`, `Leipomon`); `Lihakaupan` (consonant gradation) and `Kebabin`
+cannot be built that way, so those findings carry no suggestion. The reversed
+order in `Noutotilaus ravintola` (`Ravintolan noutotilaukset`) is also left to the reader.
+
+Measured exclusions (false-positive run, `npx tsx tests/eval/finnish-noun-string-corpus.ts`
+over the 215-text corpus, 117,164 words): the plain two-noun match gave 160 hits and
+nearly all were ordinary prose. They fell into these groups, each now excluded:
+determiners and quantifiers that Voikko tags as nouns (`koko ravintola`, `moni asiakas`,
+`sama laatu`, `kaikki`, `itse`, `läpi`); readings with a possessive suffix (`yrityksesi
+rahoitus`, `hierojamme`); participles (`Kelan maksama eläke`, `yhteenlaskettu kesto`);
+words ending in `-nen` (adjectives before a noun); a second word that is a title before a
+capitalized name (`esikuntapäällikkö eversti Buschenhagen`); and the same word twice
+(`kirja kirja`, left to the duplicate-word grammar finding). After these, 5 hits remain
+(0.04 per 1,000 words): `kuntoutus yksilöfysioterapia`, `yksilö allasterapia`, and
+`Huippu persoona` (keyword-string style, plausibly true), and `nimikkoeläin orava` (an
+apposition) and `boheemi taiteilijaluonne` (an adjective Voikko tags as a noun), which are
+false positives. Each exclusion above has a negative test in `tests/finnish-noun-string.test.ts`.
 
 A glued number with a decimal point gets one finding, from the percent or
 unit rule, with the comma in its suggestion (`2.5m` → `2,5 m`).
@@ -352,8 +382,13 @@ act itself. They stay as prompts and carry a note that says so.
 
 Rules that a native Finnish reviewer confirmed or changed are listed here, with
 the rule (ID or pattern), the date, and the outcome (confirmed, reworded,
-narrowed, removed). None so far: the 130 plain-language rules and the ten
-spelling rules still wait for review.
+narrowed, removed, added).
+
+| Rule | Date | Outcome |
+|---|---|---|
+| `fi-noun-string` (two nominative nouns side by side) | 2026-12-06 | added: the review flagged keyword strings in machine-translated website copy, and the detector and its tests use those eight headings and their corrected forms |
+
+The 130 plain-language rules and the ten spelling rules still wait for review.
 
 ### Word frequency
 

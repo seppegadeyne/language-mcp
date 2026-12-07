@@ -21,6 +21,11 @@
         ]
       ]
     },
+    "Buschenhagen": {
+      "c": false,
+      "s": [],
+      "a": []
+    },
     "EU'n": {
       "c": false,
       "s": [],
@@ -56,6 +61,32 @@
         ]
       ]
     },
+    "Esikuntapäällikkö": {
+      "c": true,
+      "s": [],
+      "a": [
+        [
+          "BASEFORM=esikuntapäällikkö",
+          "CLASS=nimisana",
+          "FSTOUTPUT=[Lp]esi[Bh][Bc][Ln][Xp]kunta[X]kunt[Sn][Ny]a[Bh][Bc][Ln][Xp]päällikkö[X]päällik[Sn][Ny]kö",
+          "NUMBER=singular",
+          "SIJAMUOTO=nimento",
+          "STRUCTURE==ppp=ppppp=ppppppppp",
+          "WORDBASES=+esi+kunta(kunta)+päällikkö(päällikkö)"
+        ]
+      ]
+    },
+    "Esikuntapäällikkön": {
+      "c": false,
+      "s": [
+        "Esikuntapäällikkö",
+        "Esikuntapäällikön",
+        "Esikuntapäällikköni",
+        "Esikuntapäällikköön",
+        "Esikuntapäällikkönä"
+      ],
+      "a": []
+    },
     "Euroopassa": {
       "c": true,
       "s": [],
@@ -86,6 +117,11 @@
         "Fanni-palvelussa",
         "Rinna-palvelussa"
       ],
+      "a": []
+    },
+    "Foobarx": {
+      "c": false,
+      "s": [],
       "a": []
     },
     "GloriaFood": {
@@ -179,6 +215,81 @@
         ]
       ]
     },
+    "Intialainen": {
+      "c": true,
+      "s": [],
+      "a": [
+        [
+          "BASEFORM=intialainen",
+          "CLASS=laatusana",
+          "COMPARISON=positive",
+          "FSTOUTPUT=[Lep][Xp]Intia[X]intia[Ll][Dg]lai[Xj]nen[X][Sn][Ny]nen",
+          "NUMBER=singular",
+          "SIJAMUOTO=nimento",
+          "STRUCTURE==ppppppppppp",
+          "WORDBASES=+intia(Intia)+lai+nen(+nen)"
+        ]
+      ]
+    },
+    "Intialaisen": {
+      "c": true,
+      "s": [],
+      "a": [
+        [
+          "BASEFORM=intialainen",
+          "CLASS=laatusana",
+          "COMPARISON=positive",
+          "FSTOUTPUT=[Lep][Xp]Intia[X]intia[Ll][Dg]lai[Xj]nen[X][Sg][Ny]sen",
+          "NUMBER=singular",
+          "SIJAMUOTO=omanto",
+          "STRUCTURE==ppppppppppp",
+          "WORDBASES=+intia(Intia)+lai+nen(+nen)"
+        ]
+      ]
+    },
+    "Join": {
+      "c": true,
+      "s": [],
+      "a": [
+        [
+          "BASEFORM=juoda",
+          "CLASS=teonsana",
+          "FSTOUTPUT=[Lt][Xp]juoda[X]jo[Tt][Ai][P1][Ny][Ef]in",
+          "MOOD=indicative",
+          "NEGATIVE=false",
+          "NUMBER=singular",
+          "PERSON=1",
+          "STRUCTURE==pppp",
+          "TENSE=past_imperfective",
+          "WORDBASES=+juoda(juoda)"
+        ],
+        [
+          "BASEFORM=joki",
+          "CLASS=nimisana",
+          "FSTOUTPUT=[Ln][Ica][Xp]joki[X]jo[Sin][Nm]in",
+          "NUMBER=plural",
+          "POSSIBLE_GEOGRAPHICAL_NAME=true",
+          "SIJAMUOTO=keinonto",
+          "STRUCTURE==pppp",
+          "WORDBASES=+joki(joki)"
+        ]
+      ]
+    },
+    "Kaikki": {
+      "c": true,
+      "s": [],
+      "a": [
+        [
+          "BASEFORM=kaikki",
+          "CLASS=nimisana",
+          "FSTOUTPUT=[Ln][Xp]kaikki[X]kaikk[Sn][Ny]i",
+          "NUMBER=singular",
+          "SIJAMUOTO=nimento",
+          "STRUCTURE==pppppp",
+          "WORDBASES=+kaikki(kaikki)"
+        ]
+      ]
+    },
     "Katso": {
       "c": true,
       "s": [],
@@ -197,6 +308,139 @@
         ]
       ]
     },
+    "Kebab": {
+      "c": true,
+      "s": [],
+      "a": [
+        [
+          "BASEFORM=kebab",
+          "CLASS=nimisana",
+          "FSTOUTPUT=[Ln][Xp]kebab[X]kebab[Sn][Ny]",
+          "NUMBER=singular",
+          "SIJAMUOTO=nimento",
+          "STRUCTURE==ppppp",
+          "WORDBASES=+kebab(kebab)"
+        ]
+      ]
+    },
+    "Kebabravintolan": {
+      "c": true,
+      "s": [],
+      "a": [
+        [
+          "BASEFORM=kebabravintola",
+          "CLASS=nimisana",
+          "FSTOUTPUT=[Ln][Xp]kebab[X]kebab[Sn][Ny][Bh][Bc][Ln][Xp]ravintola[X]ravintola[Sg][Ny]n",
+          "NUMBER=singular",
+          "SIJAMUOTO=omanto",
+          "STRUCTURE==ppppp=pppppppppp",
+          "WORDBASES=+kebab(kebab)+ravintola(ravintola)"
+        ]
+      ]
+    },
+    "Kelan": {
+      "c": true,
+      "s": [],
+      "a": [
+        [
+          "BASEFORM=kela",
+          "CLASS=nimisana",
+          "FSTOUTPUT=[Ln][Xp]kela[X]kel[Sg][Ny]an",
+          "NUMBER=singular",
+          "SIJAMUOTO=omanto",
+          "STRUCTURE==ppppp",
+          "WORDBASES=+kela(kela)"
+        ]
+      ]
+    },
+    "Kiinalainen": {
+      "c": true,
+      "s": [],
+      "a": [
+        [
+          "BASEFORM=kiinalainen",
+          "CLASS=laatusana",
+          "COMPARISON=positive",
+          "FSTOUTPUT=[Lep][Xp]Kiina[X]kiina[Ll][Dg]lai[Xj]nen[X][Sn][Ny]nen",
+          "NUMBER=singular",
+          "SIJAMUOTO=nimento",
+          "STRUCTURE==ppppppppppp",
+          "WORDBASES=+kiina(Kiina)+lai+nen(+nen)"
+        ]
+      ]
+    },
+    "Kiinalaisen": {
+      "c": true,
+      "s": [],
+      "a": [
+        [
+          "BASEFORM=kiinalainen",
+          "CLASS=laatusana",
+          "COMPARISON=positive",
+          "FSTOUTPUT=[Lep][Xp]Kiina[X]kiina[Ll][Dg]lai[Xj]nen[X][Sg][Ny]sen",
+          "NUMBER=singular",
+          "SIJAMUOTO=omanto",
+          "STRUCTURE==ppppppppppp",
+          "WORDBASES=+kiina(Kiina)+lai+nen(+nen)"
+        ]
+      ]
+    },
+    "Kipu": {
+      "c": true,
+      "s": [],
+      "a": [
+        [
+          "BASEFORM=kipu",
+          "CLASS=nimisana",
+          "FSTOUTPUT=[Ln][Xp]kipu[X]kipu[Sn][Ny]",
+          "NUMBER=singular",
+          "SIJAMUOTO=nimento",
+          "STRUCTURE==pppp",
+          "WORDBASES=+kipu(kipu)"
+        ]
+      ]
+    },
+    "Kipun": {
+      "c": false,
+      "s": [
+        "Kipu",
+        "Kipin",
+        "Lipun",
+        "Kipuna",
+        "Kipuni"
+      ],
+      "a": []
+    },
+    "Kirja": {
+      "c": true,
+      "s": [],
+      "a": [
+        [
+          "BASEFORM=kirja",
+          "CLASS=nimisana",
+          "FSTOUTPUT=[Ln][Xp]kirja[X]kirj[Sn][Ny]a",
+          "NUMBER=singular",
+          "SIJAMUOTO=nimento",
+          "STRUCTURE==ppppp",
+          "WORDBASES=+kirja(kirja)"
+        ]
+      ]
+    },
+    "Kirjan": {
+      "c": true,
+      "s": [],
+      "a": [
+        [
+          "BASEFORM=kirja",
+          "CLASS=nimisana",
+          "FSTOUTPUT=[Ln][Xp]kirja[X]kirj[Sg][Ny]an",
+          "NUMBER=singular",
+          "SIJAMUOTO=omanto",
+          "STRUCTURE==pppppp",
+          "WORDBASES=+kirja(kirja)"
+        ]
+      ]
+    },
     "Kissa": {
       "c": true,
       "s": [],
@@ -209,6 +453,36 @@
           "SIJAMUOTO=nimento",
           "STRUCTURE==ppppp",
           "WORDBASES=+kissa(kissa)"
+        ]
+      ]
+    },
+    "Koko": {
+      "c": true,
+      "s": [],
+      "a": [
+        [
+          "BASEFORM=koko",
+          "CLASS=nimisana",
+          "FSTOUTPUT=[Ln][Xp]koko[X]koko[Sn][Ny]",
+          "NUMBER=singular",
+          "SIJAMUOTO=nimento",
+          "STRUCTURE==pppp",
+          "WORDBASES=+koko(koko)"
+        ]
+      ]
+    },
+    "Kokon": {
+      "c": true,
+      "s": [],
+      "a": [
+        [
+          "BASEFORM=kokko",
+          "CLASS=nimisana",
+          "FSTOUTPUT=[Ln][Xp]kokko[X]koko[Sg][Ny]n",
+          "NUMBER=singular",
+          "SIJAMUOTO=omanto",
+          "STRUCTURE==ppppp",
+          "WORDBASES=+kokko(kokko)"
         ]
       ]
     },
@@ -227,6 +501,152 @@
           "STRUCTURE==ppppp",
           "TENSE=present_simple",
           "WORDBASES=+käyttää(käyttää)"
+        ]
+      ]
+    },
+    "Leipomo": {
+      "c": true,
+      "s": [],
+      "a": [
+        [
+          "BASEFORM=leipomo",
+          "CLASS=nimisana",
+          "FSTOUTPUT=[Ln][Xp]leipomo[X]leipomo[Sn][Ny]",
+          "NUMBER=singular",
+          "SIJAMUOTO=nimento",
+          "STRUCTURE==ppppppp",
+          "WORDBASES=+leipomo(leipomo)"
+        ]
+      ]
+    },
+    "Leipomon": {
+      "c": true,
+      "s": [],
+      "a": [
+        [
+          "BASEFORM=leipomo",
+          "CLASS=nimisana",
+          "FSTOUTPUT=[Ln][Xp]leipomo[X]leipomo[Sg][Ny]n",
+          "NUMBER=singular",
+          "SIJAMUOTO=omanto",
+          "STRUCTURE==pppppppp",
+          "WORDBASES=+leipomo(leipomo)"
+        ]
+      ]
+    },
+    "Lihakaupan": {
+      "c": true,
+      "s": [],
+      "a": [
+        [
+          "BASEFORM=lihakauppa",
+          "CLASS=nimisana",
+          "FSTOUTPUT=[Ln][Xp]liha[X]lih[Sn][Ny]a[Bh][Bc][Ln][Xp]kauppa[X]kaup[Sg][Ny]an",
+          "NUMBER=singular",
+          "SIJAMUOTO=omanto",
+          "STRUCTURE==pppp=pppppp",
+          "WORDBASES=+liha(liha)+kauppa(kauppa)"
+        ]
+      ]
+    },
+    "Lihakauppa": {
+      "c": true,
+      "s": [],
+      "a": [
+        [
+          "BASEFORM=lihakauppa",
+          "CLASS=nimisana",
+          "FSTOUTPUT=[Ln][Xp]liha[X]lih[Sn][Ny]a[Bh][Bc][Ln][Xp]kauppa[X]kaupp[Sn][Ny]a",
+          "NUMBER=singular",
+          "SIJAMUOTO=nimento",
+          "STRUCTURE==pppp=pppppp",
+          "WORDBASES=+liha(liha)+kauppa(kauppa)"
+        ]
+      ]
+    },
+    "Lihakauppan": {
+      "c": false,
+      "s": [
+        "Lihakauppa",
+        "Lihakaupan",
+        "Lihakauppani",
+        "Lihakauppain",
+        "Lihakauppaan"
+      ],
+      "a": []
+    },
+    "Moni": {
+      "c": true,
+      "s": [],
+      "a": [
+        [
+          "BASEFORM=moni",
+          "CLASS=nimisana",
+          "FSTOUTPUT=[Ln][Xp]moni[X]mon[Sn][Ny]i",
+          "NUMBER=singular",
+          "SIJAMUOTO=nimento",
+          "STRUCTURE==pppp",
+          "WORDBASES=+moni(moni)"
+        ]
+      ]
+    },
+    "Napoli": {
+      "c": true,
+      "s": [],
+      "a": [
+        [
+          "BASEFORM=Napoli",
+          "CLASS=paikannimi",
+          "FSTOUTPUT=[Lep][Xp]Napoli[X]napol[Sn][Ny]i",
+          "NUMBER=singular",
+          "SIJAMUOTO=nimento",
+          "STRUCTURE==ippppp",
+          "WORDBASES=+Napoli(Napoli)"
+        ]
+      ]
+    },
+    "Niinistö": {
+      "c": true,
+      "s": [],
+      "a": [
+        [
+          "BASEFORM=Niinistö",
+          "CLASS=sukunimi",
+          "FSTOUTPUT=[Les][Xp]Niinistö[X]niinistö[Sn][Ny]",
+          "NUMBER=singular",
+          "SIJAMUOTO=nimento",
+          "STRUCTURE==ippppppp",
+          "WORDBASES=+Niinistö(Niinistö)"
+        ]
+      ]
+    },
+    "Niinistön": {
+      "c": true,
+      "s": [],
+      "a": [
+        [
+          "BASEFORM=Niinistö",
+          "CLASS=sukunimi",
+          "FSTOUTPUT=[Les][Xp]Niinistö[X]niinistö[Sg][Ny]n",
+          "NUMBER=singular",
+          "SIJAMUOTO=omanto",
+          "STRUCTURE==ipppppppp",
+          "WORDBASES=+Niinistö(Niinistö)"
+        ]
+      ]
+    },
+    "Noutotilaus": {
+      "c": true,
+      "s": [],
+      "a": [
+        [
+          "BASEFORM=noutotilaus",
+          "CLASS=nimisana",
+          "FSTOUTPUT=[Lt][Xp]noutaa[X]nou[Ln][Xj]to[X]to[Sn][Ny][Bh][Bc][Lt][Xp]tilata[X]tila[Ln][Xj]us[X]u[Sn][Ny]s",
+          "NUMBER=singular",
+          "SIJAMUOTO=nimento",
+          "STRUCTURE==ppppp=pppppp",
+          "WORDBASES=+nou(noutaa)+to(+to)+tila(tilata)+us(+us)"
         ]
       ]
     },
@@ -260,6 +680,171 @@
         ]
       ]
     },
+    "Pizza": {
+      "c": true,
+      "s": [],
+      "a": [
+        [
+          "BASEFORM=pizza",
+          "CLASS=nimisana",
+          "FSTOUTPUT=[Ln][Xp]pizza[X]pizz[Sn][Ny]a",
+          "NUMBER=singular",
+          "SIJAMUOTO=nimento",
+          "STRUCTURE==ppppp",
+          "WORDBASES=+pizza(pizza)"
+        ]
+      ]
+    },
+    "Pizzan": {
+      "c": true,
+      "s": [],
+      "a": [
+        [
+          "BASEFORM=pizza",
+          "CLASS=nimisana",
+          "FSTOUTPUT=[Ln][Xp]pizza[X]pizz[Sg][Ny]an",
+          "NUMBER=singular",
+          "SIJAMUOTO=omanto",
+          "STRUCTURE==pppppp",
+          "WORDBASES=+pizza(pizza)"
+        ]
+      ]
+    },
+    "Pizzeria": {
+      "c": true,
+      "s": [],
+      "a": [
+        [
+          "BASEFORM=pizzeria",
+          "CLASS=nimisana",
+          "FSTOUTPUT=[Ln][Xp]pizzeria[X]pizzeria[Sn][Ny]",
+          "NUMBER=singular",
+          "SIJAMUOTO=nimento",
+          "STRUCTURE==pppppppp",
+          "WORDBASES=+pizzeria(pizzeria)"
+        ]
+      ]
+    },
+    "Pizzerian": {
+      "c": true,
+      "s": [],
+      "a": [
+        [
+          "BASEFORM=pizzeria",
+          "CLASS=nimisana",
+          "FSTOUTPUT=[Ln][Xp]pizzeria[X]pizzeria[Sg][Ny]n",
+          "NUMBER=singular",
+          "SIJAMUOTO=omanto",
+          "STRUCTURE==ppppppppp",
+          "WORDBASES=+pizzeria(pizzeria)"
+        ]
+      ]
+    },
+    "Pizzeriaverkkotilaus": {
+      "c": true,
+      "s": [],
+      "a": [
+        [
+          "BASEFORM=pizzeriaverkkotilaus",
+          "CLASS=nimisana",
+          "FSTOUTPUT=[Ln][Xp]pizzeria[X]pizzeria[Sn][Ny][Bh][Bc][Ln][Xp]verkko[X]verkko[Sn][Ny][Bh][Bc][Lt][Xp]tilata[X]tila[Ln][Xj]us[X]u[Sn][Ny]s",
+          "NUMBER=singular",
+          "SIJAMUOTO=nimento",
+          "STRUCTURE==pppppppp=pppppp=pppppp",
+          "WORDBASES=+pizzeria(pizzeria)+verkko(verkko)+tila(tilata)+us(+us)"
+        ]
+      ]
+    },
+    "Presidentti": {
+      "c": true,
+      "s": [],
+      "a": [
+        [
+          "BASEFORM=presidentti",
+          "CLASS=nimisana",
+          "FSTOUTPUT=[Ln][Xp]presidentti[X]presidentt[Sn][Ny]i",
+          "NUMBER=singular",
+          "SIJAMUOTO=nimento",
+          "STRUCTURE==ppppppppppp",
+          "WORDBASES=+presidentti(presidentti)"
+        ]
+      ]
+    },
+    "Ravintolan": {
+      "c": true,
+      "s": [],
+      "a": [
+        [
+          "BASEFORM=ravintola",
+          "CLASS=nimisana",
+          "FSTOUTPUT=[Ln][Xp]ravintola[X]ravintola[Sg][Ny]n",
+          "NUMBER=singular",
+          "SIJAMUOTO=omanto",
+          "STRUCTURE==pppppppppp",
+          "WORDBASES=+ravintola(ravintola)"
+        ]
+      ]
+    },
+    "Ruokago": {
+      "c": false,
+      "s": [
+        "Ruokako",
+        "Ruokaego"
+      ],
+      "a": []
+    },
+    "Ruokagon": {
+      "c": false,
+      "s": [
+        "Ruokaegon"
+      ],
+      "a": []
+    },
+    "Sama": {
+      "c": true,
+      "s": [],
+      "a": [
+        [
+          "BASEFORM=sama",
+          "CLASS=nimisana",
+          "FSTOUTPUT=[Ln][Xp]sama[X]sam[Sn][Ny]a",
+          "NUMBER=singular",
+          "SIJAMUOTO=nimento",
+          "STRUCTURE==pppp",
+          "WORDBASES=+sama(sama)"
+        ]
+      ]
+    },
+    "Saman": {
+      "c": true,
+      "s": [],
+      "a": [
+        [
+          "BASEFORM=sama",
+          "CLASS=nimisana",
+          "FSTOUTPUT=[Ln][Xp]sama[X]sam[Sg][Ny]an",
+          "NUMBER=singular",
+          "SIJAMUOTO=omanto",
+          "STRUCTURE==ppppp",
+          "WORDBASES=+sama(sama)"
+        ]
+      ]
+    },
+    "Se": {
+      "c": true,
+      "s": [],
+      "a": [
+        [
+          "BASEFORM=se",
+          "CLASS=asemosana",
+          "FSTOUTPUT=[Lr][Xp]se[X]s[Sn][Ny]e",
+          "NUMBER=singular",
+          "SIJAMUOTO=nimento",
+          "STRUCTURE==pp",
+          "WORDBASES=+se(se)"
+        ]
+      ]
+    },
     "Sibeliuksen": {
       "c": true,
       "s": [],
@@ -285,6 +870,89 @@
           "FSTOUTPUT=[Ls][Xp]sitten[X]sitten",
           "STRUCTURE==pppppp",
           "WORDBASES=+sitten(sitten)"
+        ]
+      ]
+    },
+    "Suomessa": {
+      "c": true,
+      "s": [],
+      "a": [
+        [
+          "BASEFORM=suomi",
+          "CLASS=nimisana",
+          "FSTOUTPUT=[Ln][Xp]suomi[X]suome[Sine][Ny]ssa",
+          "NUMBER=singular",
+          "SIJAMUOTO=sisaolento",
+          "STRUCTURE==pppppppp",
+          "WORDBASES=+suomi(suomi)"
+        ],
+        [
+          "BASEFORM=Suomi",
+          "CLASS=paikannimi",
+          "FSTOUTPUT=[Lep][Xp]Suomi[X]suome[Sine][Ny]ssa",
+          "NUMBER=singular",
+          "SIJAMUOTO=sisaolento",
+          "STRUCTURE==ippppppp",
+          "WORDBASES=+Suomi(Suomi)"
+        ]
+      ]
+    },
+    "Suomessan": {
+      "c": false,
+      "s": [
+        "Suomessa",
+        "Suomessaan",
+        "Suomessani",
+        "Suomassan",
+        "Suomessin"
+      ],
+      "a": []
+    },
+    "Sushiravintola": {
+      "c": true,
+      "s": [],
+      "a": [
+        [
+          "BASEFORM=sushiravintola",
+          "CLASS=nimisana",
+          "FSTOUTPUT=[Ln][Xp]sushi[X]sush[Sn][Ny]i[Bh][Bc][Ln][Xp]ravintola[X]ravintola[Sn][Ny]",
+          "NUMBER=singular",
+          "SIJAMUOTO=nimento",
+          "STRUCTURE==ppppp=ppppppppp",
+          "WORDBASES=+sushi(sushi)+ravintola(ravintola)"
+        ]
+      ]
+    },
+    "Sushiravintolan": {
+      "c": true,
+      "s": [],
+      "a": [
+        [
+          "BASEFORM=sushiravintola",
+          "CLASS=nimisana",
+          "FSTOUTPUT=[Ln][Xp]sushi[X]sush[Sn][Ny]i[Bh][Bc][Ln][Xp]ravintola[X]ravintola[Sg][Ny]n",
+          "NUMBER=singular",
+          "SIJAMUOTO=omanto",
+          "STRUCTURE==ppppp=pppppppppp",
+          "WORDBASES=+sushi(sushi)+ravintola(ravintola)"
+        ]
+      ]
+    },
+    "Suunnittele": {
+      "c": true,
+      "s": [],
+      "a": [
+        [
+          "BASEFORM=suunnitella",
+          "CLASS=teonsana",
+          "FSTOUTPUT=[Lt][Xp]suunnitella[X]suunnittele[Tk][Ap][P2][Ny][Eb]",
+          "MOOD=imperative",
+          "NEGATIVE=both",
+          "NUMBER=singular",
+          "PERSON=2",
+          "STRUCTURE==ppppppppppp",
+          "TENSE=present_simple",
+          "WORDBASES=+suunnitella(suunnitella)"
         ]
       ]
     },
@@ -320,6 +988,91 @@
         ]
       ]
     },
+    "Tehtävä": {
+      "c": true,
+      "s": [],
+      "a": [
+        [
+          "BASEFORM=tehtävä",
+          "CLASS=laatusana",
+          "COMPARISON=positive",
+          "FSTOUTPUT=[Lt][Xp]tehdä[X]teh[Ll][Ra]täv[Xj]ä[X][Sn][Ny]ä",
+          "NUMBER=singular",
+          "PARTICIPLE=present_passive",
+          "SIJAMUOTO=nimento",
+          "STRUCTURE==ppppppp",
+          "WORDBASES=+teh(tehdä)+täv+ä(+ä)"
+        ],
+        [
+          "BASEFORM=tehtävä",
+          "CLASS=nimisana",
+          "FSTOUTPUT=[Ln][Xp]tehtävä[X]tehtäv[Sn][Ny]ä",
+          "NUMBER=singular",
+          "SIJAMUOTO=nimento",
+          "STRUCTURE==ppppppp",
+          "WORDBASES=+tehtävä(tehtävä)"
+        ]
+      ]
+    },
+    "Tehtävän": {
+      "c": true,
+      "s": [],
+      "a": [
+        [
+          "BASEFORM=tehtävä",
+          "CLASS=laatusana",
+          "COMPARISON=positive",
+          "FSTOUTPUT=[Lt][Xp]tehdä[X]teh[Ll][Ra]täv[Xj]ä[X][Sg][Ny]än",
+          "NUMBER=singular",
+          "PARTICIPLE=present_passive",
+          "SIJAMUOTO=omanto",
+          "STRUCTURE==pppppppp",
+          "WORDBASES=+teh(tehdä)+täv+ä(+ä)"
+        ],
+        [
+          "BASEFORM=tehtävä",
+          "CLASS=nimisana",
+          "FSTOUTPUT=[Ln][Xp]tehtävä[X]tehtäv[Sg][Ny]än",
+          "NUMBER=singular",
+          "SIJAMUOTO=omanto",
+          "STRUCTURE==pppppppp",
+          "WORDBASES=+tehtävä(tehtävä)"
+        ]
+      ]
+    },
+    "Tervetuloa": {
+      "c": true,
+      "s": [],
+      "a": [
+        [
+          "BASEFORM=tervetuloa",
+          "CLASS=huudahdussana",
+          "FSTOUTPUT=[Lh][Xp]terve=tuloa[X]terve[Bm]tuloa",
+          "STRUCTURE==ppppp=ppppp",
+          "WORDBASES=+tervetuloa(terve=tuloa)"
+        ],
+        [
+          "BASEFORM=tervetulo",
+          "CLASS=nimisana",
+          "FSTOUTPUT=[Lnl][Xp]terve[X]terve[Sn][Ny][Bh][Bc][Ln][Xp]tulo[X]tulo[Sp][Ny]a",
+          "NUMBER=singular",
+          "SIJAMUOTO=osanto",
+          "STRUCTURE==ppppp=ppppp",
+          "WORDBASES=+terve(terve)+tulo(tulo)"
+        ]
+      ]
+    },
+    "Tervetuloan": {
+      "c": false,
+      "s": [
+        "Tervetulon",
+        "Tervetulohan",
+        "Tervetuloa",
+        "Tervetulpan",
+        "Tervetuloaan"
+      ],
+      "a": []
+    },
     "Tilaa": {
       "c": true,
       "s": [],
@@ -344,6 +1097,56 @@
           "SIJAMUOTO=osanto",
           "STRUCTURE==ppppp",
           "WORDBASES=+tila(tila)"
+        ]
+      ]
+    },
+    "Tilanne": {
+      "c": true,
+      "s": [],
+      "a": [
+        [
+          "BASEFORM=tilata",
+          "CLASS=teonsana",
+          "FSTOUTPUT=[Lt][Xp]tilata[X]tilann[Tm][Ap][Et]e",
+          "MOOD=potential",
+          "NEGATIVE=true",
+          "STRUCTURE==ppppppp",
+          "TENSE=present_simple",
+          "WORDBASES=+tilata(tilata)"
+        ],
+        [
+          "BASEFORM=tila",
+          "CLASS=nimisana",
+          "FSTOUTPUT=[Ln][Xp]tila[X]til[Sn][Ny]a[O2m]nne",
+          "NUMBER=singular",
+          "POSSESSIVE=2p",
+          "SIJAMUOTO=nimento",
+          "STRUCTURE==ppppppp",
+          "WORDBASES=+tila(tila)"
+        ],
+        [
+          "BASEFORM=tilanne",
+          "CLASS=nimisana",
+          "FSTOUTPUT=[Ln][Xp]tilanne[X]tilanne[Sn][Ny]",
+          "NUMBER=singular",
+          "SIJAMUOTO=nimento",
+          "STRUCTURE==ppppppp",
+          "WORDBASES=+tilanne(tilanne)"
+        ]
+      ]
+    },
+    "Tulot": {
+      "c": true,
+      "s": [],
+      "a": [
+        [
+          "BASEFORM=tulo",
+          "CLASS=nimisana",
+          "FSTOUTPUT=[Ln][Xp]tulo[X]tulo[Sn][Nm]t",
+          "NUMBER=plural",
+          "SIJAMUOTO=nimento",
+          "STRUCTURE==ppppp",
+          "WORDBASES=+tulo(tulo)"
         ]
       ]
     },
@@ -540,6 +1343,21 @@
         ]
       ]
     },
+    "aikojen": {
+      "c": true,
+      "s": [],
+      "a": [
+        [
+          "BASEFORM=aika",
+          "CLASS=nimisana",
+          "FSTOUTPUT=[Ln][Xp]aika[X]aik[Sg][Nm]ojen",
+          "NUMBER=plural",
+          "SIJAMUOTO=omanto",
+          "STRUCTURE==ppppppp",
+          "WORDBASES=+aika(aika)"
+        ]
+      ]
+    },
     "ainoastaan": {
       "c": true,
       "s": [],
@@ -638,6 +1456,62 @@
           "SIJAMUOTO=omanto",
           "STRUCTURE==pppppppppp",
           "WORDBASES=+alenn(aleta)+us(+us)"
+        ]
+      ]
+    },
+    "alkaa": {
+      "c": true,
+      "s": [],
+      "a": [
+        [
+          "BASEFORM=alkaa",
+          "CLASS=teonsana",
+          "FSTOUTPUT=[Lt][Xp]alkaa[X]alk[Tt][Ap][P3][Ny][Ef]aa",
+          "MOOD=indicative",
+          "NEGATIVE=false",
+          "NUMBER=singular",
+          "PERSON=3",
+          "STRUCTURE==ppppp",
+          "TENSE=present_simple",
+          "WORDBASES=+alkaa(alkaa)"
+        ],
+        [
+          "BASEFORM=alkaa",
+          "CLASS=teonsana",
+          "FSTOUTPUT=[Lt][Xp]alkaa[X]alka[Tn1][Eb]a",
+          "MOOD=A-infinitive",
+          "NEGATIVE=both",
+          "STRUCTURE==ppppp",
+          "WORDBASES=+alkaa(alkaa)"
+        ]
+      ]
+    },
+    "alkaan": {
+      "c": false,
+      "s": [
+        "alakaan",
+        "allaan",
+        "alekaan",
+        "alkaen",
+        "akkaan"
+      ],
+      "a": []
+    },
+    "aloitat": {
+      "c": true,
+      "s": [],
+      "a": [
+        [
+          "BASEFORM=aloittaa",
+          "CLASS=teonsana",
+          "FSTOUTPUT=[Lt][Xp]aloittaa[X]aloita[Tt][Ap][P2][Ny][Ef]t",
+          "MOOD=indicative",
+          "NEGATIVE=false",
+          "NUMBER=singular",
+          "PERSON=2",
+          "STRUCTURE==ppppppp",
+          "TENSE=present_simple",
+          "WORDBASES=+aloittaa(aloittaa)"
         ]
       ]
     },
@@ -1677,6 +2551,17 @@
         ]
       ]
     },
+    "een": {
+      "c": false,
+      "s": [
+        "teen",
+        "en",
+        "sen",
+        "reen",
+        "Eeno"
+      ],
+      "a": []
+    },
     "ehdot": {
       "c": true,
       "s": [],
@@ -2060,6 +2945,21 @@
       ],
       "a": []
     },
+    "eversti": {
+      "c": true,
+      "s": [],
+      "a": [
+        [
+          "BASEFORM=eversti",
+          "CLASS=nimisana",
+          "FSTOUTPUT=[Ln][Xp]eversti[X]everst[Sn][Ny]i",
+          "NUMBER=singular",
+          "SIJAMUOTO=nimento",
+          "STRUCTURE==ppppppp",
+          "WORDBASES=+eversti(eversti)"
+        ]
+      ]
+    },
     "haasteellinen": {
       "c": true,
       "s": [],
@@ -2376,6 +3276,22 @@
         ]
       ]
     },
+    "hierojamme": {
+      "c": true,
+      "s": [],
+      "a": [
+        [
+          "BASEFORM=hieroja",
+          "CLASS=nimisana",
+          "FSTOUTPUT=[Lt][Xp]hieroa[X]hiero[Ln][Xj]ja[X][Sn][Ny]ja[O1m]mme",
+          "NUMBER=singular",
+          "POSSESSIVE=1p",
+          "SIJAMUOTO=nimento",
+          "STRUCTURE==pppppppppp",
+          "WORDBASES=+hiero(hieroa)+ja(+ja)"
+        ]
+      ]
+    },
     "hinnat": {
       "c": true,
       "s": [],
@@ -2680,6 +3596,22 @@
         ]
       ]
     },
+    "hyvän": {
+      "c": true,
+      "s": [],
+      "a": [
+        [
+          "BASEFORM=hyvä",
+          "CLASS=laatusana",
+          "COMPARISON=positive",
+          "FSTOUTPUT=[Ll][Xp]hyvä[X]hyv[Sg][Ny]än",
+          "NUMBER=singular",
+          "SIJAMUOTO=omanto",
+          "STRUCTURE==ppppp",
+          "WORDBASES=+hyvä(hyvä)"
+        ]
+      ]
+    },
     "hyvät": {
       "c": true,
       "s": [],
@@ -2810,6 +3742,36 @@
           "SIJAMUOTO=nimento",
           "STRUCTURE==pppp",
           "WORDBASES=+ilmi(ilmi)"
+        ]
+      ]
+    },
+    "ilmiö": {
+      "c": true,
+      "s": [],
+      "a": [
+        [
+          "BASEFORM=ilmiö",
+          "CLASS=nimisana",
+          "FSTOUTPUT=[Ln][Xp]ilmiö[X]ilmiö[Sn][Ny]",
+          "NUMBER=singular",
+          "SIJAMUOTO=nimento",
+          "STRUCTURE==ppppp",
+          "WORDBASES=+ilmiö(ilmiö)"
+        ]
+      ]
+    },
+    "ilmiön": {
+      "c": true,
+      "s": [],
+      "a": [
+        [
+          "BASEFORM=ilmiö",
+          "CLASS=nimisana",
+          "FSTOUTPUT=[Ln][Xp]ilmiö[X]ilmiö[Sg][Ny]n",
+          "NUMBER=singular",
+          "SIJAMUOTO=omanto",
+          "STRUCTURE==pppppp",
+          "WORDBASES=+ilmiö(ilmiö)"
         ]
       ]
     },
@@ -3054,6 +4016,13 @@
           "WORDBASES=+jalkauttaa(jalkauttaa)"
         ]
       ]
+    },
+    "jan": {
+      "c": false,
+      "s": [
+        "Jan"
+      ],
+      "a": []
     },
     "jatketaan": {
       "c": true,
@@ -3387,6 +4356,32 @@
         ]
       ]
     },
+    "kahvia": {
+      "c": true,
+      "s": [],
+      "a": [
+        [
+          "BASEFORM=kahvi",
+          "CLASS=nimisana",
+          "FSTOUTPUT=[Ln][Xp]kahvi[X]kahv[Sp][Ny]ia",
+          "NUMBER=singular",
+          "SIJAMUOTO=osanto",
+          "STRUCTURE==pppppp",
+          "WORDBASES=+kahvi(kahvi)"
+        ]
+      ]
+    },
+    "kahvian": {
+      "c": false,
+      "s": [
+        "kahvien",
+        "kahvan",
+        "kahvin",
+        "kahvihan",
+        "kahvain"
+      ],
+      "a": []
+    },
     "kaikille": {
       "c": true,
       "s": [],
@@ -3637,6 +4632,21 @@
         ]
       ]
     },
+    "kebab": {
+      "c": true,
+      "s": [],
+      "a": [
+        [
+          "BASEFORM=kebab",
+          "CLASS=nimisana",
+          "FSTOUTPUT=[Ln][Xp]kebab[X]kebab[Sn][Ny]",
+          "NUMBER=singular",
+          "SIJAMUOTO=nimento",
+          "STRUCTURE==ppppp",
+          "WORDBASES=+kebab(kebab)"
+        ]
+      ]
+    },
     "kehittäminen": {
       "c": true,
       "s": [],
@@ -3837,6 +4847,36 @@
         ]
       ]
     },
+    "kesto": {
+      "c": true,
+      "s": [],
+      "a": [
+        [
+          "BASEFORM=kesto",
+          "CLASS=nimisana",
+          "FSTOUTPUT=[Lt][Xp]kestää[X]kest[Xj]o[X][Ln]o[Sn][Ny]",
+          "NUMBER=singular",
+          "SIJAMUOTO=nimento",
+          "STRUCTURE==ppppp",
+          "WORDBASES=+kest(kestää)(+o)+o"
+        ]
+      ]
+    },
+    "keston": {
+      "c": true,
+      "s": [],
+      "a": [
+        [
+          "BASEFORM=kesto",
+          "CLASS=nimisana",
+          "FSTOUTPUT=[Lt][Xp]kestää[X]kest[Xj]o[X][Ln]o[Sg][Ny]n",
+          "NUMBER=singular",
+          "SIJAMUOTO=omanto",
+          "STRUCTURE==pppppp",
+          "WORDBASES=+kest(kestää)(+o)+on"
+        ]
+      ]
+    },
     "kielen": {
       "c": true,
       "s": [],
@@ -3961,6 +5001,21 @@
         ]
       ]
     },
+    "kirjan": {
+      "c": true,
+      "s": [],
+      "a": [
+        [
+          "BASEFORM=kirja",
+          "CLASS=nimisana",
+          "FSTOUTPUT=[Ln][Xp]kirja[X]kirj[Sg][Ny]an",
+          "NUMBER=singular",
+          "SIJAMUOTO=omanto",
+          "STRUCTURE==pppppp",
+          "WORDBASES=+kirja(kirja)"
+        ]
+      ]
+    },
     "kirjeellä": {
       "c": true,
       "s": [],
@@ -4013,6 +5068,21 @@
       "c": true,
       "s": [],
       "a": []
+    },
+    "kissan": {
+      "c": true,
+      "s": [],
+      "a": [
+        [
+          "BASEFORM=kissa",
+          "CLASS=nimisana",
+          "FSTOUTPUT=[Ln][Xp]kissa[X]kiss[Sg][Ny]an",
+          "NUMBER=singular",
+          "SIJAMUOTO=omanto",
+          "STRUCTURE==pppppp",
+          "WORDBASES=+kissa(kissa)"
+        ]
+      ]
     },
     "kissansa": {
       "c": true,
@@ -4344,6 +5414,33 @@
         ]
       ]
     },
+    "koulutettuja": {
+      "c": true,
+      "s": [],
+      "a": [
+        [
+          "BASEFORM=koulutettu",
+          "CLASS=laatusana",
+          "COMPARISON=positive",
+          "FSTOUTPUT=[Lt][Xp]kouluttaa[X]koulute[Ll][Rt]t[Xj]tu[X]tu[Sp][Nm]ja",
+          "NUMBER=plural",
+          "PARTICIPLE=past_passive",
+          "SIJAMUOTO=osanto",
+          "STRUCTURE==pppppppppppp",
+          "WORDBASES=+koulute(kouluttaa)+t+tu(+tu)"
+        ]
+      ]
+    },
+    "koulutettujan": {
+      "c": false,
+      "s": [
+        "koulutettuhan",
+        "koulutettujen",
+        "koulutettuja",
+        "koulutettu Jan"
+      ],
+      "a": []
+    },
     "kovin": {
       "c": true,
       "s": [],
@@ -4367,6 +5464,28 @@
           "SIJAMUOTO=nimento",
           "STRUCTURE==ppppp",
           "WORDBASES=+kova(kova)"
+        ]
+      ]
+    },
+    "kuin": {
+      "c": true,
+      "s": [],
+      "a": [
+        [
+          "BASEFORM=kuu",
+          "CLASS=nimisana",
+          "FSTOUTPUT=[Ln][Xp]kuu[X]ku[Sin][Nm]in",
+          "NUMBER=plural",
+          "SIJAMUOTO=keinonto",
+          "STRUCTURE==pppp",
+          "WORDBASES=+kuu(kuu)"
+        ],
+        [
+          "BASEFORM=kuin",
+          "CLASS=sidesana",
+          "FSTOUTPUT=[Lc][Xp]kuin[X]kuin",
+          "STRUCTURE==pppp",
+          "WORDBASES=+kuin(kuin)"
         ]
       ]
     },
@@ -4463,6 +5582,21 @@
         ]
       ]
     },
+    "kuppi": {
+      "c": true,
+      "s": [],
+      "a": [
+        [
+          "BASEFORM=kuppi",
+          "CLASS=nimisana",
+          "FSTOUTPUT=[Ln][Xp]kuppi[X]kupp[Sn][Ny]i",
+          "NUMBER=singular",
+          "SIJAMUOTO=nimento",
+          "STRUCTURE==ppppp",
+          "WORDBASES=+kuppi(kuppi)"
+        ]
+      ]
+    },
     "kurssin": {
       "c": true,
       "s": [],
@@ -4490,6 +5624,21 @@
           "SIJAMUOTO=sisaeronto",
           "STRUCTURE==ppppppppp",
           "WORDBASES=+kurssi(kurssi)"
+        ]
+      ]
+    },
+    "kuukausimaksua": {
+      "c": true,
+      "s": [],
+      "a": [
+        [
+          "BASEFORM=kuukausimaksu",
+          "CLASS=nimisana",
+          "FSTOUTPUT=[Ln][Xp]kuu[X]kuu[Sn][Ny][Bh][Bc][Ln][Xp]kausi[X]kau[Sn][Ny]si[Bh][Bc][Ln][Xp]maksu[X]maksu[Sp][Ny]a",
+          "NUMBER=singular",
+          "SIJAMUOTO=osanto",
+          "STRUCTURE==ppp=ppppp=pppppp",
+          "WORDBASES=+kuu(kuu)+kausi(kausi)+maksu(maksu)"
         ]
       ]
     },
@@ -5097,6 +6246,32 @@
           "WORDBASES=+laatu(laatu)"
         ]
       ]
+    },
+    "laatu": {
+      "c": true,
+      "s": [],
+      "a": [
+        [
+          "BASEFORM=laatu",
+          "CLASS=nimisana",
+          "FSTOUTPUT=[Ln][Xp]laatu[X]laatu[Sn][Ny]",
+          "NUMBER=singular",
+          "SIJAMUOTO=nimento",
+          "STRUCTURE==ppppp",
+          "WORDBASES=+laatu(laatu)"
+        ]
+      ]
+    },
+    "laatun": {
+      "c": false,
+      "s": [
+        "lastun",
+        "laatu",
+        "laadun",
+        "laatuni",
+        "lanatun"
+      ],
+      "a": []
     },
     "laimin": {
       "c": true,
@@ -5817,6 +6992,21 @@
         ]
       ]
     },
+    "läpi": {
+      "c": true,
+      "s": [],
+      "a": [
+        [
+          "BASEFORM=läpi",
+          "CLASS=nimisana",
+          "FSTOUTPUT=[Ln][Xp]läpi[X]läp[Sn][Ny]i",
+          "NUMBER=singular",
+          "SIJAMUOTO=nimento",
+          "STRUCTURE==pppp",
+          "WORDBASES=+läpi(läpi)"
+        ]
+      ]
+    },
     "löydät": {
       "c": true,
       "s": [],
@@ -5981,6 +7171,24 @@
         ]
       ]
     },
+    "mainitsi": {
+      "c": true,
+      "s": [],
+      "a": [
+        [
+          "BASEFORM=mainita",
+          "CLASS=teonsana",
+          "FSTOUTPUT=[Lt][Xp]mainita[X]mainits[Tt][Ai][P3][Ny][Ef]i",
+          "MOOD=indicative",
+          "NEGATIVE=false",
+          "NUMBER=singular",
+          "PERSON=3",
+          "STRUCTURE==pppppppp",
+          "TENSE=past_imperfective",
+          "WORDBASES=+mainita(mainita)"
+        ]
+      ]
+    },
     "mainitsi.": {
       "c": true,
       "s": [],
@@ -6027,6 +7235,48 @@
           "STRUCTURE==ppppp",
           "TENSE=present_simple",
           "WORDBASES=+maksaa(maksaa)"
+        ]
+      ]
+    },
+    "maksama": {
+      "c": true,
+      "s": [],
+      "a": [
+        [
+          "BASEFORM=maksama",
+          "CLASS=nimisana",
+          "FSTOUTPUT=[Lt][Xp]maksaa[X]maksa[Ln][Rm]m[Xj]a[X][Sn][Ny]a",
+          "NUMBER=singular",
+          "PARTICIPLE=agent",
+          "SIJAMUOTO=nimento",
+          "STRUCTURE==ppppppp",
+          "WORDBASES=+maksa(maksaa)+m+a(+a)"
+        ]
+      ]
+    },
+    "maksaman": {
+      "c": true,
+      "s": [],
+      "a": [
+        [
+          "BASEFORM=maksaa",
+          "CLASS=teonsana",
+          "FSTOUTPUT=[Lt][Xp]maksaa[X]maksa[Tn3][Ny][Sin]man",
+          "MOOD=MA-infinitive",
+          "NUMBER=singular",
+          "SIJAMUOTO=keinonto",
+          "STRUCTURE==pppppppp",
+          "WORDBASES=+maksaa(maksaa)"
+        ],
+        [
+          "BASEFORM=maksama",
+          "CLASS=nimisana",
+          "FSTOUTPUT=[Lt][Xp]maksaa[X]maksa[Ln]m[Xj]a[X][Rm][Sg][Ny]an",
+          "NUMBER=singular",
+          "PARTICIPLE=agent",
+          "SIJAMUOTO=omanto",
+          "STRUCTURE==pppppppp",
+          "WORDBASES=+maksa(maksaa)+m+a(+a)"
         ]
       ]
     },
@@ -6467,6 +7717,21 @@
         ]
       ]
     },
+    "monitekijäinen": {
+      "c": true,
+      "s": [],
+      "a": [
+        [
+          "BASEFORM=monitekijäinen",
+          "CLASS=nimisana",
+          "FSTOUTPUT=[Ln][Xp]moni[X]mon[Sn][Ny]i[Bh][Bc][Ln][Xp]tekijäinen[X]tekijäi[Sn][Ny]nen",
+          "NUMBER=singular",
+          "SIJAMUOTO=nimento",
+          "STRUCTURE==pppp=pppppppppp",
+          "WORDBASES=+moni(moni)+tekijäinen(tekijäinen)"
+        ]
+      ]
+    },
     "monta": {
       "c": true,
       "s": [],
@@ -6522,6 +7787,16 @@
           "WORDBASES=+mutta(mutta)"
         ]
       ]
+    },
+    "muttan": {
+      "c": false,
+      "s": [
+        "mutta",
+        "murran",
+        "muutan",
+        "mutten"
+      ],
+      "a": []
     },
     "muuten": {
       "c": true,
@@ -6880,6 +8155,21 @@
           "STRUCTURE==pppppppp",
           "TENSE=past_imperfective",
           "WORDBASES=+nousta(nousta)"
+        ]
+      ]
+    },
+    "noutotilaukset": {
+      "c": true,
+      "s": [],
+      "a": [
+        [
+          "BASEFORM=noutotilaus",
+          "CLASS=nimisana",
+          "FSTOUTPUT=[Lt][Xp]noutaa[X]nou[Ln][Xj]to[X]to[Sn][Ny][Bh][Bc][Lt][Xp]tilata[X]tila[Ln][Xj]us[X]u[Sn][Nm]kset",
+          "NUMBER=plural",
+          "SIJAMUOTO=nimento",
+          "STRUCTURE==ppppp=ppppppppp",
+          "WORDBASES=+nou(noutaa)+to(+to)+tila(tilata)+us(+us)"
         ]
       ]
     },
@@ -7304,6 +8594,22 @@
         ]
       ]
     },
+    "oma": {
+      "c": true,
+      "s": [],
+      "a": [
+        [
+          "BASEFORM=oma",
+          "CLASS=nimisana_laatusana",
+          "COMPARISON=positive",
+          "FSTOUTPUT=[Lnl][Xp]oma[X]om[Sn][Ny]a",
+          "NUMBER=singular",
+          "SIJAMUOTO=nimento",
+          "STRUCTURE==ppp",
+          "WORDBASES=+oma(oma)"
+        ]
+      ]
+    },
     "omaa": {
       "c": true,
       "s": [],
@@ -7362,6 +8668,31 @@
           "SIJAMUOTO=ulkoeronto",
           "STRUCTURE==pppppp",
           "WORDBASES=+oma(oma)"
+        ]
+      ]
+    },
+    "oman": {
+      "c": true,
+      "s": [],
+      "a": [
+        [
+          "BASEFORM=oma",
+          "CLASS=nimisana_laatusana",
+          "COMPARISON=positive",
+          "FSTOUTPUT=[Lnl][Xp]oma[X]om[Sg][Ny]an",
+          "NUMBER=singular",
+          "SIJAMUOTO=omanto",
+          "STRUCTURE==pppp",
+          "WORDBASES=+oma(oma)"
+        ],
+        [
+          "BASEFORM=Oman",
+          "CLASS=paikannimi",
+          "FSTOUTPUT=[Lep][Xp]Oman[X]oman[Sn][Ny]",
+          "NUMBER=singular",
+          "SIJAMUOTO=nimento",
+          "STRUCTURE==ippp",
+          "WORDBASES=+Oman(Oman)"
         ]
       ]
     },
@@ -8413,6 +9744,22 @@
         ]
       ]
     },
+    "pidempiaikainen": {
+      "c": true,
+      "s": [],
+      "a": [
+        [
+          "BASEFORM=pidempiaikainen",
+          "CLASS=laatusana",
+          "COMPARISON=positive",
+          "FSTOUTPUT=[Lnl][Xp]pitkä[X]pide[Sn][Ny][Cc]mpi[Bh][Bc][Ln][Xp]aika[X]aika[Ll][Xj]inen[X]i[Sn][Ny]nen",
+          "NUMBER=singular",
+          "SIJAMUOTO=nimento",
+          "STRUCTURE==ppppppp=pppppppp",
+          "WORDBASES=+pidempi(pitkä)+aika(aika)+inen(+inen)"
+        ]
+      ]
+    },
     "pienet": {
       "c": true,
       "s": [],
@@ -8547,6 +9894,36 @@
         ]
       ]
     },
+    "pizzeria": {
+      "c": true,
+      "s": [],
+      "a": [
+        [
+          "BASEFORM=pizzeria",
+          "CLASS=nimisana",
+          "FSTOUTPUT=[Ln][Xp]pizzeria[X]pizzeria[Sn][Ny]",
+          "NUMBER=singular",
+          "SIJAMUOTO=nimento",
+          "STRUCTURE==pppppppp",
+          "WORDBASES=+pizzeria(pizzeria)"
+        ]
+      ]
+    },
+    "pizzerian": {
+      "c": true,
+      "s": [],
+      "a": [
+        [
+          "BASEFORM=pizzeria",
+          "CLASS=nimisana",
+          "FSTOUTPUT=[Ln][Xp]pizzeria[X]pizzeria[Sg][Ny]n",
+          "NUMBER=singular",
+          "SIJAMUOTO=omanto",
+          "STRUCTURE==ppppppppp",
+          "WORDBASES=+pizzeria(pizzeria)"
+        ]
+      ]
+    },
     "poissa": {
       "c": true,
       "s": [],
@@ -8557,6 +9934,24 @@
           "FSTOUTPUT=[Ls][Xp]poissa[X]poissa",
           "STRUCTURE==pppppp",
           "WORDBASES=+poissa(poissa)"
+        ]
+      ]
+    },
+    "poistui": {
+      "c": true,
+      "s": [],
+      "a": [
+        [
+          "BASEFORM=poistua",
+          "CLASS=teonsana",
+          "FSTOUTPUT=[Lt][Xp]poistaa[X]poist[Xj]ua[X]u[Tt][Ai][P3][Ny][Ef]i",
+          "MOOD=indicative",
+          "NEGATIVE=false",
+          "NUMBER=singular",
+          "PERSON=3",
+          "STRUCTURE==ppppppp",
+          "TENSE=past_imperfective",
+          "WORDBASES=+poist(poistaa)+ua(+ua)"
         ]
       ]
     },
@@ -8611,6 +10006,21 @@
           "SIJAMUOTO=osanto",
           "STRUCTURE==ppppp=pppppppp",
           "WORDBASES=+posti(posti)+kulu(kulu)+inen(+inen)"
+        ]
+      ]
+    },
+    "presidentti": {
+      "c": true,
+      "s": [],
+      "a": [
+        [
+          "BASEFORM=presidentti",
+          "CLASS=nimisana",
+          "FSTOUTPUT=[Ln][Xp]presidentti[X]presidentt[Sn][Ny]i",
+          "NUMBER=singular",
+          "SIJAMUOTO=nimento",
+          "STRUCTURE==ppppppppppp",
+          "WORDBASES=+presidentti(presidentti)"
         ]
       ]
     },
@@ -8701,6 +10111,24 @@
           "SIJAMUOTO=sisatulento",
           "STRUCTURE==ppppppp=pppppppppppppp",
           "WORDBASES=+puhelin(puhelin)+keskustel(keskustella)+u(+u)"
+        ]
+      ]
+    },
+    "puhui": {
+      "c": true,
+      "s": [],
+      "a": [
+        [
+          "BASEFORM=puhua",
+          "CLASS=teonsana",
+          "FSTOUTPUT=[Lt][Xp]puhua[X]puhu[Tt][Ai][P3][Ny][Ef]i",
+          "MOOD=indicative",
+          "NEGATIVE=false",
+          "NUMBER=singular",
+          "PERSON=3",
+          "STRUCTURE==ppppp",
+          "TENSE=past_imperfective",
+          "WORDBASES=+puhua(puhua)"
         ]
       ]
     },
@@ -9114,6 +10542,21 @@
         ]
       ]
     },
+    "rahoitus": {
+      "c": true,
+      "s": [],
+      "a": [
+        [
+          "BASEFORM=rahoitus",
+          "CLASS=nimisana",
+          "FSTOUTPUT=[Lt][Xp]rahoittaa[X]rahoit[Ln][Xj]us[X]u[Sn][Ny]s",
+          "NUMBER=singular",
+          "SIJAMUOTO=nimento",
+          "STRUCTURE==pppppppp",
+          "WORDBASES=+rahoit(rahoittaa)+us(+us)"
+        ]
+      ]
+    },
     "ratkaisun": {
       "c": true,
       "s": [],
@@ -9126,6 +10569,36 @@
           "SIJAMUOTO=omanto",
           "STRUCTURE==ppppppppp",
           "WORDBASES=+ratkais(ratkaista)+u(+u)"
+        ]
+      ]
+    },
+    "ravintola": {
+      "c": true,
+      "s": [],
+      "a": [
+        [
+          "BASEFORM=ravintola",
+          "CLASS=nimisana",
+          "FSTOUTPUT=[Ln][Xp]ravintola[X]ravintola[Sn][Ny]",
+          "NUMBER=singular",
+          "SIJAMUOTO=nimento",
+          "STRUCTURE==ppppppppp",
+          "WORDBASES=+ravintola(ravintola)"
+        ]
+      ]
+    },
+    "ravintolan": {
+      "c": true,
+      "s": [],
+      "a": [
+        [
+          "BASEFORM=ravintola",
+          "CLASS=nimisana",
+          "FSTOUTPUT=[Ln][Xp]ravintola[X]ravintola[Sg][Ny]n",
+          "NUMBER=singular",
+          "SIJAMUOTO=omanto",
+          "STRUCTURE==pppppppppp",
+          "WORDBASES=+ravintola(ravintola)"
         ]
       ]
     },
@@ -10330,6 +11803,16 @@
         ]
       ]
     },
+    "ssa": {
+      "c": false,
+      "s": [
+        "saa",
+        "Esa",
+        "SA",
+        "AAA"
+      ],
+      "a": []
+    },
     "strategian": {
       "c": true,
       "s": [],
@@ -10937,6 +12420,21 @@
           "SIJAMUOTO=nimento",
           "STRUCTURE==pppppp",
           "WORDBASES=+taivas(taivas)"
+        ]
+      ]
+    },
+    "takuueläke": {
+      "c": true,
+      "s": [],
+      "a": [
+        [
+          "BASEFORM=takuueläke",
+          "CLASS=nimisana",
+          "FSTOUTPUT=[Ln][Xp]takuu[X]takuu[Sn][Ny][Bh][Bc][Ln][Xp]eläke[X]eläke[Sn][Ny]",
+          "NUMBER=singular",
+          "SIJAMUOTO=nimento",
+          "STRUCTURE==ppppp=ppppp",
+          "WORDBASES=+takuu(takuu)+eläke(eläke)"
         ]
       ]
     },
@@ -11645,6 +13143,32 @@
         ]
       ]
     },
+    "tehtävän": {
+      "c": true,
+      "s": [],
+      "a": [
+        [
+          "BASEFORM=tehtävä",
+          "CLASS=laatusana",
+          "COMPARISON=positive",
+          "FSTOUTPUT=[Lt][Xp]tehdä[X]teh[Ll][Ra]täv[Xj]ä[X][Sg][Ny]än",
+          "NUMBER=singular",
+          "PARTICIPLE=present_passive",
+          "SIJAMUOTO=omanto",
+          "STRUCTURE==pppppppp",
+          "WORDBASES=+teh(tehdä)+täv+ä(+ä)"
+        ],
+        [
+          "BASEFORM=tehtävä",
+          "CLASS=nimisana",
+          "FSTOUTPUT=[Ln][Xp]tehtävä[X]tehtäv[Sg][Ny]än",
+          "NUMBER=singular",
+          "SIJAMUOTO=omanto",
+          "STRUCTURE==pppppppp",
+          "WORDBASES=+tehtävä(tehtävä)"
+        ]
+      ]
+    },
     "tehtävää": {
       "c": true,
       "s": [],
@@ -12135,6 +13659,36 @@
         ]
       ]
     },
+    "tilausjärjestelmä": {
+      "c": true,
+      "s": [],
+      "a": [
+        [
+          "BASEFORM=tilausjärjestelmä",
+          "CLASS=nimisana",
+          "FSTOUTPUT=[Lt][Xp]tilata[X]tila[Ln][Xj]us[X]u[Sn][Ny]s[Bh][Bc][Ln][Xp]järjestelmä[X]järjestelm[Sn][Ny]ä",
+          "NUMBER=singular",
+          "SIJAMUOTO=nimento",
+          "STRUCTURE==pppppp=ppppppppppp",
+          "WORDBASES=+tila(tilata)+us(+us)+järjestelmä(järjestelmä)"
+        ]
+      ]
+    },
+    "tilausjärjestelmän": {
+      "c": true,
+      "s": [],
+      "a": [
+        [
+          "BASEFORM=tilausjärjestelmä",
+          "CLASS=nimisana",
+          "FSTOUTPUT=[Lt][Xp]tilata[X]tila[Ln][Xj]us[X]u[Sn][Ny]s[Bh][Bc][Ln][Xp]järjestelmä[X]järjestelm[Sg][Ny]än",
+          "NUMBER=singular",
+          "SIJAMUOTO=omanto",
+          "STRUCTURE==pppppp=pppppppppppp",
+          "WORDBASES=+tila(tilata)+us(+us)+järjestelmä(järjestelmä)"
+        ]
+      ]
+    },
     "tiloissa": {
       "c": true,
       "s": [],
@@ -12440,6 +13994,47 @@
         ]
       ]
     },
+    "toimivat": {
+      "c": true,
+      "s": [],
+      "a": [
+        [
+          "BASEFORM=toimia",
+          "CLASS=teonsana",
+          "FSTOUTPUT=[Lt][Xp]toimia[X]toim[Tt][Ai][P3][Nm][Ef]ivat",
+          "MOOD=indicative",
+          "NEGATIVE=false",
+          "NUMBER=plural",
+          "PERSON=3",
+          "STRUCTURE==pppppppp",
+          "TENSE=past_imperfective",
+          "WORDBASES=+toimia(toimia)"
+        ],
+        [
+          "BASEFORM=toimia",
+          "CLASS=teonsana",
+          "FSTOUTPUT=[Lt][Xp]toimia[X]toim[Tt][Ap][P3][Nm][Ef]ivat",
+          "MOOD=indicative",
+          "NEGATIVE=false",
+          "NUMBER=plural",
+          "PERSON=3",
+          "STRUCTURE==pppppppp",
+          "TENSE=present_simple",
+          "WORDBASES=+toimia(toimia)"
+        ],
+        [
+          "BASEFORM=toimiva",
+          "CLASS=laatusana",
+          "COMPARISON=positive",
+          "FSTOUTPUT=[Lt][Xp]toimia[X]toimi[Ll][Rv]v[Xj]a[X][Sn][Nm]at",
+          "NUMBER=plural",
+          "PARTICIPLE=present_active",
+          "SIJAMUOTO=nimento",
+          "STRUCTURE==pppppppp",
+          "WORDBASES=+toimi(toimia)+v+a(+a)"
+        ]
+      ]
+    },
     "toteutamme": {
       "c": true,
       "s": [],
@@ -12574,6 +14169,36 @@
           "SIJAMUOTO=nimento",
           "STRUCTURE==pppppppp",
           "WORDBASES=+tulos(tulos)"
+        ]
+      ]
+    },
+    "tunnelma": {
+      "c": true,
+      "s": [],
+      "a": [
+        [
+          "BASEFORM=tunnelma",
+          "CLASS=nimisana",
+          "FSTOUTPUT=[Ln][Xp]tunnelma[X]tunnelm[Sn][Ny]a",
+          "NUMBER=singular",
+          "SIJAMUOTO=nimento",
+          "STRUCTURE==pppppppp",
+          "WORDBASES=+tunnelma(tunnelma)"
+        ]
+      ]
+    },
+    "tunnelman": {
+      "c": true,
+      "s": [],
+      "a": [
+        [
+          "BASEFORM=tunnelma",
+          "CLASS=nimisana",
+          "FSTOUTPUT=[Ln][Xp]tunnelma[X]tunnelm[Sg][Ny]an",
+          "NUMBER=singular",
+          "SIJAMUOTO=omanto",
+          "STRUCTURE==ppppppppp",
+          "WORDBASES=+tunnelma(tunnelma)"
         ]
       ]
     },
@@ -13059,6 +14684,32 @@
         ]
       ]
     },
+    "usein": {
+      "c": true,
+      "s": [],
+      "a": [
+        [
+          "BASEFORM=usea",
+          "CLASS=laatusana",
+          "COMPARISON=positive",
+          "FSTOUTPUT=[Ll][Xp]usea[X]use[Sin][Nm]in",
+          "NUMBER=plural",
+          "SIJAMUOTO=keinonto",
+          "STRUCTURE==ppppp",
+          "WORDBASES=+usea(usea)"
+        ],
+        [
+          "BASEFORM=usea",
+          "CLASS=laatusana",
+          "COMPARISON=superlative",
+          "FSTOUTPUT=[Ll][Xp]usea[X]use[Sn][Ny][Cs]in",
+          "NUMBER=singular",
+          "SIJAMUOTO=nimento",
+          "STRUCTURE==ppppp",
+          "WORDBASES=+usea(usea)"
+        ]
+      ]
+    },
     "useita": {
       "c": true,
       "s": [],
@@ -13372,6 +15023,32 @@
         ]
       ]
     },
+    "vaihtoehtoja": {
+      "c": true,
+      "s": [],
+      "a": [
+        [
+          "BASEFORM=vaihtoehto",
+          "CLASS=nimisana",
+          "FSTOUTPUT=[Ln][Xp]vaihto[X]vaihto[Sn][Ny][Bh][Bc][Ln][Xp]ehto[X]ehto[Sp][Nm]ja",
+          "NUMBER=plural",
+          "SIJAMUOTO=osanto",
+          "STRUCTURE==pppppp=pppppp",
+          "WORDBASES=+vaihto(vaihto)+ehto(ehto)"
+        ]
+      ]
+    },
+    "vaihtoehtojan": {
+      "c": false,
+      "s": [
+        "vaihtoehtohan",
+        "vaihtoehtojen",
+        "vaihtoetojan",
+        "vaihtoehto Jan",
+        "vaihtoehtoja"
+      ],
+      "a": []
+    },
     "vaivaton": {
       "c": true,
       "s": [],
@@ -13598,6 +15275,21 @@
         ]
       ]
     },
+    "vanhuuseläke": {
+      "c": true,
+      "s": [],
+      "a": [
+        [
+          "BASEFORM=vanhuuseläke",
+          "CLASS=nimisana",
+          "FSTOUTPUT=[Lnl][Xp]vanha[X]vanhu[Ln][Xj]us[X]u[Sn][Ny]s[Bh][Bc][Ln][Xp]eläke[X]eläke[Sn][Ny]",
+          "NUMBER=singular",
+          "SIJAMUOTO=nimento",
+          "STRUCTURE==ppppppp=ppppp",
+          "WORDBASES=+vanhu(vanha)+us(+us)+eläke(eläke)"
+        ]
+      ]
+    },
     "vapaita": {
       "c": true,
       "s": [],
@@ -13670,6 +15362,32 @@
           "WORDBASES=+varasto(varasto)"
         ]
       ]
+    },
+    "varattavissa": {
+      "c": true,
+      "s": [],
+      "a": [
+        [
+          "BASEFORM=varattava",
+          "CLASS=laatusana",
+          "COMPARISON=positive",
+          "FSTOUTPUT=[Lt][Xp]varata[X]varat[Ll][Ra]tav[Xj]a[X][Sine][Nm]issa",
+          "NUMBER=plural",
+          "PARTICIPLE=present_passive",
+          "SIJAMUOTO=sisaolento",
+          "STRUCTURE==pppppppppppp",
+          "WORDBASES=+varat(varata)+tav+a(+a)"
+        ]
+      ]
+    },
+    "varattavissan": {
+      "c": false,
+      "s": [
+        "varattavissa",
+        "varattavissaan",
+        "varattavissani"
+      ],
+      "a": []
     },
     "varattua": {
       "c": true,
@@ -13899,6 +15617,26 @@
         ]
       ]
     },
+    "verkkotilaus": {
+      "c": true,
+      "s": [],
+      "a": [
+        [
+          "BASEFORM=verkkotilaus",
+          "CLASS=nimisana",
+          "FSTOUTPUT=[Ln][Xp]verkko[X]verkko[Sn][Ny][Bh][Bc][Lt][Xp]tilata[X]tila[Ln][Xj]us[X]u[Sn][Ny]s",
+          "NUMBER=singular",
+          "SIJAMUOTO=nimento",
+          "STRUCTURE==pppppp=pppppp",
+          "WORDBASES=+verkko(verkko)+tila(tilata)+us(+us)"
+        ]
+      ]
+    },
+    "verkkotilaus.": {
+      "c": true,
+      "s": [],
+      "a": []
+    },
     "verkossa": {
       "c": true,
       "s": [],
@@ -13911,6 +15649,24 @@
           "SIJAMUOTO=sisaolento",
           "STRUCTURE==pppppppp",
           "WORDBASES=+verkko(verkko)"
+        ]
+      ]
+    },
+    "vertailee": {
+      "c": true,
+      "s": [],
+      "a": [
+        [
+          "BASEFORM=vertailla",
+          "CLASS=teonsana",
+          "FSTOUTPUT=[Lt][Xp]verrata[X]vertail[Xj]la[X][Tt][Ap][P3][Ny][Ef]ee",
+          "MOOD=indicative",
+          "NEGATIVE=false",
+          "NUMBER=singular",
+          "PERSON=3",
+          "STRUCTURE==ppppppppp",
+          "TENSE=present_simple",
+          "WORDBASES=+vertail(verrata)+la(+la)"
         ]
       ]
     },
@@ -13973,6 +15729,24 @@
           "STRUCTURE==pppppp",
           "TENSE=present_simple",
           "WORDBASES=+viedä(viedä)"
+        ]
+      ]
+    },
+    "vieraili": {
+      "c": true,
+      "s": [],
+      "a": [
+        [
+          "BASEFORM=vierailla",
+          "CLASS=teonsana",
+          "FSTOUTPUT=[Lt][Xp]vierailla[X]vierail[Tt][Ai][P3][Ny][Ef]i",
+          "MOOD=indicative",
+          "NEGATIVE=false",
+          "NUMBER=singular",
+          "PERSON=3",
+          "STRUCTURE==pppppppp",
+          "TENSE=past_imperfective",
+          "WORDBASES=+vierailla(vierailla)"
         ]
       ]
     },
@@ -14624,6 +16398,32 @@
         ]
       ]
     },
+    "yhteenlaskettu": {
+      "c": true,
+      "s": [],
+      "a": [
+        [
+          "BASEFORM=yhteenlaskettu",
+          "CLASS=nimisana",
+          "FSTOUTPUT=[Ln][Xp]yhteen=laskettu[X]yhteen[Bm]laskettu[Sn][Ny]",
+          "NUMBER=singular",
+          "SIJAMUOTO=nimento",
+          "STRUCTURE==pppppp=pppppppp",
+          "WORDBASES=+yhteenlaskettu(yhteen=laskettu)"
+        ]
+      ]
+    },
+    "yhteenlaskettun": {
+      "c": false,
+      "s": [
+        "yhteenlaskettu",
+        "yhteenlasketun",
+        "yhteenlaskettuni",
+        "yhteenlaskettuun",
+        "yhteenlaskettuna"
+      ],
+      "a": []
+    },
     "yhteenvetona": {
       "c": true,
       "s": [],
@@ -14928,6 +16728,21 @@
           "SIJAMUOTO=nimento",
           "STRUCTURE==pppp",
           "WORDBASES=+äiti(äiti)"
+        ]
+      ]
+    },
+    "Ääkköset": {
+      "c": true,
+      "s": [],
+      "a": [
+        [
+          "BASEFORM=ääkkönen",
+          "CLASS=nimisana",
+          "FSTOUTPUT=[Ln][Xp]ääkkönen[X]ääkkö[Sn][Nm]set",
+          "NUMBER=plural",
+          "SIJAMUOTO=nimento",
+          "STRUCTURE==pppppppp",
+          "WORDBASES=+ääkkönen(ääkkönen)"
         ]
       ]
     },

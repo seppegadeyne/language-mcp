@@ -17,6 +17,7 @@ import { findFrenchSpellingIssues } from './french-spelling.js';
 import { findFrenchGrammarIssues } from './grammar-fr.js';
 import { findFinnishGrammarIssues } from './grammar-fi.js';
 import { findFinnishSpellingIssues } from './finnish-spelling.js';
+import { findNounStrings, genitiveCandidate, nounStringPairs, verifiedGenitive } from './noun-string-fi.js';
 import { canSendToVoikko, voikkoHyphenate, voikkoStatus, voikkoWords, type VoikkoWord } from './voikko.js';
 import { formatFinnishWordDetails } from './word-details-fi.js';
 import { formatFrenchWordDetails, formatWiktionaryFr, frenchLexiconAvailable, frenchLexiconError, lookupFrenchWord, lookupWiktionaryFr } from './lexicon-fr.js';
@@ -34,7 +35,7 @@ import { checkTranslation, GlossaryError, parseGlossary, type GlossaryEntry } fr
 const molex = new MolexClient();
 
 const server = new McpServer(
-  { name: 'language-mcp', version: '0.14.1' },
+  { name: 'language-mcp', version: '0.15.0' },
   { capabilities: { tools: {} } }
 );
 
@@ -1140,12 +1141,30 @@ async function finnishFindings(tokens: Token[], text: string, covered: Array<[nu
   return { unknown: order(unknown), review: order(review), suggestionsOmitted };
 }
 
+/** Keyword noun strings (src/noun-string-fi.ts): morphology for the words of each adjacent pair, then a verified genitive for the suggestion. */
+async function finnishNounStrings(text: string, protectedTerms?: string[]) {
+  const pairs = nounStringPairs(text, protectedTerms ?? []);
+  if (pairs.length === 0) return [];
+  const analyses = await voikkoWords([...new Set(pairs.flatMap((p) => [p.first, p.second]))], { morphology: true });
+  const hits = findNounStrings(text, analyses, { protectedTerms });
+  if (hits.length === 0) return hits;
+  const firsts = pairs.filter((p) => hits.some((h) => h.index === p.firstIndex)).map((p) => p.first);
+  const candidates = new Map(firsts.flatMap((w) => { const c = genitiveCandidate(w); return c ? [[w, c] as const] : []; }));
+  const checked = candidates.size ? await voikkoWords([...candidates.values()], { morphology: true }) : new Map<string, VoikkoWord>();
+  const genitives = new Map<string, string>();
+  for (const [w, c] of candidates) {
+    const g = verifiedGenitive(w, checked.get(c));
+    if (g) genitives.set(w.toLowerCase(), g);
+  }
+  return findNounStrings(text, analyses, { protectedTerms, genitives });
+}
+
 /**
  * check_finnish_text: spell-check for Finnish text (Voikko).
  */
 server.tool(
   'check_finnish_text',
-  'Spell-check Finnish text locally with Voikko (libvoikko with the voikko-fi dictionary, installed separately and run as an external process). Returns unknown words with suggestions and exact positions. Case endings after a colon (EU:n, USA:ssa, 5:een), abbreviations with a dot (esim.), compounds with a hyphen (linja-auto, 24-vuotias), and apostrophes (vaa\'an) are handled; a hyphenated compound whose parts are all known but that Voikko does not accept as written is listed separately for review. Also reports rule findings: fixed expressions written as one word, spaces before % and units, decimal comma, clock times, calendar capitals, colon before case endings, abbreviation periods, number compounds, and comma before että/jotta/koska, with Kielitoimiston ohjepankki (Kotus) sources. Grammar findings come from the Voikko grammar checker (a small measured set of error codes: duplicate words, negative verb mismatches, wrong infinitive forms, spacing before punctuation, and similar) and are review hints, not verdicts; the report\'s Grammar line says whether it ran. Mark brand or product names with protected_terms. If Voikko is not installed the tool returns an error that says so.',
+  'Spell-check Finnish text locally with Voikko (libvoikko with the voikko-fi dictionary, installed separately and run as an external process). Returns unknown words with suggestions and exact positions. Case endings after a colon (EU:n, USA:ssa, 5:een), abbreviations with a dot (esim.), compounds with a hyphen (linja-auto, 24-vuotias), and apostrophes (vaa\'an) are handled; a hyphenated compound whose parts are all known but that Voikko does not accept as written is listed separately for review. Also reports rule findings: fixed expressions written as one word, spaces before % and units, decimal comma, clock times, calendar capitals, colon before case endings, abbreviation periods, number compounds, and comma before että/jotta/koska, with Kielitoimiston ohjepankki (Kotus) sources, and keyword strings of two nouns side by side in the nominative (Pizzeria verkkotilaus; Finnish needs a genitive or a compound: Pizzerian verkkotilaus), reported as medium-confidence review hints. Grammar findings come from the Voikko grammar checker (a small measured set of error codes: duplicate words, negative verb mismatches, wrong infinitive forms, spacing before punctuation, and similar) and are review hints, not verdicts; the report\'s Grammar line says whether it ran. Mark brand or product names with protected_terms. If Voikko is not installed the tool returns an error that says so.',
   {
     text: z.string().optional().describe('The Finnish text to check (or pass path)'),
     ...sourceSchema,
@@ -1157,9 +1176,10 @@ server.tool(
     const status = await voikkoStatus();
     if (!status.available) return voikkoDown(status.reason);
     const { tokens, truncatedAt, protectedSkipped, protectedSpans } = spellTokens(text, protected_terms, 'fi');
-    const rules = findFinnishSpellingIssues(text, { protectedTerms: protected_terms });
+    let rules = findFinnishSpellingIssues(text, { protectedTerms: protected_terms });
     let gram: Awaited<ReturnType<typeof findFinnishGrammarIssues>> | null;
     try {
+      rules = [...rules, ...(await finnishNounStrings(text, protected_terms))].sort((a, b) => a.index - b.index || a.ruleId.localeCompare(b.ruleId));
       gram = grammar === 'off' ? null : await findFinnishGrammarIssues(text, { protectedTerms: protected_terms });
     } catch (e) {
       return voikkoFailed(e);

@@ -220,6 +220,25 @@ describe('Finnish tools over MCP (scrubbed env, fake Voikko)', { timeout: 120000
       assert.doesNotMatch(r.text, /fi-percent-space/);
     });
 
+    it('reports a keyword noun string once, with the genitive when Voikko verifies it, and nothing for the corrected form', async () => {
+      const text = 'Pizzeria verkkotilaus ja Pizzerian verkkotilaus. Lihakauppa verkkotilaus.';
+      const r = await spell(text);
+      assert.ok(!r.isError, r.text);
+      const hits = findingsOf(r.text);
+      assert.deepEqual(hits.map((h) => [h.ruleId, h.matched, h.suggestion]), [
+        ['fi-noun-string', 'Pizzeria verkkotilaus', 'Pizzerian verkkotilaus'],
+        ['fi-noun-string', 'Lihakauppa verkkotilaus', '(no automatic suggestion)'],
+      ]);
+      for (const h of hits) assert.equal(text.slice(h.index, h.end), h.matched);
+      assert.match(r.text, /2 rule findings/);
+      assert.match(r.text, /Two nouns side by side in the nominative/);
+      assert.match(r.text, /Source: https:\/\/kielitoimistonohjepankki\.fi\/ohje\/yhdyssana-vai-ei\//);
+      const kept = await spell('Pizzerian verkkotilaus', { protected_terms: ['Ruokago'] });
+      assert.match(kept.text, /0 rule findings/);
+      const protectedPair = await spell('Pizzeria verkkotilaus', { protected_terms: ['Pizzeria verkkotilaus'] });
+      assert.match(protectedPair.text, /0 rule findings/);
+    });
+
     it('prints the OK line for a clean text', async () => {
       const r = await spell('Kissa istuu talossa.');
       assert.match(r.text, /OK: no unknown words, rule findings, or grammar findings found\./);
