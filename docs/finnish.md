@@ -54,15 +54,21 @@ Two measured defects of libvoikko 4.3.3 are worked around in `src/voikko.ts`:
    `Asiantuntevaa` → `AsiantuntevaAsiantuntevaa`) and prints the last block
    twice; reading from a regular file is clean. The wrapper writes the input
    to a private temporary file and never a pipe.
-2. `voikkogc` silently returns no findings for a paragraph with more than 200
-   sentences, or for a sentence of more than about 250 words (500 tokens); no
-   character limit was seen up to 61,000 characters. The wrapper sends chunks
-   of at most 100 sentence ends or 150 words.
+2. `voikkogc` checks only the first 200 sentences of a paragraph: nothing after
+   them is checked, and the only sign is a "terminating punctuation missing"
+   finding at the cut. A paragraph that holds a sentence of more than 250 words
+   gets no findings at all, and a line of more than 99,999 characters is read
+   as two paragraphs. The wrapper sends chunks of at most 100 sentence ends,
+   150 words without a sentence end, or 50,000 characters. A problem that
+   spans a cut inside such a long stretch (a word repeated on both sides of
+   it) is not found.
 
 The wrapper also forces a UTF-8 locale (without one, all tools print `E: Error
 while reading from stdin` and exit 0), sends a sentinel word (`ja`) after the
 real words, requires the returned blocks to match the input words exactly, and
-fails closed on any mismatch.
+fails closed on any mismatch. The temporary folder (`language-mcp-voikko-*`,
+readable by the user only) is removed after every call; a server that is
+killed during a call can leave one behind in the system temp directory.
 
 ## `check_finnish_text`
 
@@ -82,9 +88,12 @@ an occurrence are not reported and the skipped count is shown), and `grammar`
   check cannot see because every word is valid on its own.
 - Grammar findings (below): a small measured set of voikkogc error codes.
 - Spelling stops after 20,000 words with `INCOMPLETE:`.
+- A soft hyphen (U+00AD) inside a word and decomposed Unicode (NFD, common in
+  text from macOS) do not split a word; positions stay offsets into the text
+  as given.
 
-`protected_terms` masks code, markup, links, headings, quotations, and the
-protected terms themselves before the spelling, rule, and grammar layers run.
+Before the rule and grammar layers run, code, markup, links, headings,
+quotations, and the protected terms are masked.
 
 Real output for
 `check_finnish_text` with
@@ -122,7 +131,7 @@ every rule has incorrect examples and accepted alternatives in
 | `fi-decimal-comma` | Decimal point before a unit or `%`: `2.5 kg` → `2,5 kg` | `14.6 °C` | medium | [luvut-ja-numerot-desimaaliluvut](https://kielitoimistonohjepankki.fi/ohje/luvut-ja-numerot-desimaaliluvut/) |
 | `fi-clock-separator` | Clock time after `klo`/`kello` with a colon: `klo 9:15` → `klo 9.15` | `klo 14:30` | medium | [ajanilmaukset-kellonajat-merkinta-ja-taivutus](https://kielitoimistonohjepankki.fi/ohje/ajanilmaukset-kellonajat-merkinta-ja-taivutus/) |
 | `fi-calendar-capital` | Weekday, month, or holiday capitalized inside a sentence: `Maanantaina` → `maanantaina`, `Joulukuuta` → `joulukuuta` | `viime Tammikuussa` | high | [ajanilmaukset-lyhenteet-ajan-yksikot-ja-viikonpaivat](https://kielitoimistonohjepankki.fi/ohje/ajanilmaukset-lyhenteet-ajan-yksikot-ja-viikonpaivat/), [alkukirjain-kuukausien-nimet](https://kielitoimistonohjepankki.fi/ohje/alkukirjain-kuukausien-nimet/), [alkukirjain-juhla-ja-merkkipaivien-nimet](https://kielitoimistonohjepankki.fi/ohje/alkukirjain-juhla-ja-merkkipaivien-nimet/) |
-| `fi-colon-ending` | An inflection ending after an all-caps acronym written with an apostrophe: `YK'ssa` → `YK:ssa` | `EU'n` | medium | [lyhenteet-taivutuspaatteen-merkitseminen](https://kielitoimistonohjepankki.fi/ohje/lyhenteet-taivutuspaatteen-merkitseminen/) |
+| `fi-colon-ending` | An inflection ending after an all-caps acronym written with an apostrophe: `YK'ssa` → `YK:ssa`. An acronym that may be read as a word (4 or more letters with a vowel) gets both forms: `NATO'n` → `NATO:n / NATOn` | `EU'n` | medium | [lyhenteet-taivutuspaatteen-merkitseminen](https://kielitoimistonohjepankki.fi/ohje/lyhenteet-taivutuspaatteen-merkitseminen/) |
 | `fi-abbreviation-period` | Inner abbreviations and unit signs with a period: `klo.` → `klo`, `km.` → `km` | `kpl.` | medium | [lyhenteet-pisteettomat](https://kielitoimistonohjepankki.fi/ohje/lyhenteet-pisteettomat/) |
 | `fi-number-compound-hyphen` | Age and number compounds without a hyphen: `35 vuotias` → `35-vuotias`, `1990 luvulla` → `1990-luvulla`, and the reverse error (`100-vuotta` → `100 vuotta`) | `24 vuotias` | high | [yhdysmerkki-yhdyssanassa-jossa-lyhenne-numero-tms-tosi-tv-f1-kilpailu](https://kielitoimistonohjepankki.fi/ohje/yhdysmerkki-yhdyssanassa-jossa-lyhenne-numero-tms-tosi-tv-f1-kilpailu/), [ajanilmaukset-ika-ja-syntymapaivat-numeroin](https://kielitoimistonohjepankki.fi/ohje/ajanilmaukset-ika-ja-syntymapaivat-numeroin/), [prosenttimerkki](https://kielitoimistonohjepankki.fi/ohje/prosenttimerkki/) |
 | `fi-comma-conjunction` | A clause starting with `että`, `jotta`, or `koska` without a comma | `... kyllä että ...` | low | [pilkku-ja-alistuskonjunktiolla-esim-etta-jos-alkava-lause](https://kielitoimistonohjepankki.fi/ohje/pilkku-ja-alistuskonjunktiolla-esim-etta-jos-alkava-lause/) |
@@ -141,11 +150,15 @@ skipped fixed expressions (a joined form is a real word or accepted by
 dictionaries, or the page lists a variant); a closed unit list (left out on
 purpose: `l`, `s`, `t`, `h`, `min`, and G/D/B-like codes in model numbers);
 the `-inen` list (`kertainen`, `kerroksinen`, ...); `Vappu` only after a
-greeting adjective (it is also a first name); `maa`/`maanantai` and friends
-only mid-sentence with a lowercase or digit cue word; `fi-comma-conjunction`
-never reports a sentence with fewer than four words, a short clause after a
-one-word main clause, clauses with `sekä ... että`, or `koska hyvänsä` /
-`koska tahansa`.
+greeting adjective (it is also a first name); weekday, month, and holiday
+names only mid-sentence after a lowercase word, a digit, or a comma, and never
+when the next word is capitalized too (a title: `Tammikuun Lumi`); a number
+compound is not reported right after a form of `vuosi` (`Vuonna 2020 henkinen
+hyvinvointi`, `vuoden 2010 luvun`); `fi-comma-conjunction` never reports a
+sentence with fewer than four words, a short clause after a one-word main
+clause, clauses with `sekä ... että`, `koska hyvänsä` / `koska tahansa`, or a
+multi-part conjunction where the comma is optional (`sen sijaan että`,
+`sen vuoksi että`, `siinä tapauksessa että`).
 
 ### Grammar lane (`src/grammar-fi.ts`)
 
@@ -174,7 +187,9 @@ reported (code 6 gave proper names, code 17 gave titles and fragments):
   checks; findings inside them are dropped. A grammar finding that overlaps a
   rule finding is dropped (the rule explains the span first), and findings
   inside protected spans are skipped. Findings carry rule IDs `fi-grammar-<slug>`,
-  medium or lower confidence, the Voikko message, and the code as the source.
+  the confidence from the table, the Voikko message, and the code as the source.
+- Long paragraphs are checked in chunks (see the engine section); a problem
+  that spans a cut is not found.
 - One finding per problem: a span explained by a rule finding is never also
   listed as an unknown word (the rule covers it), and grammar findings that
   overlap a rule finding are dropped.
@@ -188,8 +203,9 @@ Parameters: `word`. Output with one real example:
 ```
 
 Accepts case endings after a colon (`EU:n`), hyphenated compounds
-(`linja-auto`), and apostrophes (`vaa'an`). Accepts `ignore_dot=1`: `esim.` and
-`kissa.` are accepted with their dot; `esim` without it is rejected.
+(`linja-auto`), and apostrophes (`vaa'an`). A trailing dot is allowed
+(`kissa.`), and an abbreviation needs its dot: `esim.` is correct, `esim` is
+not. One word per call; a soft hyphen inside the word is ignored.
 
 ## `get_finnish_word_details`
 
@@ -257,10 +273,11 @@ Passive voice (Voikko morphology; review flags, not verdicts):
 ### Sentence and paragraph length
 
 Defaults: warn above 15 and flag above 20 words per sentence, and 150 words
-per paragraph. The thresholds match the corpus medians: easy genres
-5.85 (yle-selko) to 7.95 (infofinland) words per sentence, standard 10.25
-(yle) to 11.88 (wikipedia), official 10.72, webcopy 8.41. The longest flagged
-sentences are listed with positions.
+per paragraph. Finnish sentences are short in words, because one word form
+carries what other languages spread over several words. Median words per
+sentence on the corpus: easy genres 5.85 (yle-selko) to 7.95 (infofinland),
+standard 10.25 (yle) to 11.88 (wikipedia), official 10.72, webcopy 8.41. The
+longest flagged sentences are listed with positions.
 
 ### Passive voice
 
@@ -268,40 +285,50 @@ Voikko morphology, three constructions:
 
 - finite passive forms (`tehdään`, `tehtiin`; PERSON=4): high confidence;
 - negated passive (`ei tehdä`): high confidence;
-- passive perfect (`on tehty`, `oli päätetty`): medium confidence.
+- passive perfect (`on tehty`, `oli päätetty`): medium confidence, and low
+  when a nominative noun follows the participle (`on koulutettu hieroja` is
+  usually an adjective, `on myönnetty oleskelulupa` a passive; the tool cannot
+  tell them apart).
 
-Not counted: participles used as adjectives (`tehty työ`), the zero-person
+Not counted: participles used as adjectives without `olla` (`tehty työ`),
+superlatives (`on Suomen suosituin puolue`), `niin sanottu`, the zero-person
 construction (`täytyy`), and 3rd person plural. These are review flags, not
 verdicts. Pooled sentence share per genre: easy-infofinland 10.9%,
-easy-selkosanomat 15.0%, easy-yle-selko 8.1%, official 18.3%,
-standard-wikipedia 21.9%, standard-yle 17.5%, webcopy 8.9%.
+easy-selkosanomat 15.3%, easy-yle-selko 8.0%, official 18.6%,
+standard-wikipedia 22.6%, standard-yle 17.6%, webcopy 9.0%.
 
 ### Plain-language rules (`src/b1rules-fi-data.ts`)
 
 130 rules: jargon 45, wordy 24, hidden-verb 21, filler 11, idiom 21,
 reader-reference 8. The report marks each hit `[source]` or `[editorial]`: 47
-rules cite a source page, 83 are editorial (written for this project by a
-language model; they are NOT reviewed by a native speaker). Matching is on
-Voikko base forms (so `suoritetaan tarkastus` matches `suorittaa tarkastus`);
-the pattern syntax (`!`, `=`, `@case`, `loose`) is documented in the header
-of the data file. Every hit is a review hint.
+rules cite a source page, 83 are editorial. All 130 were written for this
+project by a language model and checked against Voikko; none has been
+reviewed by a native speaker. Matching is on Voikko base forms (so
+`suoritetaan tarkastus` matches `suorittaa tarkastus`); the pattern syntax
+(`!`, `=`, `@case`, `loose`) is documented in the header of the data file. A
+two-word rule such as `tehdä päätös` matches within four words in either
+order, but not across a comma, a dash, a parenthesis, or `ja`/`tai`. Every
+hit is a review hint.
 
 Hits per 1,000 words on the corpus:
 
 | genre | jargon | wordy | hidden-verb | filler | idiom | reader-ref |
 |---|---|---|---|---|---|---|
-| easy-infofinland | 0.33 | 0.26 | 1.11 | 0 | 0 | 0.65 |
+| easy-infofinland | 0.33 | 0.26 | 0.98 | 0 | 0 | 0.65 |
 | easy-selkosanomat | 0.22 | 0 | 0.87 | 0 | 0 | 1.52 |
 | easy-yle-selko | 0 | 0 | 0.14 | 0 | 0 | 0.14 |
-| official | 1.92 | 0.75 | 0.27 | 0 | 0 | 0.59 |
+| official | 1.92 | 0.75 | 0.21 | 0 | 0 | 0.59 |
 | standard-wikipedia | 1.57 | 0.16 | 0.16 | 0.11 | 0.05 | 0.19 |
-| standard-yle | 2.20 | 0.51 | 0.51 | 0.17 | 0 | 0.51 |
-| webcopy | 3.16 | 0.15 | 0.49 | 0.10 | 1.07 | 2.48 |
+| standard-yle | 2.21 | 0.51 | 0.42 | 0.17 | 0 | 0.51 |
+| webcopy | 3.16 | 0.15 | 0.39 | 0.10 | 1.07 | 2.48 |
 
 Known noise: `räätälöity` (idiom rule) fires on plain use (20 hits in
 webcopy); the `asiakas` reader-reference rule fires when the customer is not
-the reader; `tehdä päätös` fires on ordinary service wording in easy Finnish;
-`=koskien` also matches the plural genitive of `koski` (rapids).
+the reader; `=koskien` also matches the plural genitive of `koski` (rapids).
+Three hidden-verb rules fire more often in easy Finnish than in standard
+text (`tehdä päätös` 0.41 against 0.10 per 1,000 words, `tehdä hakemus`,
+`tehdä ilmoitus`), because the noun there is the document or the official
+act itself. They stay as prompts and carry a note that says so.
 
 ### Word frequency
 
@@ -346,28 +373,38 @@ is an imperative — `tee`, `anna`, `varaa`, `tilaa` also have noun or name
 readings and are skipped). Default `sinä`. `te` is the plural or the formal
 "you"; the tool cannot tell which.
 
+Not counted, because Voikko gives these forms a second-person reading they
+do not have in context: the verb after a negation (`ei ole`, `ei tarvitse`;
+`älä ole` still counts), a possessive reading that is only one of several
+analyses (`tilanne`, `kuusi`), `sinä` as a form of `se` before a word in the
+essive (`sinä päivänä`), a hyphenated first part (`TE-keskus`), and the noun
+`kulut`. On the corpus the 25 most frequent forms that count (`voit`, `olet`,
+`saat`, `sinulla`, ...) are all real address forms. Homographs outside that
+list can still be wrong: a plural noun that is also a verb form (`maksat`)
+counts as `sinä`.
+
 ### Measured separation
 
 AUC = the chance that a random standard text scores higher than a random easy
 text (0.5 = no separation). From `tests/eval/b1-fi-corpus.ts` (full output in
-the baseline file `tests/eval/baseline-fi-v1.json`):
+`tests/eval/baseline-fi-v1.json` holds the numbers; 215 texts, 115,494 words):
 
 | metric | AUC |
 |---|---|
 | words per sentence | 0.941 |
 | sentences over 15 words | 0.928 |
 | sentences over 20 words | 0.856 |
-| sentences with a passive | 0.797 |
+| sentences with a passive | 0.795 |
 | Wiio index | 0.763 |
 | jargon rule hits | 0.755 |
 | long compounds per 100 words | 0.638 |
 | wordy | 0.603 |
-| rare-word share (Zipf < 3.25) | 0.59 |
+| rare-word share (Zipf < 3.25) | 0.588 |
 | nominalizations per 100 words | 0.577 |
 | filler | 0.529 |
 | idiom | 0.512 |
 | reader-reference | 0.500 |
-| hidden-verb | 0.484 |
+| hidden-verb | 0.479 |
 
 Honest reading: sentence length separates easy from standard Finnish well;
 Wiio and the passive share moderately; nominalization density, compound
@@ -378,8 +415,8 @@ point it at a folder of texts).
 
 ### Syllable counter
 
-Counts phonetic syllables of standard spoken Finnish prose, following the
-Kielitoimisto syllabification rules (the counter is NOT tuned to
+Counts syllables by the Kielitoimisto syllabification rules (the counter is
+NOT tuned to
 `voikkohyphenate`, which gives typographic hyphenation points and does not
 split `hen-ki-lö-ä` between the last two vowels). Measured against a
 compound-aware reference built from Voikko's word structure (36,846 unique
@@ -400,7 +437,10 @@ changing the rules.
 - No selkokieli certification (see above).
 - No translation check for Finnish.
 - Rare-word limits: mid-frequency words only; see the word-frequency section.
-- The plain-language rules (83 of 130) lack native-speaker review.
+- The plain-language rules have not been reviewed by a native speaker.
+- Word counts treat a case ending after a colon as its own word (`EU:ssa`
+  counts as two), which makes sentences with many acronyms look slightly
+  longer.
 - Names and Swedish words on bilingual pages come back as unknown words:
   pass them in `protected_terms`.
 

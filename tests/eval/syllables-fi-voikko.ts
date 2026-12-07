@@ -19,7 +19,7 @@ import { voikkoWords } from '../../src/voikko.js';
 const corpusDir = process.argv[2] ?? '/home/seppe/.local/share/language-mcp-eval/fi';
 const TOP_SHOWN = 30;
 // Keep batches small: a single 1000-line batch fed to voikkospell produces
-// mis-aligned blocks (observed with 4.3.3 on this corpus); ≤200 lines is clean.
+// misaligned blocks (observed with 4.3.3 on this corpus); ≤200 lines is clean.
 const batchSize = 100;
 
 // Word token: letters and hyphenated parts (Finnish compounds keep their joint).

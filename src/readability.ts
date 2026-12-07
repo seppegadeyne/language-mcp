@@ -30,7 +30,7 @@
  * - Wiio (1968) for Finnish: Wiio, Osmo A. (1968), "Readability, comprehension
  *   and readership: An experimental study on the readability of Finnish magazine
  *   articles, with special reference to readership" (Tampere, dissertation),
- *   catalogue record https://catalogue.nla.gov.au/catalog/181741, as given in
+ *   catalog record https://catalogue.nla.gov.au/catalog/181741, as given in
  *   Utriainen (2018), eq. 2.1 (PDF p. 81): https://jyx.jyu.fi/bitstream/handle/123456789/58223/URN_ISBN_978-951-39-7456-5.pdf?sequence=7&isAllowed=y
  *   — LT = 2,7 + 0,3 * PS (PS = long words per 100 words; long = 4+ syllables
  *   in the BASE form). Output is a school-year level; count the base form's

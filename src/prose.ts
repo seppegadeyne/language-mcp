@@ -120,7 +120,7 @@ export function protectAbbreviations(text: string, lang: ProseLang = 'nl'): stri
   // Finnish list abbreviations (jne, yms, ym, tms) close a list: protect the
   // dot only when a lowercase letter or a digit follows (after whitespace).
   if (lang === 'fi') t = t.replace(/(^|[\s(\u00a0[])(jne|yms|ym|tms)\.(?=[\s\u00a0]+[\p{Ll}\d])/gu, (_m, p1: string, p2: string) => `${p1}${p2}${DOT}`);
-  // Finnish mm (millimetre) right after a digit is a unit, not an abbreviation.
+  // Finnish mm (millimeter) right after a digit is a unit, not an abbreviation.
   if (lang === 'fi') t = t.replace(/(^|[\s(\u00a0[])((?<!\d\s)mm)\./gu, (_m, p1: string, p2: string) => `${p1}${p2}${DOT}`);
   // French "l'art. 5": after an elision only when a number follows ("l'art." can end a sentence).
   // p., art., al., no. are also words ("le pop art."): only before a number.

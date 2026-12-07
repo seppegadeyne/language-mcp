@@ -169,18 +169,29 @@ Guidelines for AI agents (Hermes, etc.) working in this repository.
 - Engine: libvoikko (`voikkospell`, `voikkogc`, `voikkohyphenate`) as an external
   process (`src/voikko.ts`, ADR 003). Never bundle or import the GPL dictionary.
   The wrapper writes stdin from a temp file (pipe input corrupts at 4096-byte
-  boundaries), sends chunks of at most 100 sentence ends / 150 words to
-  `voikkogc`, sends a sentinel word, forces a UTF-8 locale, and fails closed on
-  any mismatch. Recordings are only added by running `npm run test:record`;
-  tests replay `tests/helpers/fake-voikko` and never need a real Voikko.
+  boundaries), sends chunks of at most 100 sentence ends, 150 words, or 50,000
+  characters to `voikkogc`, sends a sentinel word, forces a UTF-8 locale, and
+  fails closed on any mismatch. Recordings are only added by running
+  `npm run test:record`; tests replay `tests/helpers/fake-voikko` and never need
+  a real Voikko (`npm test` forces record mode off). Measure Voikko behavior
+  with the system library only: check `LD_LIBRARY_PATH` before a probe.
 - `src/finnish-spelling.ts` (rule layer, closed patterns, Kotus sources) and
   `src/grammar-fi.ts` (a measured allowlist of voikkogc codes; spelling is never
   double-reported by the grammar lane).
-- Wiio index counts long words (>=4 syllables) on Voikko base forms (`src/prose.ts`);
+- Wiio index counts long words (>=4 syllables) on Voikko base forms (`src/readability.ts`);
   `src/syllables-fi.ts` follows the Kielitoimisto rules, not `voikkohyphenate`.
   Re-measure with `tests/eval/syllables-fi-voikko.ts` before changing its rules.
 - Positions from every Finnish detector are offsets into the original text
   (sentence start + word start); never look them up with `text.indexOf(word)`.
+- Voikko returns every reading of a word. A detector that accepts a reading from
+  any analysis flags ordinary words (`tilanne` = `tila` + your, `ole` after `ei`
+  = imperative, `tehtävä` = participle of `tehdä`): require every analysis to
+  agree, or a context cue, and test with real sentences from the corpus.
+- The loose rule matcher works in a window of four words and never crosses a
+  comma, dash, parenthesis, or coordinating conjunction. Keep it linear in the
+  sentence length; the speed tests use one very long sentence.
+- Both tokenizers keep a word whole across a soft hyphen (U+00AD) and combining
+  marks (NFD text); `clean` is NFC without soft hyphens, positions stay original.
 - The rule data file `src/b1rules-fi-data.ts` was written by a language specialist
   model: do not reword rules without a Finnish reviewer; fix matching in
   `src/b1rules-fi.ts` instead. Run `npx tsx tests/eval/b1-fi-corpus.ts` before

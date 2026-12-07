@@ -212,7 +212,7 @@ statements in [docs/finnish.md](docs/finnish.md):
   review flags, not verdicts.
 - Plain language: 130 rules for jargon, wordy phrases, hidden verbs, filler,
   idioms, and third-person references to the reader, each with a plain Finnish
-  alternative. 47 rules cite a source page; 83 are editorial and are NOT
+  alternative. 47 rules cite a source page and 83 are editorial; none has been
   reviewed by a native speaker.
 - Word frequency: rare-word flags from the bundled Zipf table (top 50,000
   forms, OpenSubtitles2018); default 3.25 because the lowest value in the
