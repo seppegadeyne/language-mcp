@@ -187,6 +187,9 @@ Guidelines for AI agents (Hermes, etc.) working in this repository.
   any analysis flags ordinary words (`tilanne` = `tila` + your, `ole` after `ei`
   = imperative, `tehtävä` = participle of `tehdä`): require every analysis to
   agree, or a context cue, and test with real sentences from the corpus.
+  The order of the readings differs per dictionary build: the wrapper sorts them
+  (`compareAnalyses`), so never rely on Voikko's own numbering, and compare a
+  second machine with `npx tsx tests/eval/voikko-live.ts`.
 - The loose rule matcher works in a window of four words and never crosses a
   comma, dash, parenthesis, or coordinating conjunction. Keep it linear in the
   sentence length; the speed tests use one very long sentence.

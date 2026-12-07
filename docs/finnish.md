@@ -63,6 +63,12 @@ Two measured defects of libvoikko 4.3.3 are worked around in `src/voikko.ts`:
    spans a cut inside such a long stretch (a word repeated on both sides of
    it) is not found.
 
+The order of a word's readings is not stable either: two builds of the same
+dictionary (voikko-fi 2.5) return the same readings for every word, but in a
+different order for 39 of the 742 recorded test words. The wrapper sorts the
+readings itself (name readings last, then the shorter base form, then
+code-point order), and no check depends on Voikko's own numbering.
+
 The wrapper also forces a UTF-8 locale (without one, all tools print `E: Error
 while reading from stdin` and exit 0), sends a sentinel word (`ja`) after the
 real words, requires the returned blocks to match the input words exactly, and
@@ -145,14 +151,18 @@ correct in context. No corpus hits, so covered by unit tests only:
 `fi-decimal-comma`, `fi-calendar-capital`, `fi-colon-ending`,
 `fi-abbreviation-period`, `fi-number-compound-hyphen`.
 
+A glued number with a decimal point gets one finding, from the percent or
+unit rule, with the comma in its suggestion (`2.5m` → `2,5 m`).
+
 Documented exclusions (see the rule comments in `src/finnish-spelling.ts`):
 skipped fixed expressions (a joined form is a real word or accepted by
 dictionaries, or the page lists a variant); a closed unit list (left out on
 purpose: `l`, `s`, `t`, `h`, `min`, and G/D/B-like codes in model numbers);
 the `-inen` list (`kertainen`, `kerroksinen`, ...); `Vappu` only after a
 greeting adjective (it is also a first name); weekday, month, and holiday
-names only mid-sentence after a lowercase word, a digit, or a comma, and never
-when the next word is capitalized too (a title: `Tammikuun Lumi`); a number
+names only mid-sentence after a lowercase word, a digit, or a comma (a holiday
+also after a greeting adjective that starts the sentence: `Hyvää Joulua`), and
+never when the next word is capitalized too (a title: `Tammikuun Lumi`); a number
 compound is not reported right after a form of `vuosi` (`Vuonna 2020 henkinen
 hyvinvointi`, `vuoden 2010 luvun`); `fi-comma-conjunction` never reports a
 sentence with fewer than four words, a short clause after a one-word main
@@ -253,11 +263,16 @@ Parameters: `text` or `path` (+ `start`/`end`, `expected_sha256`), optional
   below `wiio_max - 3`, `B1` up to `wiio_max`, `harder than B1` up to
   `wiio_max + 3`, `much harder than B1` above. Band label names the text, not
   the score.
-- Median Wiio per genre: easy-yle-selko 8.2, easy-selkosanomat 8.5,
-  easy-infofinland 9.6, standard-yle 10.1, standard-wikipedia 10.6, official
-  10.8, webcopy 10.4. At the default, B1 or easier: 90% (yle-selko), 65%
-  (selkosanomat), 67% (infofinland) of easy texts; 47% (standard-yle), 24%
-  (official), 20% (wikipedia) of standard texts.
+- A word with several readings counts on its first one in the wrapper's fixed
+  order. A proper name counts on its base form too: Voikko knows
+  `Helsingissä` only as written, so the tool asks for capitalized words a
+  second time (`Helsingissä` has four syllables, `Helsinki` three).
+- Median Wiio per genre: easy-yle-selko 8.1, easy-selkosanomat 8.4,
+  easy-infofinland 9.5, standard-yle 9.8, standard-wikipedia 10.4, official
+  10.7, webcopy 10.4. At the default, B1 or easier: 97% (yle-selko), 70%
+  (selkosanomat), 67% (infofinland) of easy texts; 67% (standard-yle), 24%
+  (official), 27% (wikipedia) of standard texts. News text and easy Finnish
+  overlap on this index; sentence length separates them better (see below).
 - Example report lines for one official text (Wiio line, words/sentences,
   passive share):
 
@@ -276,8 +291,9 @@ Defaults: warn above 15 and flag above 20 words per sentence, and 150 words
 per paragraph. Finnish sentences are short in words, because one word form
 carries what other languages spread over several words. Median words per
 sentence on the corpus: easy genres 5.85 (yle-selko) to 7.95 (infofinland),
-standard 10.25 (yle) to 11.88 (wikipedia), official 10.72, webcopy 8.41. The
-longest flagged sentences are listed with positions.
+standard 10.25 (yle) to 11.84 (wikipedia), official 10.72, webcopy 8.41. The
+longest flagged sentences are listed with positions. A case ending after a
+colon belongs to its word (`EU:ssa`, `YK:n`, `5:een` are one word each).
 
 ### Passive voice
 
@@ -316,10 +332,10 @@ Hits per 1,000 words on the corpus:
 |---|---|---|---|---|---|---|
 | easy-infofinland | 0.33 | 0.26 | 0.98 | 0 | 0 | 0.65 |
 | easy-selkosanomat | 0.22 | 0 | 0.87 | 0 | 0 | 1.52 |
-| easy-yle-selko | 0 | 0 | 0.14 | 0 | 0 | 0.14 |
+| easy-yle-selko | 0 | 0 | 0.15 | 0 | 0 | 0.15 |
 | official | 1.92 | 0.75 | 0.21 | 0 | 0 | 0.59 |
-| standard-wikipedia | 1.57 | 0.16 | 0.16 | 0.11 | 0.05 | 0.19 |
-| standard-yle | 2.21 | 0.51 | 0.42 | 0.17 | 0 | 0.51 |
+| standard-wikipedia | 1.58 | 0.16 | 0.16 | 0.11 | 0.05 | 0.19 |
+| standard-yle | 2.21 | 0.51 | 0.43 | 0.17 | 0 | 0.51 |
 | webcopy | 3.16 | 0.15 | 0.39 | 0.10 | 1.07 | 2.48 |
 
 Known noise: `räätälöity` (idiom rule) fires on plain use (20 hits in
@@ -336,9 +352,11 @@ Rare-word flags from the bundled Zipf table (OpenSubtitles2018, top 50,000
 forms, FrequencyWords, CC BY-SA 4.0). The lowest value in the table is 3.05, so
 the default 3 used by the other languages would flag nothing; the Finnish
 default is 3.25, which flags about 3% of the known words in every genre
-(median 2.3 to 3.6%). At 3.5 it is about 8%, at 4.0 about 20%. A word counts
-as known when its form or its Voikko base form is in the table; its value is
-the higher of the two. A word with neither in the table is never flagged.
+(median 2.0 to 3.6%). At 3.5 it is about 8%, at 4.0 about 20%. A word counts
+as known when its form or the base form of any of its readings is in the
+table; its value is the highest of them, so one reading with a rare base form
+does not decide (`nuorille`: `nuora` or `nuori`). A word with none of them in
+the table is never flagged.
 Consequence: truly rare words and most compounds are not flagged at all; the
 section lists mid-frequency words only. Spoken-language bias.
 
@@ -350,13 +368,17 @@ the base is a verb: property nouns from adjectives (`mahdollisuus`,
 `kokonaisuus`, `rakkaus`) count too, as `-heid` and `-ité` do in the Dutch
 and French tools. Known limits: `puhelu`-type nouns count although they are
 everyday words; `hakemus` and `päätös` are missed (Voikko gives no verb
-base); nominalizations inside compounds are not counted. Above 9.00 per 100
-words the report says "high" (90th percentile over all texts).
+base); nominalizations inside compounds are not counted. Above 9 per 100
+words the report says "high" (the 90th percentile over all texts is 9.05).
 
 ### Long compounds
 
 Three or more parts by default (`compound_parts_min`), from Voikko's word
-structure. 90th percentile: 4.29 per 100 words (all texts).
+structure. A word with several readings counts only when every reading has
+that many parts: Voikko also reads `verkkosivuilta` as `verkko` + `sivu` +
+`ilta` and `keskustelemaan` as `keskus` + `tele` + `maan`. On the corpus that
+drops 204 of 2,667 candidates. 90th percentile: 3.91 per 100 words (all
+texts).
 
 ### Reader address
 
@@ -387,19 +409,19 @@ counts as `sinä`.
 
 AUC = the chance that a random standard text scores higher than a random easy
 text (0.5 = no separation). From `tests/eval/b1-fi-corpus.ts` (full output in
-`tests/eval/baseline-fi-v1.json` holds the numbers; 215 texts, 115,494 words):
+`tests/eval/baseline-fi-v1.json` holds the numbers; 215 texts, 115,334 words):
 
 | metric | AUC |
 |---|---|
 | words per sentence | 0.941 |
-| sentences over 15 words | 0.928 |
-| sentences over 20 words | 0.856 |
+| sentences over 15 words | 0.927 |
+| sentences over 20 words | 0.855 |
 | sentences with a passive | 0.795 |
-| Wiio index | 0.763 |
+| Wiio index | 0.767 |
 | jargon rule hits | 0.755 |
-| long compounds per 100 words | 0.638 |
+| long compounds per 100 words | 0.626 |
 | wordy | 0.603 |
-| rare-word share (Zipf < 3.25) | 0.588 |
+| rare-word share (Zipf < 3.25) | 0.600 |
 | nominalizations per 100 words | 0.577 |
 | filler | 0.529 |
 | idiom | 0.512 |
@@ -438,9 +460,9 @@ changing the rules.
 - No translation check for Finnish.
 - Rare-word limits: mid-frequency words only; see the word-frequency section.
 - The plain-language rules have not been reviewed by a native speaker.
-- Word counts treat a case ending after a colon as its own word (`EU:ssa`
-  counts as two), which makes sentences with many acronyms look slightly
-  longer.
+- A case ending after a colon joins its word only after a capital letter or a
+  digit and with at most four letters (`EU:ssa`, `5:een`); after a letter and
+  digit code it still counts as its own word (`A4:n` is two words).
 - Names and Swedish words on bilingual pages come back as unknown words:
   pass them in `protected_terms`.
 
