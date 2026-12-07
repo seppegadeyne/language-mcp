@@ -43,10 +43,11 @@ const L = 'A-Za-z\\u00C0-\\u00D6\\u00D8-\\u00F6\\u00F8-\\u024F';
 // A dotted abbreviation (o.a., i.v.m., e.g., U.S.) is one word, not one per letter.
 const WORD_RE = new RegExp(`(?<![${L}])[A-Za-z](?:\\.[A-Za-z])+(?![${L}])|[${L}][${L}'’\\u00AD\\u0300-\\u036F-]*`, 'g');
 // Finnish: a word token also takes ":" plus 1-4 lowercase letters when the
-// char before the colon is an uppercase letter or a digit and no letter
-// follows those letters (EU:ssa, YK:n, SDP:n, 5:een, USA:han).
+// character before the colon is an uppercase letter or a digit and no letter
+// follows (EU:ssa, YK:n, A:n, 5:een). Everything else matches like WORD_RE.
+const FI_COLON_ENDING = '(?::\\p{Ll}{1,4}(?!\\p{L}))';
 const FI_WORD_RE = new RegExp(
-  `(?<![${L}])[A-Za-z](?:\\.[A-Za-z])+(?![${L}])|(?<![\\p{L}\\p{N}_])[${L}][${L}'’\\u00AD\\u0300-\\u036F-]*(?:(?<=[\\p{Lu}\\d]):[\\p{Ll}]{1,4})?(?![\\p{L}])|(?<![\\p{L}\\p{N}_])\\d+:[\\p{Ll}]{1,4}(?![\\p{L}])`,
+  `(?<![${L}])[A-Za-z](?:\\.[A-Za-z])+(?![${L}])|[${L}][${L}'’\\u00AD\\u0300-\\u036F-]*(?:(?<=\\p{Lu})${FI_COLON_ENDING})?|(?<![\\p{L}\\p{N}_.,:])\\d+${FI_COLON_ENDING}`,
   'gu'
 );
 

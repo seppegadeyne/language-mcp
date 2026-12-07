@@ -99,6 +99,12 @@ describe('Finnish prose', () => {
     assert.deepEqual(wordTokens('Huom:tämä on testi.', 'fi').map((t) => t.raw), ['Huom', 'tämä', 'on', 'testi']);
     assert.equal(analyzeProse('EU:ssa on monta maata.', 'nl').sentences[0].words.length, 5);
     assert.equal(wordTokens('EU:ssa on monta maata.').length, 5);
+    // Only the colon ending differs from the other languages: every other token is the same.
+    for (const sample of ['Uusi 3D-tulostin ja 5G-verkko toimivat 24h.', 'A4-paperi, mp3-soitin ja covid-19 x_y.', 'Hän sanoi: "tule" – ja lähti.']) {
+      assert.deepEqual(wordTokens(sample, 'fi').map((t) => [t.raw, t.start, t.end]), wordTokens(sample).map((t) => [t.raw, t.start, t.end]), sample);
+    }
+    assert.deepEqual(wordTokens('Liite A:n ja kohta B:ssä.', 'fi').map((t) => t.raw), ['Liite', 'A:n', 'ja', 'kohta', 'B:ssä']);
+    assert.deepEqual(wordTokens('Tulos oli 3:1 ja suhde 1:n.', 'fi').map((t) => t.raw), ['Tulos', 'oli', 'ja', 'suhde', '1:n']);
   });
 
   it('does not report zero-word sentences of the stray-abbreviation kind for fi', () => {
