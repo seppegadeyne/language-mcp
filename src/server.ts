@@ -26,7 +26,7 @@ import { detectPassivesFr } from './passive-fr.js';
 import { analyzeVoiceFr } from './voice-fr.js';
 import { detectPassivesFi } from './passive-fi.js';
 import { analyzeVoiceFi, type VoiceFi } from './voice-fi.js';
-import { baseFormOf, baseFormsOf, findLongCompoundsFi, findNominalizationsFi } from './b1morph-fi.js';
+import { baseFormOf, baseFormsOf, writtenFormsWithoutAnalysis, findLongCompoundsFi, findNominalizationsFi } from './b1morph-fi.js';
 import { findB1RuleHitsFi, type B1HitFi } from './b1rules-fi.js';
 import { InputError, inputErrorResult, resolveInput, sourceSchema, type ResolvedInput, type SourceArgs } from './source.js';
 import { checkTranslation, GlossaryError, parseGlossary, type GlossaryEntry } from './translation.js';
@@ -1321,7 +1321,14 @@ server.tool(
         const unique = [...new Set(sentences.flatMap((s) => s.words.map((w) => w.clean)))];
         analyses = await voikkoWords(unique, { morphology: true });
       }
-      const base = available ? (word: string) => baseFormOf(word, analyses!) : undefined;
+      // Voikko knows a proper name only as written, so the Wiio lookup (and only it) falls back on the written form.
+      let writtenAnalyses = new Map<string, VoikkoWord>();
+      let written = new Map<string, string>();
+      if (available) {
+        written = writtenFormsWithoutAnalysis(sentences, analyses!);
+        if (written.size > 0) writtenAnalyses = await voikkoWords([...written.values()], { morphology: true });
+      }
+      const wiioBase = available ? (word: string) => baseFormOf(word, analyses!) ?? baseFormOf(written.get(word) ?? '', writtenAnalyses) : undefined;
       const bases = available ? (word: string) => baseFormsOf(word, analyses!) : undefined;
       const ruleHits = available ? findB1RuleHitsFi(text, sentences, analyses!) : null;
 
@@ -1329,7 +1336,7 @@ server.tool(
         maxSentenceWords: max_sentence_words,
         warnSentenceWords: warn_sentence_words,
         maxParaWords: max_para_words,
-      }, 'fi', base);
+      }, 'fi', wiioBase);
 
       const lines: string[] = [`Finnish B1 plain-language check (B1 proxies, not a validated B1 verdict)`];
       if (context) lines.push(`Context: ${context}`);

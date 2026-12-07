@@ -139,3 +139,19 @@ export function baseFormsOf(word: string, analyses: Map<string, VoikkoWord>): st
 export function baseFormOf(word: string, analyses: Map<string, VoikkoWord>): string | undefined {
   return analysesOf(word, analyses)[0]?.BASEFORM?.toLowerCase();
 }
+
+/**
+ * Words whose lowercase form has no analysis but whose written form differs (`helsingissä` -> `Helsingissä`):
+ * Voikko knows proper names only as written. Maps the lowercase form to the first written form seen.
+ */
+export function writtenFormsWithoutAnalysis(sentences: Sentence[], analyses: Map<string, VoikkoWord>): Map<string, string> {
+  const out = new Map<string, string>();
+  for (const s of sentences) {
+    for (const w of s.words) {
+      if (out.has(w.clean) || analysesOf(w.clean, analyses).length > 0) continue;
+      const written = w.raw.normalize('NFC').replace(/\u00AD/g, '');
+      if (written !== w.clean) out.set(w.clean, written);
+    }
+  }
+  return out;
+}

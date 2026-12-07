@@ -122,6 +122,21 @@ describe('check_finnish_b1_text over MCP (fake Voikko)', { timeout: 180000 }, ()
     assert.doesNotMatch(r.text, /- "nuorille"/);
   });
 
+  it('counts inflected names on their base form in the Wiio index', async () => {
+    // 54 words, 10 sentences. Long base forms (>= 4 syllables): only Jyväskylä (Jy-väs-ky-lä). Helsinki,
+    // Tampere, Sibelius (the iu is a diphthong), and Eurooppa have 3, EU has 1, every other word 3 or fewer.
+    // Wiio = 2.7 + 0.3 * (100 * 1 / 54) = 3.26 -> 3.3. On the surface forms Helsingissä (4), Tampereella (5),
+    // Jyväskylässä (5), Sibeliuksen (5), and Euroopassa (4) would all be long: 5 long words, 2.7 + 0.3 * (500 / 54) = 5.5.
+    const text = 'Minä asun Helsingissä ja työ on lähellä. Veli käy Tampereella joka viikko. Hän käy Jyväskylässä. Sibeliuksen musiikki on kaunista ja hyvää. Euroopassa on monta maata. EU:ssa on monta maata. Kissa istuu talossa ja koira nukkuu sängyssä. Minä luen kirjaa ja sinä katsot kuvaa. Me menemme kotiin ennen yötä. Aurinko paistaa ja taivas on sininen.';
+    const r = await call('check_finnish_b1_text', { text });
+    assert.equal(r.isError, false, r.text);
+    assert.match(r.text, /- Wiio index: 3\.3 \(/);
+    // "EU:ssa on monta maata." is four words: EU:ssa counts once.
+    assert.match(r.text, /- Words: 54, sentences: 10,/);
+    // Names stay out of the other detectors: none becomes a rare word.
+    assert.doesNotMatch(r.text, /- "(helsingissä|tampereella|sibeliuksen|euroopassa)"/);
+  });
+
   it('wiio_max moves the band; warn_sentence_words changes the count; rare_word_zipf_max changes the list; compound_parts_min removes the compound', async () => {
     const defaultR = await call('check_finnish_b1_text', { text: LONG });
     assert.match(defaultR.text, /Wiio index: \d+(\.\d)? \(band: harder than B1/);

@@ -5,7 +5,7 @@ import { analyzeProse } from '../src/prose.js';
 import { voikkoWords, resetVoikkoStatusForTests, type VoikkoWord } from '../src/voikko.js';
 import { detectPassivesFi } from '../src/passive-fi.js';
 import { analyzeVoiceFi } from '../src/voice-fi.js';
-import { findNominalizationsFi, findLongCompoundsFi, baseFormOf, baseFormsOf } from '../src/b1morph-fi.js';
+import { findNominalizationsFi, findLongCompoundsFi, baseFormOf, baseFormsOf, writtenFormsWithoutAnalysis } from '../src/b1morph-fi.js';
 
 const FAKE_DIR = path.join(__dirname, 'helpers', 'fake-voikko');
 const KEYS = ['LANGUAGE_MCP_VOIKKO', 'LANGUAGE_MCP_VOIKKO_BIN_DIR', 'LANGUAGE_MCP_VOIKKO_DICT_DIR'];
@@ -421,4 +421,22 @@ test('a compound counts only at the smallest part count over its readings', () =
   const names = new Map<string, VoikkoWord>([['kuusikauppa', { word: 'kuusikauppa', correct: true, suggestions: [], analyses: [{ BASEFORM: 'K', CLASS: 'sukunimi', STRUCTURE: '=p=p=p' }, { BASEFORM: 'K', CLASS: 'etunimi', STRUCTURE: '=p=p' }] }]]);
   assert.equal(findLongCompoundsFi(sentences, names, 3).hits.length, 0);
   assert.equal(findLongCompoundsFi(sentences, names, 2).hits[0].parts, 2);
+});
+
+test('writtenFormsWithoutAnalysis maps lowercase forms with no analysis to the form as written', async () => {
+  const { sentences, analyses } = await gather('Kissa asuu Helsingissä. Hän on EU:ssa ja Xyzzyq. Helsingissä on kissa.');
+  const written = writtenFormsWithoutAnalysis(sentences, analyses);
+  // "Kissa" starts a sentence but "kissa" has an analysis, so it is absent; the first written form wins.
+  assert.deepEqual([...written], [['helsingissä', 'Helsingissä'], ['eu:ssa', 'EU:ssa'], ['xyzzyq', 'Xyzzyq']]);
+  const extra = await voikkoWords([...written.values()], { morphology: true });
+  assert.equal(baseFormOf(written.get('helsingissä')!, extra), 'helsinki');
+  assert.equal(baseFormOf(written.get('eu:ssa')!, extra), 'eu');
+  assert.equal(baseFormOf(written.get('xyzzyq')!, extra), undefined);
+});
+
+test('writtenFormsWithoutAnalysis drops soft hyphens and composes the written form', () => {
+  const { sentences } = analyzeProse('Hel\u00ADsingissä on Ca\u0302n.', 'fi');
+  const written = writtenFormsWithoutAnalysis(sentences, new Map());
+  assert.equal(written.get('helsingissä'), 'Helsingissä');
+  assert.equal(written.get('cân'), 'Cân');
 });
