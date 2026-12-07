@@ -183,6 +183,11 @@ function sendable(word: string): boolean {
   return word.length > 0 && !UNSENDABLE.test(word) && codePointLength(word) <= MAX_WORD_CODE_POINTS;
 }
 
+/** Can voikkospell take this word? (The wrapper answers `unknown` without asking when it cannot.) */
+export function canSendToVoikko(word: string): boolean {
+  return sendable(word.normalize('NFC'));
+}
+
 /** Split stdout into lines, dropping the final empty piece after the last newline. */
 function outputLines(out: string): string[] {
   const lines = out.split('\n');

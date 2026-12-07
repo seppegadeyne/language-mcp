@@ -136,6 +136,12 @@ describe('check_finnish_b1_text over MCP (fake Voikko)', { timeout: 180000 }, ()
     assert.doesNotMatch(compounds.text, /Tietojärjestelmienhallinta/);
   });
 
+  it('looks up the base form of a sentence-initial word in lowercase', async () => {
+    const r = await call('check_finnish_b1_text', { text: 'Kissansa hän otti mukaan. Hän otti mukaan kissansa.' });
+    assert.ok(!r.isError, r.text);
+    assert.doesNotMatch(r.text, /- "kissansa" \(Zipf/);
+  });
+
   it('voice te flips the consistency verdict', async () => {
     const text = 'Te tarkistatte ehdot. Te vahvistatte maksun. Te ilmoitatte tulokset heti.';
     const sina = await call('check_finnish_b1_text', { text });

@@ -17,7 +17,7 @@ import { findFrenchSpellingIssues } from './french-spelling.js';
 import { findFrenchGrammarIssues } from './grammar-fr.js';
 import { findFinnishGrammarIssues } from './grammar-fi.js';
 import { findFinnishSpellingIssues } from './finnish-spelling.js';
-import { voikkoHyphenate, voikkoStatus, voikkoWords, type VoikkoWord } from './voikko.js';
+import { canSendToVoikko, voikkoHyphenate, voikkoStatus, voikkoWords, type VoikkoWord } from './voikko.js';
 import { formatFinnishWordDetails } from './word-details-fi.js';
 import { formatFrenchWordDetails, formatWiktionaryFr, frenchLexiconAvailable, frenchLexiconError, lookupFrenchWord, lookupWiktionaryFr } from './lexicon-fr.js';
 import { detectPassives } from './passive.js';
@@ -748,7 +748,7 @@ function rareWordLines(lines: string[], text: string, lang: FrequencyLang, zipfM
     // Finnish: the value of a word is the higher of the form's and its base
     // form's values; a word is known when either is in the table.
     if (lang === 'fi' && baseForm) {
-      const base = baseForm(tok.clean)?.toLowerCase();
+      const base = baseForm(tok.clean.toLowerCase())?.toLowerCase();
       if (base && base !== tok.clean) {
         const baseZipf = getZipf(base, 'fi');
         if (baseZipf !== null && (zipf === null || baseZipf > zipf)) zipf = baseZipf;
@@ -1087,12 +1087,15 @@ async function finnishFindings(tokens: Token[], text: string, covered: Array<[nu
   const sentOf = (t: Token) => t.clean + (text[t.index + t.word.length] === '.' && t.word === t.clean ? '.' : '');
   const results = await voikkoWords(tokens.map(sentOf), { suggestions: false });
   const rejected = tokens.filter((t) => results.get(sentOf(t))?.correct === false);
+  // Offsets and lengths are counted in t.word (soft hyphens included), like t.index.
   const parts = (t: Token) => {
-    const out: Array<{ part: string; offset: number }> = [];
-    let offset = 0;
-    for (const part of t.clean.split('-')) {
-      if (part && !FI_PLAIN_PART.test(part)) out.push({ part, offset });
-      offset += part.length + 1;
+    const out: Array<{ part: string; offset: number; length: number }> = [];
+    const lead = t.word.length - t.word.replace(/^['’]+/, '').length;
+    let offset = lead;
+    for (const raw of t.word.slice(lead).replace(/['’]+$/, '').split('-')) {
+      const part = raw.replace(/\u00AD/g, '');
+      if (part && !FI_PLAIN_PART.test(part)) out.push({ part, offset, length: raw.length });
+      offset += raw.length + 1;
     }
     return out;
   };
@@ -1105,12 +1108,13 @@ async function finnishFindings(tokens: Token[], text: string, covered: Array<[nu
   const units: Array<{ kind: 'unknown' | 'review'; word: string; form: string; index: number }> = [];
   for (const t of rejected) {
     if (inCovered(t.index, t.index + t.word.length)) continue;
-    if (!t.clean.includes('-')) {
+    // A token Voikko never saw (too long) is unknown, not a compound whose parts passed.
+    if (!t.clean.includes('-') || !canSendToVoikko(sentOf(t))) {
       units.push({ kind: 'unknown', word: t.clean, form: sentOf(t), index: t.index });
       continue;
     }
     const bad = parts(t).filter((p) => partResults.get(p.part)?.correct === false);
-    const badVisible = bad.filter((p) => !inCovered(t.index + p.offset, t.index + p.offset + p.part.length));
+    const badVisible = bad.filter((p) => !inCovered(t.index + p.offset, t.index + p.offset + p.length));
     if (bad.length === 0) units.push({ kind: 'review', word: t.clean, form: sentOf(t), index: t.index });
     for (const p of badVisible) units.push({ kind: 'unknown', word: p.part, form: p.part, index: t.index + p.offset });
   }
@@ -1190,14 +1194,14 @@ server.tool(
       lines.push('Potential spelling errors (suggestions = closest corrections):');
       for (const f of unknown) {
         const sug = f.suggestions.length ? f.suggestions.join(', ') : '(none)';
-        lines.push(`- ${f.word}${f.count > 1 ? ` [${f.count}x]` : ''} → ${sug} (position ${f.first_index})`);
+        lines.push(`- ${truncate(f.word, 80)}${f.count > 1 ? ` [${f.count}x]` : ''} → ${sug} (position ${f.first_index})`);
       }
     }
     if (review.length > 0) {
       lines.push('Hyphenated compounds to review (each part is a known word; Voikko does not accept the compound as written):');
       for (const f of review) {
         const sug = f.suggestions.length ? f.suggestions.join(', ') : '(none)';
-        lines.push(`- ${f.word}${f.count > 1 ? ` [${f.count}x]` : ''} → ${sug} (position ${f.first_index})`);
+        lines.push(`- ${truncate(f.word, 80)}${f.count > 1 ? ` [${f.count}x]` : ''} → ${sug} (position ${f.first_index})`);
       }
     }
     ruleLines(lines, rules);
@@ -1217,7 +1221,7 @@ server.tool(
     word: z.string().describe('Single Finnish word'),
   },
   async ({ word }) => {
-    const clean = word.trim();
+    const clean = word.trim().replace(/\u00AD/g, '');
     if (!/\p{L}/u.test(clean)) return EMPTY_WORD;
     if (/[\s,;/|]/u.test(clean)) return MULTI_WORD;
     const status = await voikkoStatus();
@@ -1246,7 +1250,7 @@ server.tool(
     word: z.string().describe('Finnish word or word form to look up'),
   },
   async ({ word }) => {
-    const clean = word.trim();
+    const clean = word.trim().replace(/\u00AD/g, '');
     if (!/\p{L}/u.test(clean)) return EMPTY_WORD;
     if (/[\s,;/|]/u.test(clean)) return MULTI_WORD;
     const status = await voikkoStatus();

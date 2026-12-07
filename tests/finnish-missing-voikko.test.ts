@@ -2,13 +2,15 @@
 // no partial report) while the other languages keep working in the same server.
 import { after, before, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
 
 const empty = mkdtempSync(path.join(tmpdir(), 'langmcp-novoikko-'));
+// Both blocks share `empty`: remove it once, after the last block.
+after(() => rmSync(empty, { recursive: true, force: true }));
 
 for (const [label, extra] of [
   ['LANGUAGE_MCP_VOIKKO=off', { LANGUAGE_MCP_VOIKKO: 'off' }],
@@ -27,7 +29,6 @@ for (const [label, extra] of [
     });
     after(async () => {
       await client.close();
-      rmSync(empty, { recursive: true, force: true });
     });
     const run = async (name: string, args: Record<string, unknown>) => {
       const r = await client.callTool({ name, arguments: args });
@@ -35,6 +36,7 @@ for (const [label, extra] of [
     };
 
     it('all three tools return the unavailable error without an Input line', async () => {
+      assert.ok(existsSync(empty), 'the empty bin dir must exist');
       const calls: Array<[string, Record<string, unknown>]> = [
         ['check_finnish_text', { text: 'Kissa istuu.' }],
         ['validate_finnish_word', { word: 'kissa' }],

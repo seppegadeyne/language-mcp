@@ -120,6 +120,26 @@ describe('Finnish tools over MCP (scrubbed env, fake Voikko)', { timeout: 120000
       assert.doesNotMatch(r.text, /- Zorbex/);
     });
 
+    it('reports a hyphen part after a soft hyphen at its real offset', async () => {
+      const text = 'linja\u00ADauto-kisssa ajoi.';
+      const r = await spell(text);
+      assert.match(r.text, /- kisssa → [^\n]*\(position 11\)/);
+      assert.equal(text.indexOf('kisssa'), 11);
+    });
+
+    it('prints a very long word truncated, as an unknown word', async () => {
+      const r = await spell(`Kissa ${'a'.repeat(300)} istuu.`);
+      assert.match(r.text, /^- a{70,79}… → \(none\) \(position 6\)$/m);
+      assert.doesNotMatch(r.text, /a{100}/);
+    });
+
+    it('lists a hyphenated token that could not be sent to Voikko as unknown, not as a compound to review', async () => {
+      const r = await spell(`Kissa ${'a-'.repeat(200)}a istuu.`);
+      assert.match(r.text, /1 unknown words\./);
+      assert.doesNotMatch(r.text, /Hyphenated compounds to review/);
+      assert.doesNotMatch(r.text, /(?:a-){40}/);
+    });
+
     it('prints context and the Input line with input_sha256', async () => {
       const text = 'Kissa istuu talossa.';
       const r = await spell(text, { context: 'etusivu' });
@@ -242,6 +262,10 @@ describe('Finnish tools over MCP (scrubbed env, fake Voikko)', { timeout: 120000
       assert.ok(!r.isError);
       assert.match(r.text, /"kisssa" is NOT correct\. Suggestions: kissa/);
     });
+    it('strips a soft hyphen before checking the word', async () => {
+      const r = await call('validate_finnish_word', { word: 'kis\u00ADsa' });
+      assert.match(r.text, /^"kissa" is spelled correctly\./);
+    });
     it('guards empty and multi-word input', async () => {
       const empty = await call('validate_finnish_word', { word: '  ' });
       assert.equal(empty.isError, true);
@@ -266,6 +290,11 @@ describe('Finnish tools over MCP (scrubbed env, fake Voikko)', { timeout: 120000
       const r = await call('get_finnish_word_details', { word: 'tehdään' });
       assert.match(r.text, /tehdä, verb, passive, indicative, present/);
     });
+    it('strips a soft hyphen before looking the word up', async () => {
+      const r = await call('get_finnish_word_details', { word: 'kis\u00ADsa' });
+      assert.match(r.text, /Spelling: known word\./);
+      assert.match(r.text, /Analyses \([1-9]/);
+    });
     it('gives suggestions only for an unknown word', async () => {
       const r = await call('get_finnish_word_details', { word: 'kisssa' });
       assert.match(r.text, /Spelling: unknown word\. Suggestions: kissa/);
@@ -284,6 +313,37 @@ describe('suggestion limit', () => {
     assert.equal(picked.length, SUGGESTION_LIMIT);
     assert.deepEqual(picked.slice(0, 4), ['a', 'b', 'c', 'w0']);
     assert.equal(omitted, unique.length - SUGGESTION_LIMIT);
+  });
+});
+
+describe('suggestion limit over MCP (fake Voikko that fails a -s run above the limit)', { timeout: 120000 }, () => {
+  it('asks suggestions for the first SUGGESTION_LIMIT unknown words only and says so', async () => {
+    const { SUGGESTION_LIMIT } = await import('../src/hunspell.js');
+    const extra = 5;
+    const words = Array.from({ length: SUGGESTION_LIMIT + extra }, (_, i) => `xq${String.fromCharCode(97 + (i % 26))}${String.fromCharCode(97 + Math.floor(i / 26))}`);
+    const own = new Client({ name: 'finnish-limit-test', version: '1.0.0' });
+    await own.connect(new StdioClientTransport({
+      command: process.execPath,
+      args: ['--import', 'tsx', 'src/cli.ts'],
+      cwd: path.resolve(__dirname, '..'),
+      stderr: 'pipe',
+      env: {
+        PATH: process.env.PATH ?? '',
+        HOME: process.env.HOME ?? '',
+        LANGUAGE_MCP_VOIKKO_BIN_DIR: path.resolve(__dirname, 'helpers', 'fake-voikko'),
+        LANGUAGE_MCP_GRAMMALECTE: 'off',
+        FAKE_VOIKKO_MODE: `limit-suggest:${SUGGESTION_LIMIT}`,
+      },
+    }));
+    try {
+      const res = await own.callTool({ name: 'check_finnish_text', arguments: { text: words.join(' ') + '.', grammar: 'off' } });
+      const text = (res.content as Array<{ text?: string }>).map((i) => i.text).join('\n');
+      assert.ok(res.isError !== true, text);
+      assert.match(text, new RegExp(`${SUGGESTION_LIMIT + extra} unknown words`));
+      assert.match(text, new RegExp(`Suggestions were computed for the first ${SUGGESTION_LIMIT} unknown words only; ${extra} more are listed without suggestions\\.`));
+    } finally {
+      await own.close();
+    }
   });
 });
 

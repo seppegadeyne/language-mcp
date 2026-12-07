@@ -454,6 +454,11 @@
         ]
       ]
     },
+    "ajoi.": {
+      "c": true,
+      "s": [],
+      "a": []
+    },
     "ajoissa": {
       "c": true,
       "s": [],
@@ -2590,6 +2595,11 @@
         ]
       ]
     },
+    "istuu.": {
+      "c": true,
+      "s": [],
+      "a": []
+    },
     "itse": {
       "c": true,
       "s": [],
@@ -3413,6 +3423,22 @@
       "s": [],
       "a": []
     },
+    "kissansa": {
+      "c": true,
+      "s": [],
+      "a": [
+        [
+          "BASEFORM=kissa",
+          "CLASS=nimisana",
+          "FSTOUTPUT=[Ln][Xp]kissa[X]kiss[Sn][Ny]a[O3]nsa",
+          "NUMBER=singular",
+          "POSSESSIVE=3",
+          "SIJAMUOTO=nimento",
+          "STRUCTURE==pppppppp",
+          "WORDBASES=+kissa(kissa)"
+        ]
+      ]
+    },
     "kisssa": {
       "c": false,
       "s": [
@@ -3433,6 +3459,11 @@
         "kisussa.",
         "Kiassa."
       ],
+      "a": []
+    },
+    "kis­sa": {
+      "c": true,
+      "s": [],
       "a": []
     },
     "kivijalkakaupassa": {
@@ -4563,6 +4594,21 @@
           "WORDBASES=+linja(linja)+-+auto(auto)"
         ]
       ]
+    },
+    "linjaauto": {
+      "c": false,
+      "s": [
+        "linja auto",
+        "linja-auto",
+        "linjanauto",
+        "linjaouto"
+      ],
+      "a": []
+    },
+    "linjaauto-kisssa": {
+      "c": false,
+      "s": [],
+      "a": []
     },
     "lippu": {
       "c": true,
@@ -6570,6 +6616,24 @@
           "SIJAMUOTO=vajanto",
           "STRUCTURE==ppppppppp",
           "WORDBASES=+otta(ottaa)+m+a(+a)"
+        ]
+      ]
+    },
+    "otti": {
+      "c": true,
+      "s": [],
+      "a": [
+        [
+          "BASEFORM=ottaa",
+          "CLASS=teonsana",
+          "FSTOUTPUT=[Lt][Xp]ottaa[X]ott[Tt][Ai][P3][Ny][Ef]i",
+          "MOOD=indicative",
+          "NEGATIVE=false",
+          "NUMBER=singular",
+          "PERSON=3",
+          "STRUCTURE==pppp",
+          "TENSE=past_imperfective",
+          "WORDBASES=+ottaa(ottaa)"
         ]
       ]
     },
@@ -9416,6 +9480,33 @@
           "POSSESSIVE=2s",
           "POSSIBLE_GEOGRAPHICAL_NAME=true",
           "SIJAMUOTO=sisaolento",
+          "STRUCTURE==ppppppppp",
+          "WORDBASES=+talo(talo)"
+        ]
+      ]
+    },
+    "talostaan": {
+      "c": true,
+      "s": [],
+      "a": [
+        [
+          "BASEFORM=Talonen",
+          "CLASS=sukunimi",
+          "FSTOUTPUT=[Les][Xp]Talonen[X]talo[Sp][Ny]staa[O3]n",
+          "NUMBER=singular",
+          "POSSESSIVE=3",
+          "SIJAMUOTO=osanto",
+          "STRUCTURE==ipppppppp",
+          "WORDBASES=+Talonen(Talonen)"
+        ],
+        [
+          "BASEFORM=talo",
+          "CLASS=nimisana",
+          "FSTOUTPUT=[Ln][Ica][Xp]talo[X]talo[Sela][Ny]staa[O3]n",
+          "NUMBER=singular",
+          "POSSESSIVE=3",
+          "POSSIBLE_GEOGRAPHICAL_NAME=true",
+          "SIJAMUOTO=sisaeronto",
           "STRUCTURE==ppppppppp",
           "WORDBASES=+talo(talo)"
         ]
@@ -13067,6 +13158,7 @@
     "ja": "ja",
     "kissa": "kis.sa",
     "kisssa": "kiss.sa",
+    "kis­sa": "kis­.sa",
     "linja-auto": "lin.ja.-au.to",
     "tehdään": "teh.dään",
     "tietokoneella": "tie.to.ko.neel.la",
@@ -13108,6 +13200,7 @@
     "Minä tulla.": [
       "[code=17, level=0, descr=\"\", stpos=0, len=11, suggs={}] (Sentence should contain one or more main verbs.)"
     ],
+    "Tämä on on hyvä. Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!": [],
     "Tämä on testi              .": [
       "[code=2, level=0, descr=\"\", stpos=13, len=14, suggs={\" \"}] (Remove extra space.)"
     ],
