@@ -27,6 +27,14 @@
  * - Kandel & Moles (1958), French adaptation of Flesch Reading Ease:
  *   207 - 1.015 * ASL - 73.6 * ASW. Syllables are counted by
  *   src/syllables-fr.ts (mute final e not counted).
+ * - Wiio (1968) for Finnish: Wiio, Osmo A. (1968), "Readability, comprehension
+ *   and readership: An experimental study on the readability of Finnish magazine
+ *   articles, with special reference to readership" (Tampere, dissertation),
+ *   catalogue record https://catalogue.nla.gov.au/catalog/181741, as given in
+ *   Utriainen (2018), eq. 2.1 (PDF p. 81): https://jyx.jyu.fi/bitstream/handle/123456789/58223/URN_ISBN_978-951-39-7456-5.pdf?sequence=7&isAllowed=y
+ *   — LT = 2,7 + 0,3 * PS (PS = long words per 100 words; long = 4+ syllables
+ *   in the BASE form). Output is a school-year level; count the base form's
+ *   syllables, not the inflected surface form.
  * ASL = average sentence length in words; ASW = average syllables per word.
  */
 
@@ -42,6 +50,7 @@ export interface ReadabilityStats {
   fleschReadingEase: number | null; // English only
   fleschKincaidGrade: number | null; // English only
   kandelMoles: number | null; // French only
+  wiio: number | null; // Finnish only
   lix: number | null; // Läsbarhetsindex (Dutch tool only)
   brouwer: number | null; // Brouwer Leesindex A (Dutch only)
   ari: number | null;
@@ -88,7 +97,8 @@ export function computeReadability(
   sentences: Sentence[],
   paraWordCounts: number[],
   opts: ReadabilityThresholds = {},
-  lang: ProseLang = 'nl'
+  lang: ProseLang = 'nl',
+  baseForm?: (word: string) => string | undefined
 ): ReadabilityStats {
   // Drop explicitly-undefined options: spreading { key: undefined } over the
   // defaults would clobber them (callers pass through optional tool params).
@@ -123,6 +133,7 @@ export function computeReadability(
   let fleschReadingEase: number | null = null;
   let fleschKincaidGrade: number | null = null;
   let kandelMoles: number | null = null;
+  let wiio: number | null = null;
   let ari: number | null = null;
   let lix: number | null = null;
   let brouwer: number | null = null;
@@ -133,6 +144,19 @@ export function computeReadability(
       fleschDouma = round1(206.835 - 0.93 * asl - 77 * asw);
     } else if (lang === 'fr') {
       kandelMoles = round1(207 - 1.015 * asl - 73.6 * asw);
+    } else if (lang === 'fi') {
+      // Finnish has no Flesch-type formula; Wiio counts base-form syllables,
+      // which needs the caller's base-form lookup — without it the index is skipped.
+      if (baseForm) {
+        let longBaseForm = 0;
+        for (const s of sentences) {
+          for (const w of s.words) {
+            const base = baseForm(w.clean) ?? w.clean;
+            if (syl(base) >= longAt) longBaseForm++;
+          }
+        }
+        wiio = round1(2.7 + 0.3 * (100 * longBaseForm / wordCount));
+      }
     } else {
       fleschReadingEase = round1(206.835 - 1.015 * asl - 84.6 * asw);
       fleschKincaidGrade = round1(0.39 * asl + 11.8 * asw - 15.59);
@@ -152,6 +176,7 @@ export function computeReadability(
     fleschReadingEase,
     fleschKincaidGrade,
     kandelMoles,
+    wiio,
     lix,
     brouwer,
     ari,

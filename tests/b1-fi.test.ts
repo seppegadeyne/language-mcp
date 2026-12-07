@@ -64,3 +64,65 @@ describe('Finnish prose', () => {
     assert.ok(sentences.every((s) => s.words.length > 0));
   });
 });
+
+// --- Wiio (Finnish readability index) ---------------------------------------
+import { computeReadability } from '../src/readability.js';
+import type { Sentence, WordToken } from '../src/prose.js';
+
+function sentence(words: string[]): Sentence {
+  let pos = 0;
+  const tokens: WordToken[] = words.map((w) => {
+    const t = { raw: w, clean: w.toLowerCase(), start: pos, end: pos + w.length };
+    pos += w.length + 1;
+    return t;
+  });
+  return { text: words.join(' '), start: 0, end: pos, words: tokens };
+}
+
+const FILLER = ['talo', 'kala', 'kello', 'lapsi', 'ää', 'päivä', 'aika', 'keikka', 'koti', 'myynti', 'euro', 'työ', 'yö', 'maa', 'kaupunki'];
+const BASE_FIXTURE = [
+  ['aamiainen', 'kirjastossa', 'mahdollisuus', 'tietokone', ...FILLER],
+  ['aamiainen', 'kirjastossa', 'mahdollisuus', 'tietokone', ...FILLER],
+  ['aamiainen', 'kirjastossa', 'mahdollisuus', 'tietokone', ...FILLER],
+];
+
+// 57 words (3 sentences of 19): surface long words aamiainen, kirjastossa,
+// mahdollisuus, tietokone (4 per sentence = 12). The base-form function maps
+// kirjastossa -> kirjasto (4 -> 3 syllables), leaving 3 per sentence = 9.
+function fixture(): Sentence[] {
+  return BASE_FIXTURE.map((words) => sentence(words));
+}
+
+describe('Finnish Wiio', () => {
+  it('hand-computed Wiio with a base-form function', () => {
+    const stats = computeReadability(fixture(), [60], {}, 'fi', (w) => (w === 'kirjastossa' ? 'kirjasto' : undefined));
+    // 9 long base forms of 57 words: PS = 100 * 9 / 57 = 15.79%, Wiio = 2.7 + 0.3 * 15.79 = 7.44 -> 7.4.
+    assert.equal(stats.wiio, 7.4);
+    // Surface long words, identity lookup, 12 of 57: PS = 21.05%, Wiio = 9.02 -> 9.0.
+    const statsIdentity = computeReadability(fixture(), [60], {}, 'fi', () => undefined);
+    assert.equal(statsIdentity.wiio, 9.0);
+  });
+
+  it('is null without the base-form function', () => {
+    assert.equal(computeReadability(fixture(), [60], {}, 'fi').wiio, null);
+  });
+
+  it('is null under 50 words', () => {
+    const short = BASE_FIXTURE.slice(0, 2).map((w) => sentence(w.slice(0, 14))); // 2 sentences x 14 = 28 words
+    assert.equal(computeReadability(short, [28], {}, 'fi', () => 'mahdollisuus').wiio, null);
+  });
+
+  it('keeps Flesch fields null for fi', () => {
+    const stats = computeReadability(fixture(), [60], {}, 'fi', (w) => (w === 'kirjastossa' ? 'kirjasto' : undefined));
+    assert.equal(stats.fleschReadingEase, null);
+    assert.equal(stats.fleschKincaidGrade, null);
+    assert.equal(stats.wiio, 7.4);
+    // ARI (language-neutral) is still computed.
+    assert.equal(typeof stats.ari, 'number');
+  });
+
+  it('always counts longWordShare from the surface forms', () => {
+    const stats = computeReadability(fixture(), [60], {}, 'fi', (w) => (w === 'kirjastossa' ? 'kirjasto' : undefined));
+    assert.equal(stats.longWordShare, 0.211);
+  });
+});
