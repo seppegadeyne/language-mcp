@@ -1,8 +1,9 @@
 'use strict';
 // Fake voikkospell, voikkogc, and voikkohyphenate: replays recorded output of a real
 // Voikko (tests/fixtures/voikko/recorded.json) so the suite needs no install.
-// FAKE_VOIKKO_MODE: unset or 4.3.3 (duplicate last spell block), master, no-dictionary,
-// garbage, hang, stderr-error. LANGUAGE_MCP_VOIKKO_RECORD=1 records missing items from
+// FAKE_VOIKKO_MODE: unset or 4.3.3 (voikkospell with a PIPE as stdin corrupts the second word and
+// prints the last block twice, like the real 4.3.3; with a regular file the output is clean),
+// dup-last (last spell block twice for any stdin), master, no-dictionary, garbage, hang, stderr-error. LANGUAGE_MCP_VOIKKO_RECORD=1 records missing items from
 // the real tools found on PATH (this directory is skipped).
 const fs = require('node:fs');
 const path = require('node:path');
@@ -145,8 +146,15 @@ function spell(args) {
     if (r.c && wantM) r.a.forEach((kvs, n) => kvs.forEach((kv) => out.push(`A(${w}):${n + 1}:${kv}`)));
     return out;
   });
-  // libvoikko 4.3.3 prints the last block twice when stdin has two or more lines.
-  if (mode !== 'master' && blocks.length >= 2) blocks.push(blocks[blocks.length - 1]);
+  // Node gives a child a socket pair, not a FIFO, so anything but a regular file counts as a pipe.
+  // Real 4.3.3 with a pipe as stdin: the word at a 4096-byte boundary is corrupted (the part before
+  // it plus the whole word) and the last block is printed twice. Mirrored for the second block.
+  if (mode === '4.3.3' && !fs.fstatSync(0).isFile() && blocks.length >= 2) {
+    const w = lines[1];
+    blocks[1][0] = blocks[1][0].slice(0, 3) + w.slice(0, Math.ceil(w.length / 2)) + w;
+    blocks.push(blocks[blocks.length - 1]);
+  }
+  if (mode === 'dup-last' && blocks.length >= 2) blocks.push(blocks[blocks.length - 1]);
   process.stdout.write(blocks.flat().map((l) => l + '\n').join(''));
   if (mode === 'stderr-error') process.stderr.write('E: fake error after normal output\n');
 }
