@@ -23,6 +23,9 @@ export interface B1HitFi {
 /** Longest distance (in word positions) between the first and last word of a loose match. */
 const LOOSE_SPAN = 4;
 const OBJECT_CASES = ['nimento', 'omanto', 'osanto'];
+/** A loose match may not span these signs or words: they end a clause. */
+const CLAUSE_WORDS = new Set(['ja', 'tai', 'sekä', 'mutta', 'vaan', 'eli']);
+const CLAUSE_SIGNS = /[,;:–—()]/;
 
 interface Token {
   kind: 'base' | 'every' | 'surface';
@@ -88,7 +91,8 @@ function indexFor(rules: B1RuleFi[]): Index {
 function basesOf(a: Record<string, string>): string[] {
   const out: string[] = [];
   if (a.BASEFORM) out.push(a.BASEFORM.toLowerCase());
-  if (a.PARTICIPLE && a.WORDBASES) {
+  // A present passive (tehtävä, tehtävissä) is mostly the noun `tehtävä`, not a form of `tehdä`.
+  if (a.PARTICIPLE && a.PARTICIPLE !== 'present_passive' && a.WORDBASES) {
     // The first parenthesis that holds a word (`(+tu)` is a suffix, not a base).
     for (const m of a.WORDBASES.matchAll(/\(([^)]*)\)/g)) {
       if (m[1] && !m[1].startsWith('+')) { out.push(m[1].toLowerCase()); break; }
@@ -102,6 +106,8 @@ interface WordInfo {
   start: number;
   end: number;
   dotAfter: boolean;
+  /** The text between the previous word and this one holds a clause sign. */
+  clauseBefore: boolean;
   analyses: Array<{ bases: string[]; case?: string }>;
 }
 
@@ -114,36 +120,42 @@ function tokenMatches(t: Token, w: WordInfo): boolean {
   return w.analyses.some((a) => a.bases.includes(t.value) && caseOk(a.case));
 }
 
-interface Candidate { c: Compiled; first: number; last: number }
+interface Candidate { c: Compiled; first: number; last: number; pos: number[] }
 
 function matchRule(c: Compiled, words: WordInfo[], from: number): Candidate | null {
   const n = c.tokens.length;
   if (!c.rule.loose) {
     for (let s = from; s + n <= words.length; s++) {
-      if (c.tokens.every((t, i) => tokenMatches(t, words[s + i]))) return { c, first: s, last: s + n - 1 };
+      if (c.tokens.every((t, i) => tokenMatches(t, words[s + i]))) return { c, first: s, last: s + n - 1, pos: c.tokens.map((_, i) => s + i) };
     }
     return null;
   }
-  // Loose: pick distinct words for the tokens in any order; best = earliest start, then tightest span.
-  const lists = c.tokens.map((t) => words.flatMap((w, i) => (i >= from && tokenMatches(t, w) ? [i] : [])));
-  if (lists.some((l) => l.length === 0)) return null;
-  let best: Candidate | null = null;
-  const pick: number[] = [];
-  const walk = (k: number): void => {
-    if (k === n) {
-      const first = Math.min(...pick), last = Math.max(...pick);
-      if (last - first <= LOOSE_SPAN && (!best || first < best.first || (first === best.first && last < best.last))) best = { c, first, last };
-      return;
-    }
-    for (const p of lists[k]) {
-      if (pick.includes(p)) continue;
-      pick[k] = p;
-      walk(k + 1);
-    }
-    pick.length = k;
-  };
-  walk(0);
-  return best;
+  // Loose: pick distinct words for the tokens in any order from the window that starts at s; the first s with a match wins, then the tightest span.
+  for (let s = from; s < words.length; s++) {
+    const hi = Math.min(s + LOOSE_SPAN, words.length - 1);
+    const lists = c.tokens.map((t) => { const l: number[] = []; for (let i = s; i <= hi; i++) if (tokenMatches(t, words[i])) l.push(i); return l; });
+    if (lists.some((l) => l.length === 0)) continue;
+    let best: Candidate | null = null;
+    const pick: number[] = [];
+    const walk = (k: number): void => {
+      if (k === n) {
+        const last = Math.max(...pick);
+        if (Math.min(...pick) !== s || (best && last >= best.last)) return;
+        for (let i = s + 1; i <= last; i++) if (words[i].clauseBefore || CLAUSE_WORDS.has(words[i].surface.toLowerCase())) return;
+        best = { c, first: s, last, pos: [...pick] };
+        return;
+      }
+      for (const p of lists[k]) {
+        if (pick.includes(p)) continue;
+        pick[k] = p;
+        walk(k + 1);
+      }
+      pick.length = k;
+    };
+    walk(0);
+    if (best) return best;
+  }
+  return null;
 }
 
 /** Hits in text order. `sentences` from analyzeProse(text, 'fi'); `analyses` from voikkoWords(clean words, { morphology: true }). */
@@ -160,11 +172,12 @@ export function findB1RuleHitsFi(text: string, sentences: Sentence[], analyses: 
   };
   const found: Array<Candidate & { index: number; end: number }> = [];
   for (const s of sentences) {
-    const words: WordInfo[] = s.words.map((w) => ({
+    const words: WordInfo[] = s.words.map((w, i) => ({
       surface: w.clean,
       start: s.start + w.start,
       end: s.start + w.end,
       dotAfter: text[s.start + w.end] === '.',
+      clauseBefore: i > 0 && CLAUSE_SIGNS.test(text.slice(s.start + s.words[i - 1].end, s.start + w.start)),
       analyses: infoFor(w.clean),
     }));
     const cands = new Set<Compiled>();
@@ -176,7 +189,7 @@ export function findB1RuleHitsFi(text: string, sentences: Sentence[], analyses: 
       for (let from = 0; from < words.length;) {
         const m = matchRule(c, words, from);
         if (!m) break;
-        found.push({ ...m, index: words[m.first].start, end: words[m.last].end });
+        found.push({ ...m, pos: m.pos.map((p) => words[p].start), index: words[m.first].start, end: words[m.last].end });
         from = m.last + 1;
       }
     }
@@ -184,7 +197,8 @@ export function findB1RuleHitsFi(text: string, sentences: Sentence[], analyses: 
   // Overlap: more tokens wins, then the earlier rule in the data file.
   found.sort((a, b) => b.c.tokens.length - a.c.tokens.length || a.c.order - b.c.order || a.index - b.index);
   const kept: typeof found = [];
-  for (const f of found) if (!kept.some((k) => f.index < k.end && k.index < f.end)) kept.push(f);
+  const used = new Set<number>();
+  for (const f of found) if (!f.pos.some((p) => used.has(p))) { kept.push(f); for (const p of f.pos) used.add(p); }
   kept.sort((a, b) => a.index - b.index || a.c.order - b.c.order);
   return kept.map(({ c, index, end }) => ({
     ruleId: c.rule.id, category: c.rule.category, index, end, matched: text.slice(index, end),
