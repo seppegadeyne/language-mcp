@@ -10,6 +10,10 @@
  * kaupunki, vuosi, raha, auto, opettaja — the last ends in `+ja(+ja)`, not an
  * action suffix; puhelu ends in `+u(+u)` and is a known false positive).
  *
+ * The suffix test does not look at the base: property nouns from adjectives
+ * (mahdollisuus, kokonaisuus, rakkaus) count too, as -heid and -ité do in the
+ * Dutch and French tools.
+ *
  * A compound (STRUCTURE with `=` signs) never counts as an action noun:
  * compounds are reported separately by findLongCompoundsFi.
  *

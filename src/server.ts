@@ -1428,7 +1428,7 @@ server.tool(
       } else {
         const nomHits = findNominalizationsFi(sentences, analyses!).hits;
         const per100 = stats.wordCount > 0 ? Math.round((nomHits.length / stats.wordCount) * 1000) / 10 : 0;
-        lines.push(`- ${per100} per 100 words${per100 > NOMINALIZATION_HIGH_FI ? ' (high — prefer verbs over nouns)' : ''} (-minen and derivational action suffixes, compounds excluded)`);
+        lines.push(`- ${per100} per 100 words${per100 > NOMINALIZATION_HIGH_FI ? ' (high — prefer verbs over nouns)' : ''} (-minen forms and nouns derived with -us/-ys, -u/-y, -nta, -nti, -to/-tö; property nouns such as mahdollisuus count too; compounds excluded)`);
         const counts = new Map<string, number>();
         for (const h of nomHits) counts.set(h.word, (counts.get(h.word) ?? 0) + 1);
         const top = [...counts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 5);
