@@ -1,7 +1,7 @@
 // Unit tests for the Finnish prose layer: the "with period" abbreviations,
 // the n/s/v-before-a-digit rule, Finnish ordinals and dates, and the zero-word
-// sentence drop (French-style). Kielitoimisto source: lane2-orthography-rules.md
-// section (g).
+// sentence drop (French-style). Source: Kielitoimiston ohjepankki, Kotus:
+// https://kielitoimistonohjepankki.fi/ohje/lyhenteet-pisteelliset/
 // The corpus check (median words per sentence per genre) is reported in the
 // build report, not asserted here.
 import { describe, it } from 'node:test';
@@ -37,6 +37,9 @@ describe('Finnish prose', () => {
     // wordless fragment, so it is dropped (French behavior for fi).
     assert.deepEqual(sents('3. Kerros aukeaa tänään.'), ['Kerros aukeaa tänään.']);
     assert.equal(sents('3. Kerros aukeaa tänään. Seuraava lause.').length, 2);
+    // A lowercase letter outside the ASCII range (ä/ö/å) still counts as an
+    // ordinal continuation, not a sentence end.
+    assert.equal(sents('3. äänestys on tärkeä. Seuraava.').length, 2);
   });
 
   it('treats a number + period + space + digit as a date, not a sentence end', () => {
