@@ -115,6 +115,13 @@ describe('check_finnish_b1_text over MCP (fake Voikko)', { timeout: 180000 }, ()
     assert.match(r.text, /te is the plural or the formal "you"; the tool cannot tell which\./);
   });
 
+  it('a word with one rare and one common lemma is not listed as rare (nuorille: nuora or nuori)', async () => {
+    const text = 'Nuorille kertoo tämä.';
+    const r = await call('check_finnish_b1_text', { text, rare_word_zipf_max: 4.5 });
+    assert.equal(r.isError, false, r.text);
+    assert.doesNotMatch(r.text, /- "nuorille"/);
+  });
+
   it('wiio_max moves the band; warn_sentence_words changes the count; rare_word_zipf_max changes the list; compound_parts_min removes the compound', async () => {
     const defaultR = await call('check_finnish_b1_text', { text: LONG });
     assert.match(defaultR.text, /Wiio index: \d+(\.\d)? \(band: harder than B1/);

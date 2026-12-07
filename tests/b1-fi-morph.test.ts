@@ -5,7 +5,7 @@ import { analyzeProse } from '../src/prose.js';
 import { voikkoWords, resetVoikkoStatusForTests, type VoikkoWord } from '../src/voikko.js';
 import { detectPassivesFi } from '../src/passive-fi.js';
 import { analyzeVoiceFi } from '../src/voice-fi.js';
-import { findNominalizationsFi, findLongCompoundsFi, baseFormOf } from '../src/b1morph-fi.js';
+import { findNominalizationsFi, findLongCompoundsFi, baseFormOf, baseFormsOf } from '../src/b1morph-fi.js';
 
 const FAKE_DIR = path.join(__dirname, 'helpers', 'fake-voikko');
 const KEYS = ['LANGUAGE_MCP_VOIKKO', 'LANGUAGE_MCP_VOIKKO_BIN_DIR', 'LANGUAGE_MCP_VOIKKO_DICT_DIR'];
@@ -393,4 +393,32 @@ test('positions are offsets into the original text, also after the first sentenc
 test('baseFormOf skips a name reading: talostaan gives talo, not Talonen', async () => {
   const { analyses } = await gather('talostaan');
   assert.equal(baseFormOf('talostaan', analyses), 'talo');
+});
+
+test('baseFormOf takes the most basic lemma, whatever order Voikko prints the readings in', async () => {
+  const { analyses } = await gather('vastaa voi siitä mahdollista talostaan');
+  for (const [w, base] of [['vastaa', 'vasta'], ['voi', 'voi'], ['siitä', 'se'], ['mahdollista', 'mahdollinen'], ['talostaan', 'talo']]) {
+    assert.equal(baseFormOf(w, analyses), base, w);
+  }
+});
+
+test('baseFormsOf lists every distinct lowercase base form of the non-name readings', async () => {
+  const { analyses } = await gather('nuorille talostaan');
+  assert.deepEqual(baseFormsOf('nuorille', analyses), ['nuora', 'nuori']);
+  assert.deepEqual(baseFormsOf('talostaan', analyses), ['talo']);
+  assert.deepEqual(baseFormsOf('missing', analyses), []);
+  const names = new Map<string, VoikkoWord>([['x', { word: 'x', correct: true, suggestions: [], analyses: [{ BASEFORM: 'Aaro', CLASS: 'etunimi' }, { BASEFORM: 'Bo', CLASS: 'sukunimi' }] }]]);
+  assert.deepEqual(baseFormsOf('x', names), ['aaro', 'bo']);
+  assert.equal(baseFormOf('x', names), 'aaro');
+});
+
+test('a compound counts only at the smallest part count over its readings', () => {
+  const read = (...structures: string[]) => new Map<string, VoikkoWord>([['kuusikauppa', { word: 'kuusikauppa', correct: true, suggestions: [], analyses: structures.map((STRUCTURE) => ({ BASEFORM: 'kuusikauppa', CLASS: 'nimisana', STRUCTURE })) }]]);
+  const { sentences } = analyzeProse('Kuusikauppa.', 'fi');
+  assert.equal(findLongCompoundsFi(sentences, read('=ppp=ppp=ppp', '=pppppp=ppp'), 3).hits.length, 0);
+  assert.equal(findLongCompoundsFi(sentences, read('=pppppp=ppp', '=ppp=ppp=ppp'), 3).hits.length, 0);
+  assert.equal(findLongCompoundsFi(sentences, read('=ppp=ppp=ppp', '=ppp=pp=ppp'), 3).hits[0].parts, 3);
+  const names = new Map<string, VoikkoWord>([['kuusikauppa', { word: 'kuusikauppa', correct: true, suggestions: [], analyses: [{ BASEFORM: 'K', CLASS: 'sukunimi', STRUCTURE: '=p=p=p' }, { BASEFORM: 'K', CLASS: 'etunimi', STRUCTURE: '=p=p' }] }]]);
+  assert.equal(findLongCompoundsFi(sentences, names, 3).hits.length, 0);
+  assert.equal(findLongCompoundsFi(sentences, names, 2).hits[0].parts, 2);
 });
