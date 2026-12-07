@@ -3,7 +3,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { voikkoStatus, voikkoWords, voikkoHyphenate, voikkoGrammar } from '../../src/voikko.js';
+import { compareAnalyses, voikkoStatus, voikkoWords, voikkoHyphenate, voikkoGrammar } from '../../src/voikko.js';
 
 interface Recorded {
   spell: Record<string, { c: boolean; s: string[]; a: string[][] }>;
@@ -37,7 +37,7 @@ async function main(): Promise<void> {
     // The wrapper caps suggestions at eight and drops duplicates; the recording keeps raw output.
     const wantS = r.c ? [] : [...new Set(r.s)].slice(0, 8);
     if (JSON.stringify(l?.suggestions) !== JSON.stringify(wantS)) differ(`${w} suggestions`, wantS, l?.suggestions);
-    const wantA = r.c ? r.a.map((kvs) => Object.fromEntries(kvs.map((kv) => [kv.slice(0, kv.indexOf('=')), kv.slice(kv.indexOf('=') + 1)]))) : [];
+    const wantA = r.c ? r.a.map((kvs) => Object.fromEntries(kvs.map((kv) => [kv.slice(0, kv.indexOf('=')), kv.slice(kv.indexOf('=') + 1)]))).sort(compareAnalyses) : []; // the wrapper sorts live output the same way
     if (JSON.stringify(l?.analyses) !== JSON.stringify(wantA)) differ(`${w} analyses`, wantA, l?.analyses);
   }
 
