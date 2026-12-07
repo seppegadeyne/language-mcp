@@ -164,6 +164,10 @@ test('loose match does not cross a clause border', async () => {
 test('the noun tehtävä is not the verb tehdä; past passive still is its verb', async () => {
   assert.deepEqual(await looseHits('Haluan päätöksen myös, jos haet tehtävään.'), []);
   assert.deepEqual(await looseHits('Muutokset työajoissa tai tehtävissä päätöksen.'), []);
+  // No comma or conjunction here, so only the noun reading keeps this from matching `tehdä päätös`.
+  assert.deepEqual(await looseHits('Haet tehtävään päätöksen jälkeen.'), []);
+  // A present passive without a noun reading is still its verb.
+  assert.ok(ids(await hits('Viranomaisen on ryhdyttävä toimenpiteisiin.')).includes('fi-wordy-ryhtya-toimenpiteisiin'));
   assert.ok(ids(await hits('Suoritettu maksu on voimassa.')).includes('fi-hidden-verb-suorittaa-maksu'));
   assert.ok(ids(await hits('Suoritetun maksun summa.')).includes('fi-hidden-verb-suorittaa-maksu'));
 });

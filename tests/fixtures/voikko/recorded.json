@@ -3008,6 +3008,28 @@
         ]
       ]
     },
+    "jälkeen": {
+      "c": true,
+      "s": [],
+      "a": [
+        [
+          "BASEFORM=jälki",
+          "CLASS=nimisana",
+          "FSTOUTPUT=[Ln][Xp]jälki[X]jälk[Sill][Ny]een",
+          "NUMBER=singular",
+          "SIJAMUOTO=sisatulento",
+          "STRUCTURE==ppppppp",
+          "WORDBASES=+jälki(jälki)"
+        ],
+        [
+          "BASEFORM=jälkeen",
+          "CLASS=seikkasana",
+          "FSTOUTPUT=[Ls][Xp]jälkeen[X]jälkeen",
+          "STRUCTURE==ppppppp",
+          "WORDBASES=+jälkeen(jälkeen)"
+        ]
+      ]
+    },
     "järjestelmä": {
       "c": true,
       "s": [],
@@ -8709,6 +8731,23 @@
         ]
       ]
     },
+    "ryhdyttävä": {
+      "c": true,
+      "s": [],
+      "a": [
+        [
+          "BASEFORM=ryhdyttävä",
+          "CLASS=laatusana",
+          "COMPARISON=positive",
+          "FSTOUTPUT=[Lt][Irm][Xp]ryhtyä[X]ryhdyt[Ll][Ra]täv[Xj]ä[X][Sn][Ny]ä",
+          "NUMBER=singular",
+          "PARTICIPLE=present_passive",
+          "SIJAMUOTO=nimento",
+          "STRUCTURE==pppppppppp",
+          "WORDBASES=+ryhdyt(ryhtyä)+täv+ä(+ä)"
+        ]
+      ]
+    },
     "räätälöidyn": {
       "c": true,
       "s": [],
@@ -13429,6 +13468,32 @@
           "NUMBER=singular",
           "SIJAMUOTO=ulkotulento",
           "STRUCTURE==ppppp=ppppppppp",
+          "WORDBASES=+viran(virka)+omainen(omainen)"
+        ]
+      ]
+    },
+    "viranomaisen": {
+      "c": true,
+      "s": [],
+      "a": [
+        [
+          "BASEFORM=viranomainen",
+          "CLASS=nimisana_laatusana",
+          "COMPARISON=positive",
+          "FSTOUTPUT=[Ln][Xp]virka[X]vir[Sg][Ny]an[Bh][Bc][Lnl][Xp]omainen[X]omai[Sg][Ny]sen",
+          "NUMBER=singular",
+          "SIJAMUOTO=omanto",
+          "STRUCTURE==ppppp=ppppppp",
+          "WORDBASES=+viran(virka)+omainen(omainen)"
+        ],
+        [
+          "BASEFORM=viranomainen",
+          "CLASS=nimisana_laatusana",
+          "COMPARISON=positive",
+          "FSTOUTPUT=[Ln][Xp]virka[X]vir[Sg][Ny]an[Bc][Lnl][Xp]omainen[X]omai[Sg][Ny]sen",
+          "NUMBER=singular",
+          "SIJAMUOTO=omanto",
+          "STRUCTURE==ppppp=ppppppp",
           "WORDBASES=+viran(virka)+omainen(omainen)"
         ]
       ]

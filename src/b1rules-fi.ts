@@ -88,11 +88,12 @@ function indexFor(rules: B1RuleFi[]): Index {
 }
 
 /** Base forms of one analysis: BASEFORM, plus the verb of a participle's WORDBASES. */
-function basesOf(a: Record<string, string>): string[] {
+function basesOf(a: Record<string, string>, alsoNoun: boolean): string[] {
   const out: string[] = [];
   if (a.BASEFORM) out.push(a.BASEFORM.toLowerCase());
-  // A present passive (tehtävä, tehtävissä) is mostly the noun `tehtävä`, not a form of `tehdä`.
-  if (a.PARTICIPLE && a.PARTICIPLE !== 'present_passive' && a.WORDBASES) {
+  // A present passive that Voikko also lists as a noun (tehtävä, tehtävissä) is the noun,
+  // not a form of `tehdä`; one without a noun reading (on ryhdyttävä) is the verb.
+  if (a.PARTICIPLE && !(a.PARTICIPLE === 'present_passive' && alsoNoun) && a.WORDBASES) {
     // The first parenthesis that holds a word (`(+tu)` is a suffix, not a base).
     for (const m of a.WORDBASES.matchAll(/\(([^)]*)\)/g)) {
       if (m[1] && !m[1].startsWith('+')) { out.push(m[1].toLowerCase()); break; }
@@ -165,7 +166,9 @@ export function findB1RuleHitsFi(text: string, sentences: Sentence[], analyses: 
   const infoFor = (clean: string) => {
     let v = infoCache.get(clean);
     if (!v) {
-      v = (analyses.get(clean)?.analyses ?? []).map((a) => ({ bases: basesOf(a), case: a.SIJAMUOTO }));
+      const all = analyses.get(clean)?.analyses ?? [];
+      const alsoNoun = all.some((a) => a.CLASS === 'nimisana');
+      v = all.map((a) => ({ bases: basesOf(a, alsoNoun), case: a.SIJAMUOTO }));
       infoCache.set(clean, v);
     }
     return v;
