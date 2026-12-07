@@ -1,6 +1,7 @@
 // Opt-in: replays every recorded item through the REAL Voikko tools and prints differences.
 // Usage: npx tsx tests/eval/voikko-live.ts
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { voikkoStatus, voikkoWords, voikkoHyphenate, voikkoGrammar } from '../../src/voikko.js';
 
@@ -52,6 +53,48 @@ async function main(): Promise<void> {
     const got = (gr[i] ?? []).length;
     if (got !== rec.grammar[p].length) differ(`${p} grammar findings`, rec.grammar[p].length, got);
   });
+
+  // Large input: one call over every unique eval-corpus word (the pipe defect corrupted ~26 per 12,000).
+  const corpus = path.join(os.homedir(), '.local', 'share', 'language-mcp-eval', 'fi');
+  if (fs.existsSync(corpus)) {
+    const uniq = new Set<string>();
+    for (const genre of fs.readdirSync(corpus)) {
+      const dir = path.join(corpus, genre);
+      if (!fs.statSync(dir).isDirectory()) continue;
+      for (const f of fs.readdirSync(dir).filter((n) => n.endsWith('.txt'))) {
+        for (const w of fs.readFileSync(path.join(dir, f), 'utf8').match(/[\p{L}\p{N}-]+/gu) ?? []) uniq.add(w);
+      }
+    }
+    const all = [...uniq].filter((w) => w.length <= 255);
+    const t1 = Date.now();
+    const big = await voikkoWords(all, { morphology: true });
+    console.log(`checked ${all.length} unique corpus words in one call in ${Date.now() - t1} ms`);
+    if (big.size !== all.length) differ('corpus result count', all.length, big.size);
+    const step = Math.max(1, Math.floor(all.length / 500));
+    let compared = 0;
+    for (let i = 0; i < all.length && compared < 500; i += step, compared++) {
+      const one = (await voikkoWords([all[i]], { morphology: true })).get(all[i]);
+      const b = big.get(all[i]);
+      if (one?.correct !== b?.correct) differ(`${all[i]} correct (single vs batch)`, one?.correct, b?.correct);
+      if (JSON.stringify(one?.analyses) !== JSON.stringify(b?.analyses)) differ(`${all[i]} analyses (single vs batch)`, one?.analyses, b?.analyses);
+    }
+    console.log(`compared ${compared} words against single-word calls`);
+  } else {
+    console.log(`eval corpus missing (${corpus}); large-input check skipped`);
+  }
+
+  // Long paragraphs: the real grammar checker drops them silently above ~200 sentences / ~250 words.
+  const longCases: Array<[string, string]> = [
+    ['250 short sentences', 'Kissa istuu. '.repeat(249) + 'Minä olen olen kotona.'],
+    ['400-word sentence without a period', 'kissa istuu '.repeat(199) + 'olen olen'],
+  ];
+  for (const [name, text] of longCases) {
+    const [r] = await voikkoGrammar([text]);
+    const dup = (r ?? []).filter((f) => f.code === 8);
+    const ok = dup.length === 1 && dup[0].start === text.lastIndexOf('olen olen') && text.slice(dup[0].start, dup[0].end) === 'olen olen';
+    console.log(`${name}: ${ok ? 'duplicate found at the exact offset' : 'MISSED'}`);
+    if (!ok) differ(`${name} duplicate finding`, 'one code-8 finding at the end', dup);
+  }
 
   console.log(diffs === 0 ? 'no differences' : `${diffs} differences`);
   process.exit(diffs === 0 ? 0 : 1);
