@@ -125,7 +125,10 @@ export function findLongCompoundsFi(
   return { hits };
 }
 
+const NAME_CLASSES = new Set(['etunimi', 'sukunimi', 'nimi', 'paikannimi']);
+
 export function baseFormOf(word: string, analyses: Map<string, VoikkoWord>): string | undefined {
   const a = analysesOf(word, analyses);
-  return a[0]?.BASEFORM?.toLowerCase();
+  // Skip name readings (talostaan: Talonen before talo); all names: take the first.
+  return (a.find((x) => !NAME_CLASSES.has(x.CLASS ?? '')) ?? a[0])?.BASEFORM?.toLowerCase();
 }
