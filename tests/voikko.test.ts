@@ -338,6 +338,45 @@ test('voikkoGrammar finds a duplicate at the end of a 400-word sentence without 
   assert.equal(dup[0].start, text.length - 'olen olen'.length);
 });
 
+test('the fake voikkogc splits a line over 99,999 characters into extra paragraphs, like the real tool', () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'voikko-longline-'));
+  try {
+    const file = path.join(tmp, 'in.txt');
+    fs.writeFileSync(file, 'a'.repeat(200_000) + '\nKissa istuu pöydällä.\n');
+    const fd = fs.openSync(file, 'r');
+    const r = spawnSync(path.join(FAKE_DIR, 'voikkogc'), [], { stdio: [fd, 'pipe', 'pipe'], encoding: 'utf8', env: { ...process.env, LC_ALL: 'C.UTF-8' } });
+    fs.closeSync(fd);
+    assert.deepEqual(r.stdout.split('\n').filter(Boolean), ['1 -', '2 -', '3 -', '4 -']);
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test('voikkoGrammar survives a 200,000-character line and still finds a later duplicate at its offset', async () => {
+  const text = 'a'.repeat(200_000) + ' Minä olen olen kotona.';
+  const [r] = await voikkoGrammar([text]);
+  const dup = (r ?? []).filter((f) => f.code === 8);
+  assert.equal(dup.length, 1);
+  assert.equal(dup[0].start, text.indexOf('olen olen'));
+  assert.equal(text.slice(dup[0].start, dup[0].end), 'olen olen');
+});
+
+test('voikkoGrammar survives 500,000 repeats of "a." and a million spaces after "1."', async () => {
+  // Checked (an array, not null) and no parser error; the real checker does report the spaces.
+  const [dots] = await voikkoGrammar(['a.'.repeat(500_000)]);
+  assert.ok(Array.isArray(dots));
+  const [spaces] = await voikkoGrammar(['1.' + ' '.repeat(1_000_000) + 'Kissa istuu.']);
+  assert.ok(Array.isArray(spaces));
+});
+
+test('voikkoGrammar counts sentence ends that are not followed by whitespace', async () => {
+  const text = 'Tämä on on hyvä. ' + 'Hei!'.repeat(300);
+  const [r] = await voikkoGrammar([text]);
+  const dup = (r ?? []).filter((f) => f.code === 8);
+  assert.equal(dup.length, 1);
+  assert.equal(text.slice(dup[0].start, dup[0].end), 'on on');
+});
+
 test('the temp directory is removed after success, failure, and timeout', async () => {
   const priv = fs.mkdtempSync(path.join(os.tmpdir(), 'voikko-tmpdir-test-'));
   const savedTmp = process.env.TMPDIR;
