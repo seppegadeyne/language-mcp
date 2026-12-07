@@ -180,7 +180,7 @@ export async function voikkoStatus(): Promise<VoikkoStatus> {
   }
 }
 
-const NAME_CLASSES = new Set(['etunimi', 'sukunimi', 'nimi', 'paikannimi']);
+export const NAME_CLASSES = new Set(['etunimi', 'sukunimi', 'nimi', 'paikannimi']);
 const cpLength = (s: string) => [...s].length;
 const cpCompare = (a: string, b: string) => {
   const x = [...a], y = [...b];

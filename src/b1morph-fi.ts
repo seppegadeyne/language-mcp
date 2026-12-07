@@ -21,7 +21,7 @@
  */
 
 import type { Sentence } from './prose.js';
-import type { VoikkoWord } from './voikko.js';
+import { NAME_CLASSES, type VoikkoWord } from './voikko.js';
 
 export type NominalizationKind = 'minen' | 'derivational';
 
@@ -63,7 +63,6 @@ function analysesOf(word: string, analyses: Map<string, VoikkoWord>): AnalysisLi
   return (analyses.get(word)?.analyses ?? []) as AnalysisLike[];
 }
 
-const NAME_CLASSES = new Set(['etunimi', 'sukunimi', 'nimi', 'paikannimi']);
 const ACTION_SUFFIXES = new Set(['us', 'ys', 'ti', 'u', 'y', 'ta', 'tö', 'to']);
 
 /** Number of parts in a Voikko STRUCTURE string: each "=" starts a part. */
