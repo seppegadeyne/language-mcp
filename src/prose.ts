@@ -38,9 +38,10 @@ export interface Paragraph {
 export type ProseLang = 'nl' | 'en' | 'fr' | 'fi';
 
 // Letters only: the Latin-1 block also holds the signs × (U+00D7) and ÷ (U+00F7).
+// Combining marks (U+0300-U+036F) continue a word, never start one.
 const L = 'A-Za-z\\u00C0-\\u00D6\\u00D8-\\u00F6\\u00F8-\\u024F';
 // A dotted abbreviation (o.a., i.v.m., e.g., U.S.) is one word, not one per letter.
-const WORD_RE = new RegExp(`(?<![${L}])[A-Za-z](?:\\.[A-Za-z])+(?![${L}])|[${L}][${L}'’\\u00AD-]*`, 'g');
+const WORD_RE = new RegExp(`(?<![${L}])[A-Za-z](?:\\.[A-Za-z])+(?![${L}])|[${L}][${L}'’\\u00AD\\u0300-\\u036F-]*`, 'g');
 
 // Abbreviations whose dot must not end a sentence (lowercase, no final dot).
 const ABBREVIATIONS: Record<ProseLang, string[]> = {
@@ -192,7 +193,7 @@ export function wordTokens(text: string): WordToken[] {
     // One-letter words count: "a", "I", "u", "à", "y" are frequent, and the
     // French passive needs "a" as an auxiliary ("a été envoyé").
     if (clean.length < 1) continue;
-    tokens.push({ raw: m[0], clean: clean.toLowerCase(), start: m.index, end: m.index + m[0].length });
+    tokens.push({ raw: m[0], clean: clean.normalize('NFC').toLowerCase(), start: m.index, end: m.index + m[0].length });
   }
   return tokens;
 }
