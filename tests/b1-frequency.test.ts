@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import path from 'node:path';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
-import { getDutchZipf, knowsDutchWord } from '../src/frequency.js';
+import { getDutchZipf, getZipf, frequencyTableAvailable, knowsDutchWord } from '../src/frequency.js';
 
 const client = new Client({ name: 'b1-frequency-test', version: '1.0.0' });
 
@@ -103,5 +103,41 @@ describe('check_dutch_b1_text word-frequency layer via real MCP server', { timeo
   it('prints the no-rare-words line when everything is common', async () => {
     const out = await check('Ik heb een kat en een hond.');
     assert.match(out, /- No rare words below Zipf 3\./);
+  });
+});
+
+describe('Finnish Zipf frequency table (unit)', () => {
+  it('is available and serves exact values from the table', () => {
+    assert.ok(frequencyTableAvailable('fi'));
+    assert.equal(getZipf('on', 'fi'), 7.533);
+    assert.equal(getZipf('ja', 'fi'), 7.232);
+    assert.equal(getZipf('minä', 'fi'), 6.724);
+    assert.equal(getZipf('talo', 'fi'), 5.114);
+    assert.equal(getZipf('talossa', 'fi'), 4.966);
+    assert.equal(getZipf('yhdistys', 'fi'), 3.342);
+  });
+
+  it('matches case-insensitively', () => {
+    assert.equal(getZipf('ON', 'fi'), getZipf('on', 'fi'));
+    assert.equal(getZipf('TalOSSA', 'fi'), 4.966);
+  });
+
+  it('matches NFC input written with a combining diaeresis (NFD)', () => {
+    const nfd = 'minä'.normalize('NFD');
+    assert.equal(nfd.normalize('NFC'), 'minä');
+    assert.equal(getZipf(nfd, 'fi'), 6.724);
+  });
+
+  it('returns null for words outside the table', () => {
+    assert.equal(getZipf('järjestelytulospropaderasmi', 'fi'), null);
+    assert.equal(getZipf('xyznotaword', 'fi'), null);
+  });
+
+  it('keeps Dutch and French lookups unchanged', () => {
+    assert.equal(getZipf('ik', 'nl'), 7.589);
+    assert.equal(getZipf('en', 'nl'), 7.159);
+    assert.equal(getZipf('de', 'fr'), 7.431);
+    assert.equal(getZipf('je', 'fr'), 7.424);
+    assert.equal(getZipf('entreprise', 'fr'), 4.645);
   });
 });

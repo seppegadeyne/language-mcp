@@ -58,3 +58,28 @@ formal and technical vocabulary scores low (`ancrage` 2.745).
 
     curl -sL -o fr_50k.txt https://raw.githubusercontent.com/hermitdave/FrequencyWords/master/content/2018/fr/fr_50k.txt
     # zipf = log10(count / sum(counts) * 1e9) per lowercased word, first occurrence kept
+
+## Finnish
+
+`fi-zipf.tsv` maps the top 50,000 Finnish word forms to Zipf frequencies,
+derived from `content/2018/fi/fi_50k.txt` of the same repository
+(downloaded 2026-12-07, SHA-256
+`8bc1d43dd54ea0c4432b1f6ae497759a332e984224819cf8a4f2337681c803b4`).
+Forms are lowercased (first occurrence kept); totalTokens = 119,115,210 over
+the 50k list. Examples: `on` 7.533, `talo` 5.114, `talossa` 4.966,
+`yhdistys` 3.342.
+
+The table keeps surface forms as they appear in the corpus: it is not a
+lemma table. A rare inflected form of a common word (`talossa`) is present
+at its own frequency and can be flagged even though the stem is common —
+the server combines the table with the Voikko analyzer, which resolves the
+base form, before deciding. 273 entries contain non-letter characters
+(subtitle subtitle junk such as `subheaven.org`, `mr.`, `t.`); they are
+kept as-is, same as the other tables.
+
+License, bias, and regeneration follow the Dutch table: content CC BY-SA 4.0
+with attribution and share-alike for this data file; spoken language, so
+formal and technical vocabulary scores low.
+
+    curl -sL -o fi_50k.txt https://raw.githubusercontent.com/hermitdave/FrequencyWords/master/content/2018/fi/fi_50k.txt
+    # zipf = log10(count / sum(counts) * 1e9) per lowercased word, first occurrence kept
