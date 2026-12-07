@@ -23,8 +23,10 @@ export const EMAIL_RE = /(?<![\w.+-])[\w.+-]+@[\w-]+\.[\w.-]+\b/gi;
 // Bare domain names without a protocol (Verhuurwinkel.nl, example.com/beamers)
 // so their TLD is not flagged as an unknown word. The \b after the TLD keeps
 // "this.common" from matching as "this.com". Shared with src/prose.ts.
+// A Finnish domain is stripped everywhere, but wi.fi, hi.fi and sci.fi
+// (any case) are technical jargon, not domains: they stay prose.
 export const BARE_DOMAIN_RE =
-  /(?<![\w-])[\w-]+\.(?:nl|com|be|eu|org|net|info|biz|io|ai|dev|app|co|uk|de|fr|fi|edu|gov)\b(?:\/\S*)?/gi;
+  /(?<![\w-])[\w-]+\.(?:nl|com|be|eu|org|net|info|biz|io|ai|dev|app|co|uk|de|fr|edu|gov)\b(?:\/\S*)?|(?<![\w-])(?!(?:wi|hi|sci)\.)[\w-]+\.fi\b(?:\/\S*)?/gi;
 
 const blanks = (m: string) => ' '.repeat(m.length);
 
