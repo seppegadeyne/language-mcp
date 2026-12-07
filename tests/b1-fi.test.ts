@@ -69,7 +69,7 @@ describe('Finnish prose', () => {
 });
 
 // --- Wiio (Finnish readability index) ---------------------------------------
-import { computeReadability } from '../src/readability.js';
+import { computeReadability, wiioBand } from '../src/readability.js';
 import type { Sentence, WordToken } from '../src/prose.js';
 
 function sentence(words: string[]): Sentence {
@@ -127,5 +127,19 @@ describe('Finnish Wiio', () => {
   it('always counts longWordShare from the surface forms', () => {
     const stats = computeReadability(fixture(), [60], {}, 'fi', (w) => (w === 'kirjastossa' ? 'kirjasto' : undefined));
     assert.equal(stats.longWordShare, 0.211);
+  });
+});
+
+describe('wiioBand', () => {
+  it('moves every edge with the maximum', () => {
+    for (const max of [10, 12]) {
+      assert.equal(wiioBand(max - 3.1, max), 'easier than B1');
+      assert.equal(wiioBand(max - 3, max), 'B1');
+      assert.equal(wiioBand(max, max), 'B1');
+      assert.equal(wiioBand(max + 0.1, max), 'harder than B1');
+      assert.equal(wiioBand(max + 3, max), 'harder than B1');
+      assert.equal(wiioBand(max + 3.1, max), 'much harder than B1');
+    }
+    assert.equal(wiioBand(8), 'B1');
   });
 });

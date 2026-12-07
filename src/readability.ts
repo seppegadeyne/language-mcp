@@ -227,3 +227,14 @@ export function fleschDoumaBand(score: number, min = 60): B1Band {
 export function fleschReadingEaseBand(score: number, min = 60): B1Band {
   return readingEaseBand(score, min, 10);
 }
+
+/**
+ * Band of a Wiio index (a school-year scale: higher = harder). `max` is the
+ * tool parameter for the upper edge of the B1 zone (default 10); three points
+ * below it the text counts as easier, three points above it as much harder.
+ * Korpela's reading of Wiio's index: under 7 simple, 7 to 10 average, over 10 difficult.
+ */
+export function wiioBand(score: number, max = 10): B1Band {
+  if (score > max) return score <= max + 3 ? 'harder than B1' : 'much harder than B1';
+  return score < max - 3 ? 'easier than B1' : 'B1';
+}
