@@ -3,7 +3,7 @@
 // Voikko (tests/fixtures/voikko/recorded.json) so the suite needs no install.
 // FAKE_VOIKKO_MODE: unset or 4.3.3 (voikkospell with a PIPE as stdin corrupts the second word and
 // prints the last block twice, like the real 4.3.3; with a regular file the output is clean),
-// dup-last (last spell block twice for any stdin), limit-suggest:<N> (every word without a recording is a
+// dup-last (last spell block twice for any stdin), reversed (the readings of every word in reverse order), limit-suggest:<N> (every word without a recording is a
 // generated unknown word; a -s run with more than N words fails), master, no-dictionary, garbage, hang, stderr-error. LANGUAGE_MCP_VOIKKO_RECORD=1 records missing items from
 // the real tools found on PATH (this directory is skipped). voikkogc splits a line longer than 99,999
 // characters into extra paragraphs, like the real 4.3.3.
@@ -149,7 +149,7 @@ function spell(args) {
     const r = data.spell[w] ?? { c: false, s: [], a: [] };
     const out = [`${r.c ? 'C' : 'W'}: ${mode === 'garbage' && i === 1 ? 'garbage' : w}`];
     if (!r.c && wantS) out.push(...r.s.map((s) => `S: ${s}`));
-    if (r.c && wantM) r.a.forEach((kvs, n) => kvs.forEach((kv) => out.push(`A(${w}):${n + 1}:${kv}`)));
+    if (r.c && wantM) (mode === 'reversed' ? [...r.a].reverse() : r.a).forEach((kvs, n) => kvs.forEach((kv) => out.push(`A(${w}):${n + 1}:${kv}`)));
     return out;
   });
   // Node gives a child a socket pair, not a FIFO, so anything but a regular file counts as a pipe.
