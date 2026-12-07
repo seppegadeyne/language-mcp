@@ -21,6 +21,11 @@
         ]
       ]
     },
+    "EU'n": {
+      "c": false,
+      "s": [],
+      "a": []
+    },
     "EU:n": {
       "c": true,
       "s": [],
@@ -65,6 +70,36 @@
           "SIJAMUOTO=sisaolento",
           "STRUCTURE==ipppppppppp",
           "WORDBASES=+Helsinki(Helsinki)"
+        ]
+      ]
+    },
+    "Hinnat": {
+      "c": true,
+      "s": [],
+      "a": [
+        [
+          "BASEFORM=hinta",
+          "CLASS=nimisana",
+          "FSTOUTPUT=[Ln][Xp]hinta[X]hinn[Sn][Nm]at",
+          "NUMBER=plural",
+          "SIJAMUOTO=nimento",
+          "STRUCTURE==pppppp",
+          "WORDBASES=+hinta(hinta)"
+        ]
+      ]
+    },
+    "Hinta": {
+      "c": true,
+      "s": [],
+      "a": [
+        [
+          "BASEFORM=hinta",
+          "CLASS=nimisana",
+          "FSTOUTPUT=[Ln][Xp]hinta[X]hint[Sn][Ny]a",
+          "NUMBER=singular",
+          "SIJAMUOTO=nimento",
+          "STRUCTURE==ppppp",
+          "WORDBASES=+hinta(hinta)"
         ]
       ]
     },
@@ -239,6 +274,32 @@
         ]
       ]
     },
+    "alunperin": {
+      "c": true,
+      "s": [],
+      "a": [
+        [
+          "BASEFORM=alunperä",
+          "CLASS=nimisana",
+          "FSTOUTPUT=[Ln][Xp]alku[X]alu[Sg][Ny]n[Bh][Bc][Ln][Ica][Xp]perä[X]per[Sin][Nm]in",
+          "NUMBER=plural",
+          "POSSIBLE_GEOGRAPHICAL_NAME=true",
+          "SIJAMUOTO=keinonto",
+          "STRUCTURE==pppp=ppppp",
+          "WORDBASES=+alun(alku)+perä(perä)"
+        ],
+        [
+          "BASEFORM=alunperin",
+          "CLASS=laatusana",
+          "COMPARISON=superlative",
+          "FSTOUTPUT=[Ln][Xp]alku[X]alu[Sg][Ny]n[Bc][Ll][Xp]perin[X]per[Sn][Ny][Cs]in",
+          "NUMBER=singular",
+          "SIJAMUOTO=nimento",
+          "STRUCTURE==pppp=ppppp",
+          "WORDBASES=+alun(alku)+perin(perin)"
+        ]
+      ]
+    },
     "anna": {
       "c": true,
       "s": [],
@@ -263,6 +324,21 @@
           "STRUCTURE==pppp",
           "TENSE=present_simple",
           "WORDBASES=+antaa(antaa)"
+        ]
+      ]
+    },
+    "artikkelin": {
+      "c": true,
+      "s": [],
+      "a": [
+        [
+          "BASEFORM=artikkeli",
+          "CLASS=nimisana",
+          "FSTOUTPUT=[Ln][Xp]artikkeli[X]artikkel[Sg][Ny]in",
+          "NUMBER=singular",
+          "SIJAMUOTO=omanto",
+          "STRUCTURE==pppppppppp",
+          "WORDBASES=+artikkeli(artikkeli)"
         ]
       ]
     },
@@ -296,6 +372,21 @@
         ]
       ]
     },
+    "edustaja": {
+      "c": true,
+      "s": [],
+      "a": [
+        [
+          "BASEFORM=edustaja",
+          "CLASS=nimisana",
+          "FSTOUTPUT=[Lt][Xp]edustaa[X]edusta[Ln][Xj]ja[X][Sn][Ny]ja",
+          "NUMBER=singular",
+          "SIJAMUOTO=nimento",
+          "STRUCTURE==pppppppp",
+          "WORDBASES=+edusta(edustaa)+ja(+ja)"
+        ]
+      ]
+    },
     "ei": {
       "c": true,
       "s": [],
@@ -311,6 +402,17 @@
           "WORDBASES=+ei(ei)"
         ]
       ]
+    },
+    "ennenkuin": {
+      "c": false,
+      "s": [
+        "ennenkin",
+        "ennen kuin",
+        "ennekuin",
+        "ennenakuin",
+        "ennenekuin"
+      ],
+      "a": []
     },
     "enään": {
       "c": false,
@@ -524,6 +626,24 @@
       "s": [],
       "a": []
     },
+    "kirjoitti": {
+      "c": true,
+      "s": [],
+      "a": [
+        [
+          "BASEFORM=kirjoittaa",
+          "CLASS=teonsana",
+          "FSTOUTPUT=[Lt][Xp]kirjoittaa[X]kirjoitt[Tt][Ai][P3][Ny][Ef]i",
+          "MOOD=indicative",
+          "NEGATIVE=false",
+          "NUMBER=singular",
+          "PERSON=3",
+          "STRUCTURE==ppppppppp",
+          "TENSE=past_imperfective",
+          "WORDBASES=+kirjoittaa(kirjoittaa)"
+        ]
+      ]
+    },
     "kissa": {
       "c": true,
       "s": [],
@@ -564,6 +684,26 @@
         "kisussa.",
         "Kiassa."
       ],
+      "a": []
+    },
+    "klo": {
+      "c": true,
+      "s": [],
+      "a": [
+        [
+          "BASEFORM=klo",
+          "CLASS=lyhenne",
+          "FSTOUTPUT=[La][Xp]klo[X]klo[Sn][Ny]",
+          "NUMBER=singular",
+          "SIJAMUOTO=nimento",
+          "STRUCTURE==qqq",
+          "WORDBASES=+klo(klo)"
+        ]
+      ]
+    },
+    "korkea.": {
+      "c": true,
+      "s": [],
       "a": []
     },
     "kotiin": {
@@ -640,6 +780,11 @@
         ]
       ]
     },
+    "mainitsi.": {
+      "c": true,
+      "s": [],
+      "a": []
+    },
     "meni": {
       "c": true,
       "s": [],
@@ -685,6 +830,24 @@
           "SIJAMUOTO=nimento",
           "STRUCTURE==pp",
           "WORDBASES=+ne(ne)"
+        ]
+      ]
+    },
+    "nousivat": {
+      "c": true,
+      "s": [],
+      "a": [
+        [
+          "BASEFORM=nousta",
+          "CLASS=teonsana",
+          "FSTOUTPUT=[Lt][Xp]nousta[X]nous[Tt][Ai][P3][Nm][Ef]ivat",
+          "MOOD=indicative",
+          "NEGATIVE=false",
+          "NUMBER=plural",
+          "PERSON=3",
+          "STRUCTURE==pppppppp",
+          "TENSE=past_imperfective",
+          "WORDBASES=+nousta(nousta)"
         ]
       ]
     },
@@ -845,6 +1008,11 @@
         ]
       ]
     },
+    "poistui.": {
+      "c": true,
+      "s": [],
+      "a": []
+    },
     "päivän": {
       "c": true,
       "s": [],
@@ -898,6 +1066,24 @@
           "SIJAMUOTO=nimento",
           "STRUCTURE==ppppp",
           "WORDBASES=+pöytä(pöytä)"
+        ]
+      ]
+    },
+    "saapui": {
+      "c": true,
+      "s": [],
+      "a": [
+        [
+          "BASEFORM=saapua",
+          "CLASS=teonsana",
+          "FSTOUTPUT=[Lt][Xp]saapua[X]saapu[Tt][Ai][P3][Ny][Ef]i",
+          "MOOD=indicative",
+          "NEGATIVE=false",
+          "NUMBER=singular",
+          "PERSON=3",
+          "STRUCTURE==pppppp",
+          "TENSE=past_imperfective",
+          "WORDBASES=+saapua(saapua)"
         ]
       ]
     },
@@ -1898,6 +2084,17 @@
       ],
       "a": []
     },
+    "vuotias.": {
+      "c": false,
+      "s": [
+        "vuotikas.",
+        "vuotpas.",
+        "vuotia.",
+        "vuotiasi.",
+        "vuotipas."
+      ],
+      "a": []
+    },
     "välttämättömiä": {
       "c": true,
       "s": [],
@@ -1989,6 +2186,14 @@
     "tietokoneohjelmointikurssi": "tie.to.ko.ne.oh.jel.moin.ti.kurs.si"
   },
   "grammar": {
+    "Hän kirjoitti alunperin artikkelin ja ennenkuin poistui. Hinnat 10% nousivat ja hän saapui klo 14:30 24 vuotias ja EU'n edustaja ja kisssa mainitsi.": [
+      "[code=1, level=0, descr=\"\", stpos=14, len=9, suggs={\"alun perin\"}] (Incorrect spelling of word(s))",
+      "[code=1, level=0, descr=\"\", stpos=38, len=9, suggs={\"ennen kuin\"}] (Incorrect spelling of word(s))"
+    ],
+    "Hän kirjoitti alunperin artikkelin ja ennenkuin poistui. Hinnat 10% nousivat ja hän saapui klo 14:30. 24 vuotias ja EU'n edustaja kisssa mainitsi.": [
+      "[code=1, level=0, descr=\"\", stpos=14, len=9, suggs={\"alun perin\"}] (Incorrect spelling of word(s))",
+      "[code=1, level=0, descr=\"\", stpos=38, len=9, suggs={\"ennen kuin\"}] (Incorrect spelling of word(s))"
+    ],
     "Hän lähti , ja tuli.": [
       "[code=3, level=0, descr=\"\", stpos=9, len=2, suggs={\",\"}] (Remove space before punctuation.)"
     ],

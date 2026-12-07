@@ -1058,17 +1058,19 @@ const FI_PLAIN_PART = /^(?:\p{L}|\d+|\p{Lu}{2,5})$/u;
 
 interface FiUnknown { word: string; suggestions: string[]; count: number; first_index: number }
 
+/** First SUGGESTION_LIMIT unique forms in text order; the rest are listed without suggestions. */
+export function plannedSuggestions(forms: string[]) {
+  const unique = [...new Set(forms)];
+  return { forms: unique.slice(0, SUGGESTION_LIMIT), omitted: Math.max(0, unique.length - SUGGESTION_LIMIT) };
+}
+
 /** Unknown words and hyphenated compounds to review, from Voikko's answers for the tokens. */
-async function finnishFindings(tokens: Token[], text: string) {
+async function finnishFindings(tokens: Token[], text: string, covered: Array<[number, number]> = []) {
+  const inCovered = (start: number, end: number) => covered.some(([a, b]) => start >= a && end <= b);
   // Voikko accepts `esim.` and rejects `esim`: send the dot when the text has one right after the word.
   const sentOf = (t: Token) => t.clean + (text[t.index + t.word.length] === '.' && t.word === t.clean ? '.' : '');
-  const results = await voikkoWords(tokens.map(sentOf), { suggestions: true });
+  const results = await voikkoWords(tokens.map(sentOf), { suggestions: false });
   const rejected = tokens.filter((t) => results.get(sentOf(t))?.correct === false);
-  const sugOf = (t: Token) => {
-    const sent = sentOf(t);
-    const sug = results.get(sent)?.suggestions ?? [];
-    return sent.endsWith('.') ? sug.map((s) => (s.endsWith('.') ? s.slice(0, -1) : s)) : sug;
-  };
   const parts = (t: Token) => {
     const out: Array<{ part: string; offset: number }> = [];
     let offset = 0;
@@ -1080,8 +1082,30 @@ async function finnishFindings(tokens: Token[], text: string) {
   };
   const hyphenated = rejected.filter((t) => t.clean.includes('-'));
   const partResults = hyphenated.length
-    ? await voikkoWords(hyphenated.flatMap((t) => parts(t).map((p) => p.part)), { suggestions: true })
+    ? await voikkoWords(hyphenated.flatMap((t) => parts(t).map((p) => p.part)), { suggestions: false })
     : new Map<string, VoikkoWord>();
+  // One entry per occurrence that is still listed; suggestions are asked only for
+  // the first SUGGESTION_LIMIT unique forms (hyphen parts included).
+  const units: Array<{ kind: 'unknown' | 'review'; word: string; form: string; index: number }> = [];
+  for (const t of rejected) {
+    if (inCovered(t.index, t.index + t.word.length)) continue;
+    if (!t.clean.includes('-')) {
+      units.push({ kind: 'unknown', word: t.clean, form: sentOf(t), index: t.index });
+      continue;
+    }
+    const bad = parts(t).filter((p) => partResults.get(p.part)?.correct === false);
+    const badVisible = bad.filter((p) => !inCovered(t.index + p.offset, t.index + p.offset + p.part.length));
+    if (bad.length === 0) units.push({ kind: 'review', word: t.clean, form: sentOf(t), index: t.index });
+    for (const p of badVisible) units.push({ kind: 'unknown', word: p.part, form: p.part, index: t.index + p.offset });
+  }
+  const { forms: suggestedForms, omitted: suggestionsOmitted } = plannedSuggestions(units.map((u) => u.form));
+  const sugResults = suggestedForms.length
+    ? await voikkoWords(suggestedForms, { suggestions: true })
+    : new Map<string, VoikkoWord>();
+  const sugOf = (u: { word: string; form: string }) => {
+    const sug = sugResults.get(u.form)?.suggestions ?? [];
+    return u.form.endsWith('.') ? sug.map((s) => (s.endsWith('.') ? s.slice(0, -1) : s)) : sug;
+  };
   const unknown = new Map<string, FiUnknown>();
   const review = new Map<string, FiUnknown>();
   const add = (map: Map<string, FiUnknown>, word: string, suggestions: string[], index: number) => {
@@ -1089,17 +1113,11 @@ async function finnishFindings(tokens: Token[], text: string) {
     e.count++;
     map.set(word, e);
   };
-  for (const t of rejected) {
-    if (!t.clean.includes('-')) {
-      add(unknown, t.clean, sugOf(t), t.index);
-      continue;
-    }
-    const bad = parts(t).filter((p) => partResults.get(p.part)?.correct === false);
-    if (bad.length === 0) add(review, t.clean, sugOf(t), t.index);
-    for (const p of bad) add(unknown, p.part, partResults.get(p.part)?.suggestions ?? [], t.index + p.offset);
+  for (const u of units) {
+    add(u.kind === 'unknown' ? unknown : review, u.word, sugOf(u), u.index);
   }
   const order = (m: Map<string, FiUnknown>) => [...m.values()].sort((a, b) => b.count - a.count || a.word.localeCompare(b.word));
-  return { unknown: order(unknown), review: order(review) };
+  return { unknown: order(unknown), review: order(review), suggestionsOmitted };
 }
 
 /**
@@ -1120,18 +1138,25 @@ server.tool(
     if (!status.available) return voikkoDown(status.reason);
     const { tokens, truncatedAt, protectedSkipped } = spellTokens(text, protected_terms, 'fi');
     const rules = findFinnishSpellingIssues(text, { protectedTerms: protected_terms });
-    let found: Awaited<ReturnType<typeof finnishFindings>>;
     let gram: Awaited<ReturnType<typeof findFinnishGrammarIssues>> | null;
     try {
-      [found, gram] = await Promise.all([
-        finnishFindings(tokens, text),
-        grammar === 'off' ? null : findFinnishGrammarIssues(text, { protectedTerms: protected_terms }),
-      ]);
+      gram = grammar === 'off' ? null : await findFinnishGrammarIssues(text, { protectedTerms: protected_terms });
     } catch (e) {
       return voikkoFailed(e);
     }
-    const { unknown, review } = found;
-    const grammarIssues = gram?.issues ?? [];
+    // Our own rules explain a span first; drop grammar findings that overlap them.
+    const grammarIssues = (gram?.issues ?? []).filter((g) => !rules.some((r) => g.index < r.end && r.index < g.end));
+    const covered: Array<[number, number]> = [
+      ...rules.map((r) => [r.index, r.end] as [number, number]),
+      ...grammarIssues.filter((g) => g.ruleId === 'fi-grammar-autocorrect-pair').map((g) => [g.index, g.end] as [number, number]),
+    ];
+    let found: Awaited<ReturnType<typeof finnishFindings>>;
+    try {
+      found = await finnishFindings(tokens, text, covered);
+    } catch (e) {
+      return voikkoFailed(e);
+    }
+    const { unknown, review, suggestionsOmitted } = found;
     const lines: string[] = [`Finnish spell check (Voikko ${status.version ?? 'unknown'}, dictionary ${status.dictionary}, external process, local)`];
     if (context) lines.push(`Context: ${context}`);
     lines.push(`${tokens.length} words checked, ${unknown.length} unknown words${review.length ? `, ${review.length} hyphenated compounds to review` : ''}.`);
@@ -1162,7 +1187,7 @@ server.tool(
     ruleLines(lines, rules);
     ruleLines(lines, grammarIssues.slice(0, GRAMMAR_LIMIT), 'Grammar findings (Voikko grammar checker; review hints, not verdicts):');
     if (grammarIssues.length > GRAMMAR_LIMIT) lines.push(`- ...and ${grammarIssues.length - GRAMMAR_LIMIT} more grammar findings (check the text in ranges to see them).`);
-    return spellLimitNote(lines, truncatedAt);
+    return spellLimitNote(lines, truncatedAt, suggestionsOmitted);
   })
 );
 

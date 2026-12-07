@@ -149,6 +149,53 @@ describe('Finnish tools over MCP (scrubbed env, fake Voikko)', { timeout: 120000
     });
   });
 
+  describe('rule findings and one finding per problem', () => {
+    const findingsOf = (text: string) => {
+      const hits: Array<{ ruleId: string; matched: string; suggestion: string; index: number; end: number }> = [];
+      for (const m of text.matchAll(/- \[([^\]]+)\] "([^"]*)" → "([^"]*)" \(position (\d+), end (\d+)/g)) {
+        hits.push({ ruleId: m[1], matched: m[2], suggestion: m[3], index: Number(m[4]), end: Number(m[5]) });
+      }
+      return hits;
+    };
+
+    it('prints each rule finding once with exact position and end, and explains unknown words', async () => {
+      const text = "Hän kirjoitti alunperin artikkelin ja ennenkuin poistui. Hinnat 10% nousivat ja hän saapui klo 14:30. 24 vuotias ja EU'n edustaja kisssa mainitsi.";
+      const r = await call('check_finnish_text', { text });
+      assert.ok(!r.isError, r.text);
+      const hits = findingsOf(r.text);
+      assert.deepEqual(hits.map((h) => h.ruleId), ['fi-fixed-phrase', 'fi-fixed-phrase', 'fi-percent-space', 'fi-clock-separator', 'fi-number-compound-hyphen', 'fi-colon-ending']);
+      assert.deepEqual(hits.map((h) => h.matched), ['alunperin', 'ennenkuin', '10%', '14:30', '24 vuotias', "EU'n"]);
+      for (const h of hits) assert.equal(text.slice(h.index, h.end), h.matched, h.matched);
+      assert.match(r.text, /6 rule findings \(selected patterns/);
+      assert.match(r.text, /1 unknown words/);
+      assert.match(r.text, /- kisssa → [^\n]*\(position \d+\)/);
+      assert.doesNotMatch(r.text, /- ennenkuin/);
+      assert.doesNotMatch(r.text, /- vuotias/);
+      assert.doesNotMatch(r.text, /- EU'n/);
+      assert.doesNotMatch(r.text, /fi-grammar-autocorrect-pair/);
+    });
+
+    it('keeps only the outside occurrence when the same unknown word sits inside and outside a rule finding', async () => {
+      const text = '24 vuotias ja vuotias.';
+      const outside = text.lastIndexOf('vuotias');
+      const r = await spell(text);
+      assert.match(r.text, /1 unknown words/);
+      assert.match(r.text, new RegExp(`- vuotias → [^\\n]*\\(position ${outside}\\)`));
+      assert.doesNotMatch(r.text, /\[2x\]/);
+    });
+
+    it('reports no rule finding for a protected 10%', async () => {
+      const r = await spell('Hinta on 10% korkea.', { protected_terms: ['10%'] });
+      assert.match(r.text, /0 rule findings/);
+      assert.doesNotMatch(r.text, /fi-percent-space/);
+    });
+
+    it('prints the OK line for a clean text', async () => {
+      const r = await spell('Kissa istuu talossa.');
+      assert.match(r.text, /OK: no unknown words, rule findings, or grammar findings found\./);
+    });
+  });
+
   describe('grammar lane', () => {
     const grammar = (text: string, extra: Record<string, unknown> = {}) => call('check_finnish_text', { text, ...extra });
 
@@ -224,6 +271,19 @@ describe('Finnish tools over MCP (scrubbed env, fake Voikko)', { timeout: 120000
       assert.match(r.text, /Spelling: unknown word\. Suggestions: kissa/);
       assert.doesNotMatch(r.text, /Analyses/);
     });
+  });
+});
+
+describe('suggestion limit', () => {
+  it('picks the first SUGGESTION_LIMIT unique forms in text order', async () => {
+    const { plannedSuggestions } = await import('../src/server.js');
+    const { SUGGESTION_LIMIT } = await import('../src/hunspell.js');
+    const forms = ['a', 'b', 'a', 'c', 'b', ...Array.from({ length: SUGGESTION_LIMIT + 3 }, (_, i) => `w${i}`)];
+    const unique = [...new Set(forms)];
+    const { forms: picked, omitted } = plannedSuggestions(forms);
+    assert.equal(picked.length, SUGGESTION_LIMIT);
+    assert.deepEqual(picked.slice(0, 4), ['a', 'b', 'c', 'w0']);
+    assert.equal(omitted, unique.length - SUGGESTION_LIMIT);
   });
 });
 
