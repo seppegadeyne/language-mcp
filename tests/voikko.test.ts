@@ -4,7 +4,7 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { voikkoStatus, voikkoWords, voikkoHyphenate, voikkoGrammar, resetVoikkoStatusForTests } from '../src/voikko.js';
+import { compareAnalyses, voikkoStatus, voikkoWords, voikkoHyphenate, voikkoGrammar, resetVoikkoStatusForTests } from '../src/voikko.js';
 
 const FAKE_DIR = path.join(__dirname, 'helpers', 'fake-voikko');
 const KEYS = ['LANGUAGE_MCP_VOIKKO', 'LANGUAGE_MCP_VOIKKO_BIN_DIR', 'LANGUAGE_MCP_VOIKKO_DICT_DIR', 'FAKE_VOIKKO_MODE', 'LANG', 'LC_ALL', 'LC_CTYPE'];
@@ -394,4 +394,39 @@ test('the temp directory is removed after success, failure, and timeout', async 
     else process.env.TMPDIR = savedTmp;
     fs.rmSync(priv, { recursive: true, force: true });
   }
+});
+
+const an = (BASEFORM: string, CLASS = 'nimisana', extra: Record<string, string> = {}) => ({ BASEFORM, CLASS, ...extra });
+
+test('compareAnalyses puts name readings last', () => {
+  const list = [an('Talonen', 'sukunimi'), an('talo'), an('a', 'etunimi')];
+  assert.deepEqual(list.sort(compareAnalyses).map((x) => x.BASEFORM), ['talo', 'a', 'Talonen']);
+});
+
+test('compareAnalyses puts the shorter base form first and counts code points', () => {
+  assert.deepEqual([an('vastata'), an('vasta')].sort(compareAnalyses).map((x) => x.BASEFORM), ['vasta', 'vastata']);
+  assert.deepEqual([an('ab'), an('😀')].sort(compareAnalyses).map((x) => x.BASEFORM), ['😀', 'ab']);
+});
+
+test('compareAnalyses breaks a length tie by lowercase code points, not by locale', () => {
+  // localeCompare would put "ä" before "z"; code points put it after.
+  assert.deepEqual([an('ä'), an('z')].sort(compareAnalyses).map((x) => x.BASEFORM), ['z', 'ä']);
+  assert.deepEqual([an('B'), an('a')].sort(compareAnalyses).map((x) => x.BASEFORM), ['a', 'B']);
+});
+
+test('compareAnalyses is a total order: any permutation sorts to the same list', () => {
+  const four = [an('se'), an('se', 'asemosana', { SIJAMUOTO: 'osanto' }), an('se', 'asemosana', { SIJAMUOTO: 'nimento' }), an('si')];
+  const perms = (a: typeof four): (typeof four)[] => (a.length < 2 ? [a] : a.flatMap((x, i) => perms([...a.slice(0, i), ...a.slice(i + 1)]).map((p) => [x, ...p])));
+  const sorted = JSON.stringify(four.slice().sort(compareAnalyses));
+  const all = perms(four);
+  assert.equal(all.length, 24);
+  for (const p of all) assert.equal(JSON.stringify(p.sort(compareAnalyses)), sorted);
+});
+
+test('voikkoWords returns the same analyses when the tool prints the readings in reverse order', async () => {
+  const words = ['vastaa', 'voi', 'siitä', 'talossasi', 'kissa'];
+  const normal = await voikkoWords(words, { morphology: true });
+  const reversed = await inMode('reversed', () => voikkoWords(words, { morphology: true }));
+  for (const w of words) assert.deepEqual(reversed.get(w)?.analyses, normal.get(w)?.analyses, w);
+  assert.ok((normal.get('vastaa')?.analyses.length ?? 0) > 1);
 });

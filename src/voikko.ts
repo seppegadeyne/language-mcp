@@ -180,6 +180,26 @@ export async function voikkoStatus(): Promise<VoikkoStatus> {
   }
 }
 
+const NAME_CLASSES = new Set(['etunimi', 'sukunimi', 'nimi', 'paikannimi']);
+const cpLength = (s: string) => [...s].length;
+const cpCompare = (a: string, b: string) => {
+  const x = [...a], y = [...b];
+  for (let i = 0; i < Math.min(x.length, y.length); i++) if (x[i] !== y[i]) return x[i].codePointAt(0)! - y[i].codePointAt(0)!;
+  return x.length - y.length;
+};
+const stableJson = (a: VoikkoAnalysis) => JSON.stringify(Object.fromEntries(Object.entries(a).sort(([k], [l]) => cpCompare(k, l))));
+
+/**
+ * Canonical order of a word's readings: name readings last, shorter base form first, then base form by
+ * code point, then the full analysis as text. Two builds of the same dictionary return the same readings
+ * in a different order (39 of 742 recorded words), so Voikko's own numbering must not decide anything.
+ */
+export function compareAnalyses(a: VoikkoAnalysis, b: VoikkoAnalysis): number {
+  const name = (x: VoikkoAnalysis) => (NAME_CLASSES.has(x.CLASS ?? '') ? 1 : 0);
+  const base = (x: VoikkoAnalysis) => (x.BASEFORM ?? '').toLowerCase();
+  return name(a) - name(b) || cpLength(base(a)) - cpLength(base(b)) || cpCompare(base(a), base(b)) || cpCompare(stableJson(a), stableJson(b));
+}
+
 function sendable(word: string): boolean {
   return word.length > 0 && !UNSENDABLE.test(word) && codePointLength(word) <= MAX_WORD_CODE_POINTS;
 }
@@ -263,7 +283,7 @@ export async function voikkoWords(
     for (const word of new Set(words)) {
       const b = byWord.get(word.normalize('NFC'));
       if (!b) continue;
-      const analyses = [...b.analyses.entries()].sort((x, y) => x[0] - y[0]).map(([, a]) => a);
+      const analyses = [...b.analyses.entries()].map(([, a]) => a).sort(compareAnalyses);
       result.set(word, { word, correct: b.correct, suggestions: b.suggestions, analyses });
     }
   }

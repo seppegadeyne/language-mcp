@@ -12,7 +12,7 @@ import path from 'node:path';
 import { analyzeProse, wordTokens } from '../../src/prose.js';
 import { computeReadability, wiioBand, type B1Band } from '../../src/readability.js';
 import { voikkoWords, voikkoStatus, type VoikkoWord } from '../../src/voikko.js';
-import { baseFormOf, findNominalizationsFi, findLongCompoundsFi } from '../../src/b1morph-fi.js';
+import { baseFormOf, baseFormsOf, writtenFormsWithoutAnalysis, findNominalizationsFi, findLongCompoundsFi } from '../../src/b1morph-fi.js';
 import { detectPassivesFi } from '../../src/passive-fi.js';
 import { findB1RuleHitsFi } from '../../src/b1rules-fi.js';
 import { getZipf, RARE_ZIPF_DEFAULT_FI } from '../../src/frequency.js';
@@ -54,7 +54,10 @@ async function docMetrics(genre: string, file: string, text: string): Promise<Do
   const wordCount = sentences.reduce((n, s) => n + s.words.length, 0);
   const sentenceCount = sentences.length;
   const paraWordCounts = paragraphs.map((p) => wordTokens(p.text, 'fi').length);
-  const stats = computeReadability(sentences, paraWordCounts, {}, 'fi', (word) => baseFormOf(word, analyses));
+  // Only the Wiio lookup falls back on the written form of a name (Voikko knows names as written).
+  const written = writtenFormsWithoutAnalysis(sentences, analyses);
+  const writtenAnalyses = written.size > 0 ? await voikkoWords([...written.values()], { morphology: true }) : new Map<string, VoikkoWord>();
+  const stats = computeReadability(sentences, paraWordCounts, {}, 'fi', (word) => baseFormOf(word, analyses) ?? baseFormOf(written.get(word) ?? '', writtenAnalyses));
 
   const passives = detectPassivesFi(sentences, analyses);
   const nom = findNominalizationsFi(sentences, analyses);
@@ -69,9 +72,7 @@ async function docMetrics(genre: string, file: string, text: string): Promise<Do
   for (const s of sentences) {
     for (const w of s.words) {
       const formZipf = getZipf(w.clean, 'fi');
-      const base = baseFormOf(w.clean, analyses);
-      const baseZipf = base ? getZipf(base, 'fi') : null;
-      const vals = [formZipf, baseZipf].filter((v): v is number => v !== null);
+      const vals = [formZipf, ...baseFormsOf(w.clean, analyses).map((b) => getZipf(b, 'fi'))].filter((v): v is number => v !== null);
       if (vals.length === 0) continue;
       known++;
       if (Math.max(...vals) < RARE_ZIPF_DEFAULT_FI) rare++;

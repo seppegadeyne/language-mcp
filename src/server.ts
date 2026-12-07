@@ -26,7 +26,7 @@ import { detectPassivesFr } from './passive-fr.js';
 import { analyzeVoiceFr } from './voice-fr.js';
 import { detectPassivesFi } from './passive-fi.js';
 import { analyzeVoiceFi, type VoiceFi } from './voice-fi.js';
-import { baseFormOf, findLongCompoundsFi, findNominalizationsFi } from './b1morph-fi.js';
+import { baseFormOf, baseFormsOf, writtenFormsWithoutAnalysis, findLongCompoundsFi, findNominalizationsFi } from './b1morph-fi.js';
 import { findB1RuleHitsFi, type B1HitFi } from './b1rules-fi.js';
 import { InputError, inputErrorResult, resolveInput, sourceSchema, type ResolvedInput, type SourceArgs } from './source.js';
 import { checkTranslation, GlossaryError, parseGlossary, type GlossaryEntry } from './translation.js';
@@ -735,7 +735,7 @@ function frenchSynonyms(word: string): ReturnType<typeof suggestSynonyms> {
   return kept.length > 0 ? { ...syn, suggestions: kept } : null;
 }
 
-function rareWordLines(lines: string[], text: string, lang: FrequencyLang, zipfMax: number, baseForm?: (word: string) => string | undefined): void {
+function rareWordLines(lines: string[], text: string, lang: FrequencyLang, zipfMax: number, baseForms?: (word: string) => string[]): void {
   if (!frequencyTableAvailable(lang)) {
     lines.push('');
     lines.push(`Word frequency: skipped (assets/frequency/${lang}-zipf.tsv not found in this install).`);
@@ -745,11 +745,11 @@ function rareWordLines(lines: string[], text: string, lang: FrequencyLang, zipfM
   let knownWords = 0;
   for (const tok of extractWords(text, Number.POSITIVE_INFINITY)) {
     let zipf = getZipf(tok.clean, lang);
-    // Finnish: the value of a word is the higher of the form's and its base
-    // form's values; a word is known when either is in the table.
-    if (lang === 'fi' && baseForm) {
-      const base = baseForm(tok.clean.toLowerCase())?.toLowerCase();
-      if (base && base !== tok.clean) {
+    // Finnish: the value of a word is the highest over the form and the base forms of all its readings;
+    // a word is known when any of them is in the table.
+    if (lang === 'fi' && baseForms) {
+      for (const base of baseForms(tok.clean.toLowerCase())) {
+        if (base === tok.clean) continue;
         const baseZipf = getZipf(base, 'fi');
         if (baseZipf !== null && (zipf === null || baseZipf > zipf)) zipf = baseZipf;
       }
@@ -1263,7 +1263,7 @@ server.tool(
         const parts = (await voikkoHyphenate([clean])).get(clean) ?? [clean];
         hyphenation = parts.map((p, i) => (i > 0 && !p.startsWith('-') ? `-${p}` : p)).join('');
       }
-      const baseForm = r.analyses[0]?.BASEFORM ?? null;
+      const baseForm = baseFormOf(clean, new Map([[clean, r]])) ?? null;
       const text = formatFinnishWordDetails({
         word: clean, version: status.version, dictionary: status.dictionary, correct: r.correct, suggestions: r.suggestions,
         analyses: r.analyses, hyphenation, zipfForm: getZipf(clean, 'fi'), zipfBase: baseForm ? getZipf(baseForm, 'fi') : null, baseForm,
@@ -1321,14 +1321,22 @@ server.tool(
         const unique = [...new Set(sentences.flatMap((s) => s.words.map((w) => w.clean)))];
         analyses = await voikkoWords(unique, { morphology: true });
       }
-      const base = available ? (word: string) => baseFormOf(word, analyses!) : undefined;
+      // Voikko knows a proper name only as written, so the Wiio lookup (and only it) falls back on the written form.
+      let writtenAnalyses = new Map<string, VoikkoWord>();
+      let written = new Map<string, string>();
+      if (available) {
+        written = writtenFormsWithoutAnalysis(sentences, analyses!);
+        if (written.size > 0) writtenAnalyses = await voikkoWords([...written.values()], { morphology: true });
+      }
+      const wiioBase = available ? (word: string) => baseFormOf(word, analyses!) ?? baseFormOf(written.get(word) ?? '', writtenAnalyses) : undefined;
+      const bases = available ? (word: string) => baseFormsOf(word, analyses!) : undefined;
       const ruleHits = available ? findB1RuleHitsFi(text, sentences, analyses!) : null;
 
       const stats = computeReadability(sentences, paraWordCounts, {
         maxSentenceWords: max_sentence_words,
         warnSentenceWords: warn_sentence_words,
         maxParaWords: max_para_words,
-      }, 'fi', base);
+      }, 'fi', wiioBase);
 
       const lines: string[] = [`Finnish B1 plain-language check (B1 proxies, not a validated B1 verdict)`];
       if (context) lines.push(`Context: ${context}`);
@@ -1421,7 +1429,7 @@ server.tool(
         lines.push(`Word frequency (Zipf, OpenSubtitles2018 — spoken-language bias, top 50k table):`);
         lines.push(`skipped (Voikko not found)`);
       } else {
-        rareWordLines(lines, text, 'fi', rareMax, base);
+        rareWordLines(lines, text, 'fi', rareMax, bases);
       }
 
       // 5: nominalizations
