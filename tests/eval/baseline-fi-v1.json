@@ -1,8 +1,8 @@
 {
-  "generated_at": "2026-12-07T19:19:08.577Z",
+  "generated_at": "2026-12-07T19:31:36.133Z",
   "corpus_dir": "/home/seppe/.local/share/language-mcp-eval/fi",
   "documents": 215,
-  "words": 115294,
+  "words": 115334,
   "sentences": 12283,
   "genres": {
     "easy-infofinland": {
@@ -19,11 +19,11 @@
     },
     "official": {
       "documents": 25,
-      "words": 18717
+      "words": 18719
     },
     "standard-wikipedia": {
       "documents": 30,
-      "words": 37431
+      "words": 37457
     },
     "standard-yle": {
       "documents": 30,
@@ -31,7 +31,7 @@
     },
     "webcopy": {
       "documents": 50,
-      "words": 20545
+      "words": 20557
     }
   },
   "voikko": {
@@ -40,14 +40,14 @@
   },
   "medians": {
     "easy-infofinland": {
-      "wiio": 9.6,
+      "wiio": 9.5,
       "words_per_sentence": 7.948453608247423,
       "share_sent_15": 0.043478260869565216,
       "share_sent_20": 0,
       "share_sent_passive": 0.08333333333333333,
       "nom_per_100": 5.289672544080604,
       "comp_per_100": 1.7921146953405016,
-      "rare_share": 0.022556390977443608,
+      "rare_share": 0.0202808112324493,
       "rule:jargon": 0,
       "rule:wordy": 0,
       "rule:hidden-verb": 0,
@@ -56,14 +56,14 @@
       "rule:reader-reference": 0
     },
     "easy-selkosanomat": {
-      "wiio": 8.6,
+      "wiio": 8.4,
       "words_per_sentence": 7.357142857142857,
       "share_sent_15": 0,
       "share_sent_20": 0,
       "share_sent_passive": 0.15789473684210525,
       "nom_per_100": 2.4518388791593697,
-      "comp_per_100": 1.0273972602739725,
-      "rare_share": 0.026615969581749048,
+      "comp_per_100": 0.966183574879227,
+      "rare_share": 0.02564102564102564,
       "rule:jargon": 0,
       "rule:wordy": 0,
       "rule:hidden-verb": 0,
@@ -72,14 +72,14 @@
       "rule:reader-reference": 0
     },
     "easy-yle-selko": {
-      "wiio": 8.2,
+      "wiio": 8.1,
       "words_per_sentence": 5.85,
       "share_sent_15": 0,
       "share_sent_20": 0,
       "share_sent_passive": 0.06976744186046512,
       "nom_per_100": 3.286384976525822,
-      "comp_per_100": 0.7936507936507936,
-      "rare_share": 0.03056768558951965,
+      "comp_per_100": 0.7604562737642585,
+      "rare_share": 0.030434782608695653,
       "rule:jargon": 0,
       "rule:wordy": 0,
       "rule:hidden-verb": 0,
@@ -88,14 +88,14 @@
       "rule:reader-reference": 0
     },
     "official": {
-      "wiio": 10.8,
-      "words_per_sentence": 10.712121212121213,
+      "wiio": 10.7,
+      "words_per_sentence": 10.719696969696969,
       "share_sent_15": 0.17857142857142858,
       "share_sent_20": 0.043478260869565216,
       "share_sent_passive": 0.17391304347826086,
       "nom_per_100": 7.563025210084033,
-      "comp_per_100": 2.4475524475524475,
-      "rare_share": 0.030303030303030304,
+      "comp_per_100": 2.430555555555556,
+      "rare_share": 0.03017241379310345,
       "rule:jargon": 1.392757660167131,
       "rule:wordy": 0,
       "rule:hidden-verb": 0,
@@ -104,14 +104,14 @@
       "rule:reader-reference": 0
     },
     "standard-wikipedia": {
-      "wiio": 10.6,
+      "wiio": 10.4,
       "words_per_sentence": 11.838983050847459,
       "share_sent_15": 0.2413793103448276,
       "share_sent_20": 0.07272727272727272,
       "share_sent_passive": 0.2,
-      "nom_per_100": 2.9098651525904895,
-      "comp_per_100": 1.7045454545454544,
-      "rare_share": 0.03567984570877531,
+      "nom_per_100": 2.9078014184397163,
+      "comp_per_100": 1.502145922746781,
+      "rare_share": 0.03550863723608445,
       "rule:jargon": 0.8658008658008658,
       "rule:wordy": 0,
       "rule:hidden-verb": 0,
@@ -120,14 +120,14 @@
       "rule:reader-reference": 0
     },
     "standard-yle": {
-      "wiio": 10.1,
+      "wiio": 9.8,
       "words_per_sentence": 10.25,
       "share_sent_15": 0.1411764705882353,
       "share_sent_20": 0.02040816326530612,
       "share_sent_passive": 0.15789473684210525,
       "nom_per_100": 4.587155963302752,
-      "comp_per_100": 1.702127659574468,
-      "rare_share": 0.03164556962025317,
+      "comp_per_100": 1.5267175572519083,
+      "rare_share": 0.031088082901554404,
       "rule:jargon": 0,
       "rule:wordy": 0,
       "rule:hidden-verb": 0,
@@ -142,8 +142,8 @@
       "share_sent_20": 0.014184397163120567,
       "share_sent_passive": 0.06896551724137931,
       "nom_per_100": 7.045454545454545,
-      "comp_per_100": 1.6666666666666667,
-      "rare_share": 0.032407407407407406,
+      "comp_per_100": 1.4018691588785046,
+      "rare_share": 0.031914893617021274,
       "rule:jargon": 0,
       "rule:wordy": 0,
       "rule:hidden-verb": 0,
@@ -153,14 +153,14 @@
     }
   },
   "all_medians": {
-    "wiio": 10,
+    "wiio": 9.8,
     "words_per_sentence": 8.9,
     "share_sent_15": 0.08898305084745763,
     "share_sent_20": 0.013333333333333334,
     "share_sent_passive": 0.12037037037037036,
-    "nom_per_100": 4.568901989683124,
-    "comp_per_100": 1.6326530612244898,
-    "rare_share": 0.03208556149732621,
+    "nom_per_100": 4.5621780721118474,
+    "comp_per_100": 1.4388489208633095,
+    "rare_share": 0.03137254901960784,
     "rule:jargon": 0,
     "rule:wordy": 0,
     "rule:hidden-verb": 0,
@@ -169,14 +169,14 @@
     "rule:reader-reference": 0
   },
   "auc": {
-    "wiio": 0.7625735294117647,
+    "wiio": 0.766985294117647,
     "words_per_sentence": 0.9405882352941176,
     "share_sent_15": 0.9272794117647059,
-    "share_sent_20": 0.8505882352941176,
+    "share_sent_20": 0.8553676470588235,
     "share_sent_passive": 0.7945588235294118,
-    "nom_per_100": 0.5769117647058823,
-    "comp_per_100": 0.6377941176470588,
-    "rare_share": 0.5882352941176471,
+    "nom_per_100": 0.5768382352941176,
+    "comp_per_100": 0.6260294117647058,
+    "rare_share": 0.6002205882352941,
     "rule:jargon": 0.7551470588235294,
     "rule:wordy": 0.6029411764705882,
     "rule:hidden-verb": 0.47919117647058823,
@@ -186,7 +186,7 @@
   },
   "percentiles": {
     "nom_per_100_p90": 9.047619047619047,
-    "comp_per_100_p90": 4.301075268817205
+    "comp_per_100_p90": 3.91304347826087
   },
   "bands": {
     "easy-infofinland": {
@@ -197,16 +197,16 @@
       "no Wiio": 0
     },
     "easy-selkosanomat": {
-      "easier than B1": 1,
+      "easier than B1": 2,
       "B1": 12,
-      "harder than B1": 7,
+      "harder than B1": 6,
       "much harder than B1": 0,
       "no Wiio": 0
     },
     "easy-yle-selko": {
-      "easier than B1": 3,
-      "B1": 24,
-      "harder than B1": 3,
+      "easier than B1": 4,
+      "B1": 25,
+      "harder than B1": 1,
       "much harder than B1": 0,
       "no Wiio": 0
     },
@@ -219,23 +219,23 @@
     },
     "standard-wikipedia": {
       "easier than B1": 0,
-      "B1": 6,
-      "harder than B1": 23,
+      "B1": 8,
+      "harder than B1": 21,
       "much harder than B1": 1,
       "no Wiio": 0
     },
     "standard-yle": {
-      "easier than B1": 1,
-      "B1": 13,
-      "harder than B1": 16,
+      "easier than B1": 2,
+      "B1": 18,
+      "harder than B1": 10,
       "much harder than B1": 0,
       "no Wiio": 0
     },
     "webcopy": {
-      "easier than B1": 1,
-      "B1": 21,
-      "harder than B1": 26,
-      "much harder than B1": 2,
+      "easier than B1": 2,
+      "B1": 20,
+      "harder than B1": 27,
+      "much harder than B1": 1,
       "no Wiio": 0
     }
   }
