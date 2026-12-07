@@ -3,10 +3,11 @@
  * checker (voikkogc, GPL; separate process only, see ADR 003). Only a measured
  * allowlist of error codes is reported; spelling stays with voikkospell.
  */
-import { protectText, type DutchSpellingIssue } from './dutch-spelling.js';
+import { protectText } from './dutch-spelling.js';
+import type { FinnishSpellingIssue } from './finnish-spelling.js';
 import { voikkoGrammar, voikkoStatus } from './voikko.js';
 
-export type FinnishGrammarIssue = Omit<DutchSpellingIssue, 'confidence'> & { confidence: 'high' | 'medium' | 'low' };
+export type FinnishGrammarIssue = FinnishSpellingIssue;
 
 /**
  * The only voikkogc error codes we report: slug and confidence per code.
