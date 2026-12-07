@@ -26,7 +26,7 @@ export interface PassiveHitFi {
   end: number;
   word: string; // raw matched token, as written
   kind: PassiveKind;
-  confidence: 'high' | 'medium';
+  confidence: 'high' | 'medium' | 'low';
   sentenceText: string;
 }
 
@@ -45,6 +45,7 @@ interface AnalysisLike {
   PARTICIPLE?: string;
   SIJAMUOTO?: string;
   NEGATIVE?: string;
+  COMPARISON?: string;
 }
 
 function analysesOf(word: string, analyses: Map<string, VoikkoWord>): AnalysisLike[] {
@@ -64,7 +65,9 @@ function isNegatedPassiveShape(a: AnalysisLike[]): boolean {
 
 function isPastPassiveParticiple(a: AnalysisLike[]): boolean {
   return a.some(
-    (x) => x.PARTICIPLE === 'past_passive' && x.NUMBER === 'singular' && x.SIJAMUOTO === 'nimento',
+    (x) =>
+      x.PARTICIPLE === 'past_passive' && x.NUMBER === 'singular' && x.SIJAMUOTO === 'nimento' &&
+      (x.COMPARISON === undefined || x.COMPARISON === 'positive'),
   );
 }
 
@@ -115,6 +118,7 @@ export function detectPassivesFi(
         }
       }
     }
+    const seen = new Set<number>();
     // passive perfect: olla + (within 3 words, no comma) past_passive participle
     for (let i = 0; i < words.length; i++) {
       const a = analysesOf(words[i].clean, analyses);
@@ -123,14 +127,20 @@ export function detectPassivesFi(
       for (let j = i + 1; j < words.length && j - i <= 3; j++) {
         if (!noCommaBetween(words, s.text, i, j)) break;
         const na = analysesOf(words[j].clean, analyses);
-        if (isPastPassiveParticiple(na)) {
+        // `niin sanottu` is a fixed phrase, not a passive
+        const soCalled = words[j - 1]?.clean.toLowerCase() === 'niin' && na.some((x) => x.BASEFORM === 'sanottu' || x.BASEFORM === 'sanoa');
+        if (!soCalled && isPastPassiveParticiple(na)) {
           hitAt = j;
           break;
         }
       }
-      if (hitAt === -1) continue;
+      if (hitAt === -1 || seen.has(hitAt)) continue;
+      seen.add(hitAt);
       const w = words[hitAt];
-      hits.push({ index: s.start + w.start, end: s.start + w.end, word: w.raw, kind: 'perfect', confidence: 'medium', sentenceText: s.text });
+      // a participle before a nominative noun is often an adjective (koulutettu hieroja); real passives look the same
+      const next = words[hitAt + 1];
+      const adjLike = next !== undefined && analysesOf(next.clean, analyses).some((x) => x.CLASS === 'nimisana' && x.SIJAMUOTO === 'nimento');
+      hits.push({ index: s.start + w.start, end: s.start + w.end, word: w.raw, kind: 'perfect', confidence: adjLike ? 'low' : 'medium', sentenceText: s.text });
     }
   }
   return {

@@ -78,7 +78,7 @@ test('passive: ei voi tehdä is not a negated passive (tehdä is a bare infiniti
 });
 
 test('passive: on tehty is a passive perfect (medium)', async () => {
-  const text = 'On tehty työ.';
+  const text = 'On tehty nopeasti.';
   const { sentences, analyses } = await gather(text);
   const r = detectPassivesFi(sentences, analyses);
   assert.equal(r.hits.length, 1);
@@ -154,6 +154,36 @@ test('passive: passive count across sentences', async () => {
   const r = detectPassivesFi(sentences, analyses);
   assert.equal(r.hits.length, 2);
   assert.equal(r.sentencesWithPassive, 2);
+});
+
+test('passive P1: superlatives are not a passive perfect', async () => {
+  for (const text of ['SDP on yhä Suomen suosituin puolue.', 'Hän on Suomen käännetyin kirjailija.']) {
+    const { sentences, analyses } = await gather(text);
+    assert.deepEqual(detectPassivesFi(sentences, analyses).hits, []);
+  }
+});
+
+test('passive P2: niin sanottu is not a passive perfect', async () => {
+  const { sentences, analyses } = await gather('Tämä on niin sanottu polkuintegraaliformalismi.');
+  assert.deepEqual(detectPassivesFi(sentences, analyses).hits, []);
+});
+
+test('passive P3: participle before a nominative noun is low confidence', async () => {
+  for (const text of ['Hän on koulutettu hieroja.', 'Se on suosittu yhtye.', 'Hänelle on myönnetty oleskelulupa.']) {
+    const { sentences, analyses } = await gather(text);
+    const r = detectPassivesFi(sentences, analyses);
+    assert.equal(r.hits.length, 1, text);
+    assert.equal(r.hits[0].confidence, 'low', text);
+  }
+  const { sentences, analyses } = await gather('Työ on tehty nopeasti.');
+  assert.equal(detectPassivesFi(sentences, analyses).hits[0].confidence, 'medium');
+});
+
+test('passive P4: a participle position is reported once', async () => {
+  const { sentences, analyses } = await gather('Se oli ollut tehty jo.');
+  const r = detectPassivesFi(sentences, analyses);
+  assert.deepEqual(r.hits.map((h) => h.word), ['tehty']);
+  assert.equal(r.byKind.perfect, 1);
 });
 
 // ---- voice ----
@@ -239,13 +269,50 @@ test('voice: same word twice, two hits with different offsets', async () => {
   assert.equal(text.slice(s[1].index, s[1].end).toLowerCase(), 'sinä');
 });
 
-test('voice: hits carry the raw position in the original text (ä/ö)', async () => {
-  const text = 'Käsittely ja suunnittelu ovat tärkeitä.';
+test('voice: hits carry the raw position in the original text (second sentence, after ä)', async () => {
+  const text = 'Käsittely on hyvä. Te voitte tulla.';
   const { sentences, analyses } = await gather(text);
-  // ä/ö text with no markers at all: no crash, no findings
   const r = analyzeVoiceFi(sentences, analyses, 'sinä');
-  assert.equal(r.singularCount, 0);
-  assert.equal(r.pluralCount, 0);
+  assert.equal(r.hits[0].word, 'Te');
+  assert.equal(r.hits[0].index, 19);
+  assert.equal(text.slice(r.hits[0].index, r.hits[0].end), 'Te');
+});
+
+async function voiceHits(text: string, expected: 'sinä' | 'te') {
+  const { sentences, analyses } = await gather(text);
+  return analyzeVoiceFi(sentences, analyses, expected).hits.map((h) => h.word);
+}
+
+test('voice V1: connegative ole/tarvitse after ei is not a sinä form', async () => {
+  assert.deepEqual(await voiceHits('Toimitus ei ole maksullinen, eikä teidän tarvitse rekisteröityä.', 'te'), []);
+  assert.deepEqual(await voiceHits('Älä ole huolissasi.', 'te'), ['ole', 'huolissasi']);
+  assert.deepEqual(await voiceHits('Ole hyvä.', 'te'), ['Ole']);
+});
+
+test('voice V2: possessive counts only when every analysis has it', async () => {
+  assert.deepEqual(await voiceHits('Myymälä on avoinna arkisin. Tilanne on hyvä. Kuusi työntekijää palvelee.', 'te'), []);
+  assert.deepEqual(await voiceHits('Myymälä on avoinna arkisin. Tilanne on hyvä. Kuusi työntekijää palvelee.', 'sinä'), []);
+  assert.deepEqual(await voiceHits('Yrityksesi ja kotisi.', 'te'), ['Yrityksesi', 'kotisi']);
+  assert.deepEqual(await voiceHits('Yrityksenne.', 'sinä'), ['Yrityksenne']);
+});
+
+test('voice V3: purkaa is not a plural imperative; tehkää and valitkaa are', async () => {
+  assert.deepEqual(await voiceHits('Se voi purkaa sopimuksen.', 'sinä'), []);
+  assert.deepEqual(await voiceHits('Tehkää ja valitkaa.', 'sinä'), ['Tehkää', 'valitkaa']);
+  assert.deepEqual(await voiceHits('Voitte tulla.', 'sinä'), ['Voitte']);
+});
+
+test('voice V4: Sinä päivänä is the essive of se, not the pronoun', async () => {
+  assert.deepEqual(await voiceHits('Sinä päivänä satoi. Sinä vuonna oli kylmä.', 'te'), []);
+  assert.deepEqual(await voiceHits('Sinä voit tulla.', 'te'), ['Sinä', 'voit']);
+});
+
+test('voice V5: a token ending in a hyphen (TE-) is not the pronoun', async () => {
+  assert.deepEqual(await voiceHits('TE- ja ELY-keskukseen.', 'sinä'), []);
+});
+
+test('voice V6: kulut (costs) is not a sinä verb form', async () => {
+  assert.deepEqual(await voiceHits('Kulut ovat pienet.', 'te'), []);
 });
 
 // ---- morphology ----
