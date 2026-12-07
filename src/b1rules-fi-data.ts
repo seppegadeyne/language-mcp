@@ -6,8 +6,17 @@
  * Punctuation between tokens is not part of a pattern (`=siinä =tapauksessa =että`
  * is written "siinä tapauksessa, että" in running text).
  *
- * Voikko gives participles their own base form (anottu, suoritettu, tehty), so a verb
- * base form does not match perfect-tense or participle uses. That is accepted here.
+ * The base forms of one analysis are its BASEFORM and, for a participle, the verb in the
+ * first parentheses of WORDBASES (suoritettu -> suorittaa), so `suorittaa` also matches
+ * `suoritettu` and `suoritetun`. A `=token` ending in a dot (`=ao.`) needs a dot right after
+ * the word in the text. Without `loose` the tokens match consecutive words of one sentence;
+ * with `loose: true` they match different words in any order, at most 4 positions apart.
+ *
+ * Case filter: a plain token may end in `@<sijamuoto>` (Voikko case names separated by `|`,
+ * for example `toimenpide@sisatulento`) or `@any`. Without a suffix, every plain token after
+ * the first in a `loose` rule needs nimento, omanto, or osanto (object cases), and every plain
+ * token of a `reader-reference` rule needs nimento or omanto. An unknown word matches only
+ * `=` tokens. When two hits overlap, the one with more tokens wins, then the earlier rule.
  *
  * Every hit is a review hint, not a verdict: a legal or technical text may need the term.
  * Alternatives and examples are original; sources are cited for the item or its class only.
@@ -220,7 +229,7 @@ export const B1_RULES_FI: B1RuleFi[] = [
     example: 'Laskusta käy ilmi maksun eräpäivä.' },
   { id: 'fi-wordy-saattaa-tiedoksi', category: 'wordy', pattern: 'saattaa =tiedoksi', plain: 'ilmoittaa / kertoa', basis: 'editorial',
     example: 'Päätös saatetaan tiedoksi kirjeellä.' },
-  { id: 'fi-wordy-ryhtya-toimenpiteisiin', category: 'wordy', pattern: 'ryhtyä toimenpide', loose: true, plain: 'ryhtyä toimiin / toimia', basis: 'editorial',
+  { id: 'fi-wordy-ryhtya-toimenpiteisiin', category: 'wordy', pattern: 'ryhtyä toimenpide@sisatulento', loose: true, plain: 'ryhtyä toimiin / toimia', basis: 'editorial',
     note: 'Better still: say what will be done.',
     example: 'Ryhdymme tarvittaviin toimenpiteisiin vian korjaamiseksi.' },
   { id: 'fi-wordy-loppujen-lopuksi', category: 'wordy', pattern: '=loppujen =lopuksi', plain: 'lopulta', basis: 'editorial',
@@ -279,7 +288,7 @@ export const B1_RULES_FI: B1RuleFi[] = [
     example: 'Annamme neuvontaa puhelimitse arkisin.' },
   { id: 'fi-hidden-verb-kayda-keskustelu', category: 'hidden-verb', pattern: 'käydä keskustelu', loose: true, plain: 'keskustella', basis: 'editorial',
     example: 'Käymme keskustelun jokaisen hakijan kanssa.' },
-  { id: 'fi-hidden-verb-ilmoittautuminen-tapahtuu', category: 'hidden-verb', pattern: '=ilmoittautuminen tapahtua', loose: true, plain: 'esim. ilmoittautuminen tapahtuu verkossa → ilmoittaudu verkossa', basis: 'source', source: KKO_SUBST,
+  { id: 'fi-hidden-verb-ilmoittautuminen-tapahtuu', category: 'hidden-verb', pattern: '=ilmoittautuminen tapahtua@any', loose: true, plain: 'esim. ilmoittautuminen tapahtuu verkossa → ilmoittaudu verkossa', basis: 'source', source: KKO_SUBST,
     example: 'Ilmoittautuminen tapahtuu verkkolomakkeella.' },
 
   // --- filler: words that add nothing in written copy -------------------------------------
@@ -374,7 +383,7 @@ export const B1_RULES_FI: B1RuleFi[] = [
   { id: 'fi-reader-reference-tilaaja', category: 'reader-reference', pattern: 'tilaaja', plain: 'sinä (esim. tilaaja vastaa → vastaat)', basis: 'source', source: KKO_CHECK,
     note: READER_NOTE,
     example: 'Tilaaja vastaa palautuksen postikuluista.' },
-  { id: 'fi-reader-reference-ostaja', category: 'reader-reference', pattern: 'ostaja', plain: 'sinä (esim. ostajalla on → sinulla on)', basis: 'source', source: KKO_CHECK,
+  { id: 'fi-reader-reference-ostaja', category: 'reader-reference', pattern: 'ostaja@nimento|omanto|ulkoolento', plain: 'sinä (esim. ostajalla on → sinulla on)', basis: 'source', source: KKO_CHECK,
     note: READER_NOTE,
     example: 'Ostajalla on oikeus palauttaa tuote 14 päivän kuluessa.' },
   { id: 'fi-reader-reference-vuokralainen', category: 'reader-reference', pattern: 'vuokralainen', plain: 'sinä (esim. vuokralaisen on ilmoitettava → ilmoita)', basis: 'source', source: KKO_CHECK,
