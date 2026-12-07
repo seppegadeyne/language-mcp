@@ -35,7 +35,7 @@ export interface Paragraph {
   text: string;
 }
 
-export type ProseLang = 'nl' | 'en' | 'fr';
+export type ProseLang = 'nl' | 'en' | 'fr' | 'fi';
 
 // Letters only: the Latin-1 block also holds the signs × (U+00D7) and ÷ (U+00F7).
 const L = 'A-Za-z\\u00C0-\\u00D6\\u00D8-\\u00F6\\u00F8-\\u024F';
@@ -68,6 +68,7 @@ const ABBREVIATIONS: Record<ProseLang, string[]> = {
     // Not listed on purpose: "est" (ordinary verb) and single letters ("M."
     // is covered by the capital-initial rule below).
   ],
+  fi: ['esim', 'jne', 'ks', 'vrt', 'ym', 'yms', 'tms', 'mm', 'ns', 'nk', 'huom'],
 };
 
 const DOT = '\x00'; // placeholder, same length as '.', offsets preserved

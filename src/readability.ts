@@ -33,6 +33,7 @@
 import { countSyllables } from './syllables.js';
 import { countSyllablesEn } from './syllables-en.js';
 import { countSyllablesFr } from './syllables-fr.js';
+import { countSyllablesFi } from './syllables-fi.js';
 import type { Sentence, ProseLang } from './prose.js';
 
 export interface ReadabilityStats {
@@ -74,11 +75,12 @@ export const READABILITY_DEFAULTS: Record<ProseLang, Required<ReadabilityThresho
   en: { maxSentenceWords: 25, warnSentenceWords: 20, maxParaWords: 150, minWords: 50 },
   // French: same plain-language limits as English (no French-specific consensus).
   fr: { maxSentenceWords: 25, warnSentenceWords: 20, maxParaWords: 150, minWords: 50 },
+  fi: { maxSentenceWords: 20, warnSentenceWords: 15, maxParaWords: 150, minWords: 50 },
 };
 
 // Long-word threshold: Dutch compounds make >=4 syllables the useful cut;
 // English uses >=3 syllables ("complex words", as in the Gunning fog index).
-export const LONG_WORD_SYLLABLES: Record<ProseLang, number> = { nl: 4, en: 3, fr: 4 };
+export const LONG_WORD_SYLLABLES: Record<ProseLang, number> = { nl: 4, en: 3, fr: 4, fi: 4 };
 
 const round1 = (n: number) => Math.round(n * 10) / 10;
 
@@ -94,7 +96,7 @@ export function computeReadability(
     Object.entries(opts).filter(([, v]) => v !== undefined)
   ) as ReadabilityThresholds;
   const t = { ...READABILITY_DEFAULTS[lang], ...defined };
-  const syl = lang === 'en' ? countSyllablesEn : lang === 'fr' ? countSyllablesFr : countSyllables;
+  const syl = lang === 'en' ? countSyllablesEn : lang === 'fr' ? countSyllablesFr : lang === 'fi' ? countSyllablesFi : countSyllables;
   const longAt = LONG_WORD_SYLLABLES[lang];
 
   const wordCount = sentences.reduce((n, s) => n + s.words.length, 0);
