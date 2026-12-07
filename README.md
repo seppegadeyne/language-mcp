@@ -1,10 +1,12 @@
 # language-mcp
 
-A local MCP server for Dutch, US English, and French language checks, built for AI agents
+A local MCP server for Dutch, US English, French, and Finnish language checks, built for AI agents
 (Hermes, Claude, and others) that write resumes, cover letters, blog articles,
 and website copy.
 
-**Currently supported: Dutch, US English, and French.** Additional languages can
+**Currently supported: Dutch, US English, French, and Finnish.** Dutch, US English, and French
+use bundled hunspell dictionaries; Finnish uses Voikko (external, user-installed); see
+[Finnish checks](docs/finnish.md). Additional languages can
 be implemented by adding dictionaries, language-specific rules, and MCP tools;
 they are not supported automatically by selecting an arbitrary language.
 
@@ -21,6 +23,10 @@ they are not supported automatically by selecting an arbitrary language.
 | `check_french_text` | hunspell fr (Dicollecte, "toutes variantes") + selected rules (local) | No | Spell-check French text: unknown words with suggestions and positions, plus rule findings for missing elisions (also before a mute h) and wrong elisions before an aspirated h, hyphenated locutions, capitalized months and weekdays in dates, ordinal abbreviations, `etc.`, a capital `À`, and punctuation spacing (auto, France, Quebec, or off), optional grammar findings from a locally installed Grammalecte, each with a rule ID, confidence, and OQLF/Académie source |
 | `check_french_b1_text` | hunspell fr `-m` + rule layers (local) | No | B1 plain-language proxies: readability (Kandel & Moles), sentence/paragraph length, passive voice (être + participle), administrative jargon, wordy phrases, hidden verbs, filler, idioms, rare-word flags from a Zipf frequency table, nominalization density, reader references, tu/vous address form (default `vous`) |
 | `validate_french_word` | hunspell fr (local) | No | Check a single French word for correct spelling and suggest replacements |
+| `check_finnish_text` | Voikko (external, user-installed) | No | Spell-check Finnish text: unknown words with suggestions, rule findings (fixed expressions, % and units, decimal comma, clock times, calendar capitals, number compounds), grammar findings from the Voikko grammar checker |
+| `check_finnish_b1_text` | Voikko (external, user-installed) | No | B1 plain-language proxies: Wiio index, sentence/paragraph length, passive voice, jargon/wordy/hidden-verb/filler/idiom/reader-reference rules, word frequency, nominalizations, long compounds, sinä/te address form |
+| `validate_finnish_word` | Voikko (external, user-installed) | No | Check a single Finnish word for correct spelling, with suggestions |
+| `get_finnish_word_details` | Voikko (external, user-installed) | No | Morphological analysis (base form, word class, case, possessive suffix, compound parts), hyphenation, and Zipf frequency for the form and the base form |
 | `check_french_translation` | Project glossary (TSV) + deterministic comparison (local) | No | Compare a French translation with its Dutch source, block by block: glossary terms without an agreed rendering, wordings to avoid, numbers and standard codes that differ, and blocks with fewer sentences. Review prompts, not verdicts; no judgment on idiom |
 | `get_french_word_details` | LeXiK 1.0 lexicon (bundled, CC BY-SA 4.0); Wiktionnaire fallback | Only for words not in the lexicon | Lemma, part of speech, gender/number, conjugation features, auxiliary and verb group, feminine and plural forms, IPA, syllables, liaison consonant, h aspiré, frequency |
 | `get_dutch_word_details` | woordenlijst.org (MolexServe) | Yes | Retrieve lemma details: part of speech, pronunciation, hyphenation, paradigm, and diminutive forms |
@@ -33,6 +39,10 @@ Straffe Sites US English guidelines, and provides a US replacement for each matc
 
 French uses the Dicollecte/Grammalecte dictionary (v7.7, "toutes variantes": both traditional
 and 1990 reform spellings are accepted). Details, limits, and licenses: [French checks](docs/french.md).
+
+Finnish uses Voikko (libvoikko plus the voikko-fi dictionary), installed separately and run as
+an external process; nothing from Voikko is bundled. Details, limits, and licenses:
+[Finnish checks](docs/finnish.md).
 
 `get_dutch_word_details` queries the internal XML service at woordenlijst.org
 (INT/Taalunie). This unofficial integration uses caching and rate limiting
@@ -188,6 +198,31 @@ accuracy statements in [docs/french.md](docs/french.md)):
   100 words, about the 90th percentile of 155 French web and Wikipedia texts.
 - No B1 verdict.
 
+### Finnish
+
+`check_finnish_b1_text` applies the same approach to Finnish; details and honest
+statements in [docs/finnish.md](docs/finnish.md):
+
+- Readability: the Wiio index (1968, school-year scale), a long-word index
+  counted on Voikko base forms (a word form grows with every case ending).
+- Sentence and paragraph length: defaults warn above 15 and flag above 20
+  words per sentence, 150 per paragraph; the longest flagged sentences are
+  listed with positions.
+- Passive voice: Voikko morphology (finite, negated, and passive-perfect);
+  review flags, not verdicts.
+- Plain language: 130 rules for jargon, wordy phrases, hidden verbs, filler,
+  idioms, and third-person references to the reader, each with a plain Finnish
+  alternative. 47 rules cite a source page; 83 are editorial and are NOT
+  reviewed by a native speaker.
+- Word frequency: rare-word flags from the bundled Zipf table (top 50,000
+  forms, OpenSubtitles2018); default 3.25 because the lowest value in the
+  table is 3.05.
+- Nominalizations (`-minen` and derived action nouns), long compounds (at
+  least 3 parts), reader address, and `sinä`/`te` voice consistency (default
+  `sinä`).
+- No selkokieli certification and no general grammar checker beyond the
+  (local) Voikko grammar codes in `check_finnish_text`.
+
 `check_french_text` adds a rule layer next to the dictionary check (details in
 [docs/french.md](docs/french.md)): missing elisions (`que il` → `qu'il`, `si il` →
 `s'il`, `la école` → `l'école`, `le hôtel` → `l'hôtel`), wrong elisions before an aspirated h
@@ -240,9 +275,9 @@ workflow for agent guidelines are in [templates/](templates/).
 
 ## Checking a file: `path`, ranges, and hashes
 
-The six check tools (`check_dutch_text`, `check_dutch_b1_text`,
+The check tools (`check_dutch_text`, `check_dutch_b1_text`,
 `check_us_english_text`, `check_us_english_b1_text`, `check_french_text`,
-`check_french_b1_text`) accept either `text` or
+`check_french_b1_text`, `check_finnish_text`, `check_finnish_b1_text`) accept either `text` or
 `path`. With `path`, the server reads the local UTF-8 file itself, so an agent
 never has to retype a long document into a tool call. Every report includes an
 `Input:` line with the SHA-256 of the exact text that was checked:
@@ -296,6 +331,9 @@ with the same text. For Dutch copy, use `check_dutch_text` and
 ## Installation
 
 Requirements: Node 20+ and `hunspell` on PATH (`pacman -S hunspell`).
+Finnish additionally needs libvoikko and the voikko-fi dictionary (for example
+Arch `libvoikko` and the AUR `voikko-fi`; see [Finnish checks](docs/finnish.md)
+for the install commands per distribution).
 
 ```bash
 npm install
@@ -340,6 +378,12 @@ separate from the MIT code):
 - `assets/frequency/fr-zipf.tsv`: Zipf frequencies for the top 50,000 French
   word forms, derived the same way from FrequencyWords `fr_50k.txt`
   (OpenSubtitles2018). Content CC BY-SA 4.0; see `assets/frequency/README.md`.
+- `assets/frequency/fi-zipf.tsv`: Zipf frequencies for the top 50,000 Finnish
+  word forms, derived the same way from FrequencyWords `fi_50k.txt`
+  (OpenSubtitles2018). Content CC BY-SA 4.0; see `assets/frequency/README.md`.
+
+Voikko (libvoikko and the voikko-fi dictionary) is GPL and NOT bundled: the
+user installs it, and the server runs it as an external process.
 - `assets/synonyms/fr-synonyms.tsv`: French synonym table (31,458 words),
   derived from the Dicollecte/LibreOffice French thesaurus `thes_fr.dat` 2.3
   (Frédéric Labbé). LGPL 2.1 or later; see `assets/synonyms/fr-LICENSE-LGPL-2.1.txt`
