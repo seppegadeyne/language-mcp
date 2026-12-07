@@ -88,6 +88,21 @@
       ],
       "a": []
     },
+    "GloriaFood": {
+      "c": false,
+      "s": [],
+      "a": []
+    },
+    "GloriaFood-vaihtoehdo": {
+      "c": false,
+      "s": [],
+      "a": []
+    },
+    "GloriaFood-vaihtoehto": {
+      "c": false,
+      "s": [],
+      "a": []
+    },
     "Helsingissä": {
       "c": true,
       "s": [],
@@ -302,6 +317,33 @@
           "STRUCTURE==ppppppp",
           "TENSE=present_simple",
           "WORDBASES=+tehdä(tehdä)"
+        ]
+      ]
+    },
+    "Tilaa": {
+      "c": true,
+      "s": [],
+      "a": [
+        [
+          "BASEFORM=tilata",
+          "CLASS=teonsana",
+          "FSTOUTPUT=[Lt][Xp]tilata[X]tila[Tt][Ap][P3][Ny][Eb]a",
+          "MOOD=indicative",
+          "NEGATIVE=both",
+          "NUMBER=singular",
+          "PERSON=3",
+          "STRUCTURE==ppppp",
+          "TENSE=present_simple",
+          "WORDBASES=+tilata(tilata)"
+        ],
+        [
+          "BASEFORM=tila",
+          "CLASS=nimisana",
+          "FSTOUTPUT=[Ln][Xp]tila[X]til[Sp][Ny]aa",
+          "NUMBER=singular",
+          "SIJAMUOTO=osanto",
+          "STRUCTURE==ppppp",
+          "WORDBASES=+tila(tila)"
         ]
       ]
     },
@@ -2715,6 +2757,37 @@
         ]
       ]
     },
+    "ilman": {
+      "c": true,
+      "s": [],
+      "a": [
+        [
+          "BASEFORM=ilma",
+          "CLASS=nimisana",
+          "FSTOUTPUT=[Ln][Xp]ilma[X]ilm[Sg][Ny]an",
+          "NUMBER=singular",
+          "SIJAMUOTO=omanto",
+          "STRUCTURE==ppppp",
+          "WORDBASES=+ilma(ilma)"
+        ],
+        [
+          "BASEFORM=Ilma",
+          "CLASS=etunimi",
+          "FSTOUTPUT=[Lee][Xp]Ilma[X]ilm[Sg][Ny]an",
+          "NUMBER=singular",
+          "SIJAMUOTO=omanto",
+          "STRUCTURE==ipppp",
+          "WORDBASES=+Ilma(Ilma)"
+        ],
+        [
+          "BASEFORM=ilman",
+          "CLASS=suhdesana",
+          "FSTOUTPUT=[Ld][Xp]ilman[X]ilman",
+          "STRUCTURE==ppppp",
+          "WORDBASES=+ilman(ilman)"
+        ]
+      ]
+    },
     "ilmi": {
       "c": true,
       "s": [],
@@ -4419,6 +4492,11 @@
           "WORDBASES=+kurssi(kurssi)"
         ]
       ]
+    },
+    "kuukausimaksua.": {
+      "c": true,
+      "s": [],
+      "a": []
     },
     "kuusi": {
       "c": true,
@@ -13254,6 +13332,15 @@
           "WORDBASES=+vaihtaa(vaihtaa)"
         ]
       ]
+    },
+    "vaihtoehdo": {
+      "c": false,
+      "s": [
+        "vaihtoehto",
+        "vaihtoehdot",
+        "vaihtoehdon"
+      ],
+      "a": []
     },
     "vaihtoehdot": {
       "c": true,

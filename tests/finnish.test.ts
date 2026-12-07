@@ -113,6 +113,16 @@ describe('Finnish tools over MCP (scrubbed env, fake Voikko)', { timeout: 120000
       assert.doesNotMatch(r.text, /^OK:/m);
     });
 
+    it('does not report a protected term that is one part of a hyphenated compound', async () => {
+      const r = await spell('Tilaa GloriaFood-vaihtoehto ilman kuukausimaksua.', { protected_terms: ['GloriaFood'] });
+      assert.doesNotMatch(r.text, /GloriaFood →/);
+      assert.match(r.text, /0 unknown words/);
+    });
+    it('still reports a misspelled part next to a protected term', async () => {
+      const r = await spell('Tilaa GloriaFood-vaihtoehdo ilman kuukausimaksua.', { protected_terms: ['GloriaFood'] });
+      assert.doesNotMatch(r.text, /GloriaFood →/);
+      assert.match(r.text, /vaihtoehdo →/);
+    });
     it('skips protected terms and says so', async () => {
       const r = await spell('Zorbex Pro istuu kisssa.', { protected_terms: ['Zorbex Pro'] });
       assert.match(r.text, /2 words skipped inside protected terms/);

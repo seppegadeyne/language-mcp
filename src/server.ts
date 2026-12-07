@@ -34,7 +34,7 @@ import { checkTranslation, GlossaryError, parseGlossary, type GlossaryEntry } fr
 const molex = new MolexClient();
 
 const server = new McpServer(
-  { name: 'language-mcp', version: '0.14.0' },
+  { name: 'language-mcp', version: '0.14.1' },
   { capabilities: { tools: {} } }
 );
 
@@ -446,7 +446,7 @@ function spellTokens(text: string, protectedTerms: string[] | undefined, lang: '
     }
     return true;
   });
-  return { tokens: kept, truncatedAt, protectedSkipped, isProtected };
+  return { tokens: kept, truncatedAt, protectedSkipped, isProtected, protectedSpans: spans };
 }
 
 /**
@@ -1156,7 +1156,7 @@ server.tool(
   withInput(async ({ text, context, protected_terms, grammar = 'auto' }) => {
     const status = await voikkoStatus();
     if (!status.available) return voikkoDown(status.reason);
-    const { tokens, truncatedAt, protectedSkipped } = spellTokens(text, protected_terms, 'fi');
+    const { tokens, truncatedAt, protectedSkipped, protectedSpans } = spellTokens(text, protected_terms, 'fi');
     const rules = findFinnishSpellingIssues(text, { protectedTerms: protected_terms });
     let gram: Awaited<ReturnType<typeof findFinnishGrammarIssues>> | null;
     try {
@@ -1166,7 +1166,10 @@ server.tool(
     }
     // Our own rules explain a span first; drop grammar findings that overlap them.
     const grammarIssues = (gram?.issues ?? []).filter((g) => !rules.some((r) => g.index < r.end && r.index < g.end));
+    // A protected term can be one part of a hyphenated compound (GloriaFood-vaihtoehto): the whole
+    // token is checked, but a part inside a protected span is never reported.
     const covered: Array<[number, number]> = [
+      ...protectedSpans,
       ...rules.map((r) => [r.index, r.end] as [number, number]),
       ...grammarIssues.filter((g) => g.ruleId === 'fi-grammar-autocorrect-pair').map((g) => [g.index, g.end] as [number, number]),
     ];

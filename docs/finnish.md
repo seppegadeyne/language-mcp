@@ -81,7 +81,9 @@ killed during a call can leave one behind in the system temp directory.
 Parameters: `text` or `path` (+ `start`/`end` code-point range,
 `expected_sha256`), optional `context`, optional `protected_terms` (case-sensitive
 names or titles; horizontal whitespace may vary; up to 100; words fully inside
-an occurrence are not reported and the skipped count is shown), and `grammar`
+an occurrence are not reported and the skipped count is shown; a protected term
+that is one part of a hyphenated compound, such as `GloriaFood-vaihtoehto`, is not
+reported either, while the other parts are still checked), and `grammar`
 (`auto` default, or `off`).
 
 - Unknown words (with suggestions, position, and count). Case endings after a
