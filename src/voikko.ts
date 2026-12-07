@@ -25,7 +25,8 @@
  * - `ignore_dot=1` accepts `kissa.` and `ns.` (abbreviations keep their dot).
  * - voikkohyphenate prints one line per word; `-s.` keeps every original
  *   character (`linja-auto` -> `lin.ja.-au.to`).
- * - voikkogc reads one paragraph per line and prints, per finding,
+ * - voikkogc reads one paragraph per line (at most 99,999 characters; more becomes an extra paragraph)
+ *   and prints, per finding,
  *   `<line> [code=8, level=0, descr="", stpos=5, len=9, suggs={"olen"}] (text)`
  *   and `<line> -` after each paragraph. stpos/len count code points.
  */
@@ -183,6 +184,11 @@ function sendable(word: string): boolean {
   return word.length > 0 && !UNSENDABLE.test(word) && codePointLength(word) <= MAX_WORD_CODE_POINTS;
 }
 
+/** Can voikkospell take this word? (The wrapper answers `unknown` without asking when it cannot.) */
+export function canSendToVoikko(word: string): boolean {
+  return sendable(word.normalize('NFC'));
+}
+
 /** Split stdout into lines, dropping the final empty piece after the last newline. */
 function outputLines(out: string): string[] {
   const lines = out.split('\n');
@@ -308,12 +314,22 @@ function toUtf16(text: string, codePoints: number): number {
 
 const FINDING = /^(\d+) \[code=(\d+), level=\d+, descr="[^"]*", stpos=(\d+), len=(\d+), suggs=\{(.*)\}\] \((.*)\)$/;
 
-// Measured with libvoikko 4.3.3: the grammar checker silently returns NO findings for a paragraph
-// with more than 200 sentences (200 is fine) or a sentence with more than about 250 words (500
-// tokens); no character limit was seen up to 61,000 characters. Chunks end after 100 sentence ends
-// or 150 words without one, so each stays far below both limits.
+// Measured with libvoikko 4.3.3 (system library, again on 2026-12-07):
+// - voikkogc checks only the first 200 sentences of a paragraph; nothing after them is checked, and
+//   it reports code 9 (terminating punctuation missing) at the cut.
+// - A paragraph with a sentence of more than 250 words gets no findings at all (250 words: checked;
+//   251: nothing).
+// - voikkogc reads at most 99,999 characters per line and turns the rest into an extra paragraph, which
+//   the parser rejects.
+// So a chunk ends after 100 sentence ends (every run of `.!?…`, with or without whitespace after it),
+// after 150 words without one, or before it would pass 50,000 characters; a piece without whitespace
+// and a run of whitespace are cut at 8,000 characters.
+// Known limit: a problem that spans a cut made inside a stretch of 150 words without a sentence end
+// (for example a duplicated word on both sides of the cut) is not found.
 const CHUNK_SENTENCES = 100;
 const CHUNK_WORDS = 150;
+const CHUNK_CHARS = 50_000;
+const PIECE_CHARS = 8_000;
 
 /** Split a paragraph into chunks that concatenate back to the paragraph exactly. */
 function chunkParagraph(p: string): string[] {
@@ -321,21 +337,35 @@ function chunkParagraph(p: string): string[] {
   let cur = '';
   let sentences = 0;
   let words = 0;
-  for (const m of p.matchAll(/^\s+|\S+\s*/g)) {
-    const piece = m[0];
-    cur += piece;
-    if (/^\s/.test(piece)) continue;
-    words++;
-    const word = piece.trimEnd();
-    if (word.length < piece.length && /[.!?…]$/.test(word)) {
-      sentences++;
-      words = 0;
-    }
-    if (sentences >= CHUNK_SENTENCES || words >= CHUNK_WORDS) {
+  for (const m of p.matchAll(/[^\s.!?…]+|[.!?…]+|\s+/g)) {
+    const atom = m[0];
+    const blank = /^\s/.test(atom);
+    // A full chunk closes before the next word or punctuation run, so it keeps its trailing whitespace.
+    if (!blank && (sentences >= CHUNK_SENTENCES || words >= CHUNK_WORDS)) {
       chunks.push(cur);
       cur = '';
       sentences = 0;
       words = 0;
+    }
+    if (!blank) {
+      if (/^[.!?…]/.test(atom)) {
+        sentences++;
+        words = 0;
+      } else words++;
+    }
+    for (let i = 0; i < atom.length; ) {
+      let end = Math.min(i + PIECE_CHARS, atom.length);
+      // Do not cut a surrogate pair in half.
+      if (end < atom.length && /[\ud800-\udbff]/.test(atom[end - 1])) end--;
+      const piece = atom.slice(i, end);
+      if (cur && cur.length + piece.length > CHUNK_CHARS) {
+        chunks.push(cur);
+        cur = '';
+        sentences = 0;
+        words = 0;
+      }
+      cur += piece;
+      i = end;
     }
   }
   if (cur) chunks.push(cur);
@@ -352,6 +382,11 @@ export async function voikkoGrammar(paragraphs: string[], opts: { timeoutMs?: nu
     if (p.trim() === '') return;
     let start = 0;
     for (const chunk of chunkParagraph(p.replace(CONTROL, ' '))) {
+      // A blank chunk (inside a huge run of whitespace) has nothing to check, like a blank paragraph.
+      if (chunk.trim() === '') {
+        start += chunk.length;
+        continue;
+      }
       sentIndex.push(i);
       sentOffset.push(start);
       sentText.push(chunk);

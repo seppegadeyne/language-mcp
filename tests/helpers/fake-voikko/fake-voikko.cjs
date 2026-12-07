@@ -3,8 +3,10 @@
 // Voikko (tests/fixtures/voikko/recorded.json) so the suite needs no install.
 // FAKE_VOIKKO_MODE: unset or 4.3.3 (voikkospell with a PIPE as stdin corrupts the second word and
 // prints the last block twice, like the real 4.3.3; with a regular file the output is clean),
-// dup-last (last spell block twice for any stdin), master, no-dictionary, garbage, hang, stderr-error. LANGUAGE_MCP_VOIKKO_RECORD=1 records missing items from
-// the real tools found on PATH (this directory is skipped).
+// dup-last (last spell block twice for any stdin), limit-suggest:<N> (every word without a recording is a
+// generated unknown word; a -s run with more than N words fails), master, no-dictionary, garbage, hang, stderr-error. LANGUAGE_MCP_VOIKKO_RECORD=1 records missing items from
+// the real tools found on PATH (this directory is skipped). voikkogc splits a line longer than 99,999
+// characters into extra paragraphs, like the real 4.3.3.
 const fs = require('node:fs');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
@@ -124,7 +126,11 @@ function spell(args) {
   if (mode === 'hang') return hang();
   const lines = readStdin();
   const data = load();
-  const absent = [...new Set(lines.filter((w) => w !== '' && !(w in data.spell)))];
+  const limit = /^limit-suggest:(\d+)$/.exec(mode);
+  if (limit && args.includes('-s') && lines.length - 1 > Number(limit[1])) {
+    fail(`E: fake voikkospell: ${lines.length - 1} words with -s, more than ${limit[1]}`, 5);
+  }
+  const absent = limit ? [] : [...new Set(lines.filter((w) => w !== '' && !(w in data.spell)))];
   if (absent.length > 0) {
     if (!recording()) missing('voikkospell', absent[0]);
     // Always record both suggestions and morphology, whatever the caller asked for.
@@ -140,7 +146,7 @@ function spell(args) {
   const wantS = args.includes('-s');
   const wantM = args.includes('-m');
   const blocks = lines.map((w, i) => {
-    const r = data.spell[w];
+    const r = data.spell[w] ?? { c: false, s: [], a: [] };
     const out = [`${r.c ? 'C' : 'W'}: ${mode === 'garbage' && i === 1 ? 'garbage' : w}`];
     if (!r.c && wantS) out.push(...r.s.map((s) => `S: ${s}`));
     if (r.c && wantM) r.a.forEach((kvs, n) => kvs.forEach((kv) => out.push(`A(${w}):${n + 1}:${kv}`)));
@@ -186,7 +192,9 @@ function grammar() {
   if (mode === 'hang') return hang();
   const lines = readStdin();
   const data = load();
-  const absent = [...new Set(lines.filter((p) => !(p in data.grammar)))];
+  const MAX_LINE = 99999;
+  const isLong = (p) => [...p].length > MAX_LINE;
+  const absent = [...new Set(lines.filter((p) => !isLong(p) && !(p in data.grammar)))];
   if (absent.length > 0) {
     if (!recording()) missing('voikkogc', absent[0]);
     const real = runReal('voikkogc', ['-n', 'explanation_language=en', 'accept_titles=1', 'accept_unfinished_paragraphs=1', 'accept_bulleted_lists=1'], absent.join('\n') + '\n');
@@ -199,10 +207,17 @@ function grammar() {
     save(data);
   }
   const out = [];
-  lines.forEach((p, i) => {
-    for (const f of data.grammar[p]) out.push(`${i + 1} ${f}`);
-    out.push(`${i + 1} -`);
-  });
+  let n = 0;
+  for (const p of lines) {
+    if (isLong(p)) {
+      // Real 4.3.3 reads 99,999 characters per line; the rest becomes extra paragraphs without findings.
+      for (let k = Math.ceil([...p].length / MAX_LINE); k > 0; k--) out.push(`${++n} -`);
+      continue;
+    }
+    n++;
+    for (const f of data.grammar[p]) out.push(`${n} ${f}`);
+    out.push(`${n} -`);
+  }
   process.stdout.write(out.map((l) => l + '\n').join(''));
   if (mode === 'stderr-error') process.stderr.write('E: fake error after normal output\n');
 }

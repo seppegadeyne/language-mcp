@@ -389,3 +389,8 @@ test('positions are offsets into the original text, also after the first sentenc
   assert.deepEqual(slices(findLongCompoundsFi(sentences, analyses, 3).hits), ['Palvelutoimihenkilö']);
   assert.deepEqual(slices(analyzeVoiceFi(sentences, analyses, 'sinä').hits), ['Te', 'voitte', 'saatte', 'tehkää']);
 });
+
+test('baseFormOf skips a name reading: talostaan gives talo, not Talonen', async () => {
+  const { analyses } = await gather('talostaan');
+  assert.equal(baseFormOf('talostaan', analyses), 'talo');
+});
