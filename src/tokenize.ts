@@ -24,7 +24,7 @@ export const EMAIL_RE = /(?<![\w.+-])[\w.+-]+@[\w-]+\.[\w.-]+\b/gi;
 // so their TLD is not flagged as an unknown word. The \b after the TLD keeps
 // "this.common" from matching as "this.com". Shared with src/prose.ts.
 export const BARE_DOMAIN_RE =
-  /(?<![\w-])[\w-]+\.(?:nl|com|be|eu|org|net|info|biz|io|ai|dev|app|co|uk|de|fr|edu|gov)\b(?:\/\S*)?/gi;
+  /(?<![\w-])[\w-]+\.(?:nl|com|be|eu|org|net|info|biz|io|ai|dev|app|co|uk|de|fr|fi|edu|gov)\b(?:\/\S*)?/gi;
 
 const blanks = (m: string) => ' '.repeat(m.length);
 
