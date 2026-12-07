@@ -27,12 +27,21 @@
  * - Kandel & Moles (1958), French adaptation of Flesch Reading Ease:
  *   207 - 1.015 * ASL - 73.6 * ASW. Syllables are counted by
  *   src/syllables-fr.ts (mute final e not counted).
+ * - Wiio (1968) for Finnish: Wiio, Osmo A. (1968), "Readability, comprehension
+ *   and readership: An experimental study on the readability of Finnish magazine
+ *   articles, with special reference to readership" (Tampere, dissertation),
+ *   catalog record https://catalogue.nla.gov.au/catalog/181741, as given in
+ *   Utriainen (2018), eq. 2.1 (PDF p. 81): https://jyx.jyu.fi/bitstream/handle/123456789/58223/URN_ISBN_978-951-39-7456-5.pdf?sequence=7&isAllowed=y
+ *   — LT = 2,7 + 0,3 * PS (PS = long words per 100 words; long = 4+ syllables
+ *   in the BASE form). Output is a school-year level; count the base form's
+ *   syllables, not the inflected surface form.
  * ASL = average sentence length in words; ASW = average syllables per word.
  */
 
 import { countSyllables } from './syllables.js';
 import { countSyllablesEn } from './syllables-en.js';
 import { countSyllablesFr } from './syllables-fr.js';
+import { countSyllablesFi } from './syllables-fi.js';
 import type { Sentence, ProseLang } from './prose.js';
 
 export interface ReadabilityStats {
@@ -41,6 +50,7 @@ export interface ReadabilityStats {
   fleschReadingEase: number | null; // English only
   fleschKincaidGrade: number | null; // English only
   kandelMoles: number | null; // French only
+  wiio: number | null; // Finnish only
   lix: number | null; // Läsbarhetsindex (Dutch tool only)
   brouwer: number | null; // Brouwer Leesindex A (Dutch only)
   ari: number | null;
@@ -74,11 +84,12 @@ export const READABILITY_DEFAULTS: Record<ProseLang, Required<ReadabilityThresho
   en: { maxSentenceWords: 25, warnSentenceWords: 20, maxParaWords: 150, minWords: 50 },
   // French: same plain-language limits as English (no French-specific consensus).
   fr: { maxSentenceWords: 25, warnSentenceWords: 20, maxParaWords: 150, minWords: 50 },
+  fi: { maxSentenceWords: 20, warnSentenceWords: 15, maxParaWords: 150, minWords: 50 },
 };
 
 // Long-word threshold: Dutch compounds make >=4 syllables the useful cut;
 // English uses >=3 syllables ("complex words", as in the Gunning fog index).
-export const LONG_WORD_SYLLABLES: Record<ProseLang, number> = { nl: 4, en: 3, fr: 4 };
+export const LONG_WORD_SYLLABLES: Record<ProseLang, number> = { nl: 4, en: 3, fr: 4, fi: 4 };
 
 const round1 = (n: number) => Math.round(n * 10) / 10;
 
@@ -86,7 +97,8 @@ export function computeReadability(
   sentences: Sentence[],
   paraWordCounts: number[],
   opts: ReadabilityThresholds = {},
-  lang: ProseLang = 'nl'
+  lang: ProseLang = 'nl',
+  baseForm?: (word: string) => string | undefined
 ): ReadabilityStats {
   // Drop explicitly-undefined options: spreading { key: undefined } over the
   // defaults would clobber them (callers pass through optional tool params).
@@ -94,7 +106,7 @@ export function computeReadability(
     Object.entries(opts).filter(([, v]) => v !== undefined)
   ) as ReadabilityThresholds;
   const t = { ...READABILITY_DEFAULTS[lang], ...defined };
-  const syl = lang === 'en' ? countSyllablesEn : lang === 'fr' ? countSyllablesFr : countSyllables;
+  const syl = lang === 'en' ? countSyllablesEn : lang === 'fr' ? countSyllablesFr : lang === 'fi' ? countSyllablesFi : countSyllables;
   const longAt = LONG_WORD_SYLLABLES[lang];
 
   const wordCount = sentences.reduce((n, s) => n + s.words.length, 0);
@@ -121,6 +133,7 @@ export function computeReadability(
   let fleschReadingEase: number | null = null;
   let fleschKincaidGrade: number | null = null;
   let kandelMoles: number | null = null;
+  let wiio: number | null = null;
   let ari: number | null = null;
   let lix: number | null = null;
   let brouwer: number | null = null;
@@ -131,6 +144,19 @@ export function computeReadability(
       fleschDouma = round1(206.835 - 0.93 * asl - 77 * asw);
     } else if (lang === 'fr') {
       kandelMoles = round1(207 - 1.015 * asl - 73.6 * asw);
+    } else if (lang === 'fi') {
+      // Finnish has no Flesch-type formula; Wiio counts base-form syllables,
+      // which needs the caller's base-form lookup — without it the index is skipped.
+      if (baseForm) {
+        let longBaseForm = 0;
+        for (const s of sentences) {
+          for (const w of s.words) {
+            const base = baseForm(w.clean) ?? w.clean;
+            if (syl(base) >= longAt) longBaseForm++;
+          }
+        }
+        wiio = round1(2.7 + 0.3 * (100 * longBaseForm / wordCount));
+      }
     } else {
       fleschReadingEase = round1(206.835 - 1.015 * asl - 84.6 * asw);
       fleschKincaidGrade = round1(0.39 * asl + 11.8 * asw - 15.59);
@@ -150,6 +176,7 @@ export function computeReadability(
     fleschReadingEase,
     fleschKincaidGrade,
     kandelMoles,
+    wiio,
     lix,
     brouwer,
     ari,
@@ -199,4 +226,15 @@ export function fleschDoumaBand(score: number, min = 60): B1Band {
  */
 export function fleschReadingEaseBand(score: number, min = 60): B1Band {
   return readingEaseBand(score, min, 10);
+}
+
+/**
+ * Band of a Wiio index (a school-year scale: higher = harder). `max` is the
+ * tool parameter for the upper edge of the B1 zone (default 10); three points
+ * below it the text counts as easier, three points above it as much harder.
+ * Korpela's reading of Wiio's index: under 7 simple, 7 to 10 average, over 10 difficult.
+ */
+export function wiioBand(score: number, max = 10): B1Band {
+  if (score > max) return score <= max + 3 ? 'harder than B1' : 'much harder than B1';
+  return score < max - 3 ? 'easier than B1' : 'B1';
 }

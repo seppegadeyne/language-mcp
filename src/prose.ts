@@ -35,12 +35,21 @@ export interface Paragraph {
   text: string;
 }
 
-export type ProseLang = 'nl' | 'en' | 'fr';
+export type ProseLang = 'nl' | 'en' | 'fr' | 'fi';
 
 // Letters only: the Latin-1 block also holds the signs × (U+00D7) and ÷ (U+00F7).
+// Combining marks (U+0300-U+036F) continue a word, never start one.
 const L = 'A-Za-z\\u00C0-\\u00D6\\u00D8-\\u00F6\\u00F8-\\u024F';
 // A dotted abbreviation (o.a., i.v.m., e.g., U.S.) is one word, not one per letter.
-const WORD_RE = new RegExp(`(?<![${L}])[A-Za-z](?:\\.[A-Za-z])+(?![${L}])|[${L}][${L}'’-]*`, 'g');
+const WORD_RE = new RegExp(`(?<![${L}])[A-Za-z](?:\\.[A-Za-z])+(?![${L}])|[${L}][${L}'’\\u00AD\\u0300-\\u036F-]*`, 'g');
+// Finnish: a word token also takes ":" plus 1-4 lowercase letters when the
+// character before the colon is an uppercase letter or a digit and no letter
+// follows (EU:ssa, YK:n, A:n, 5:een). Everything else matches like WORD_RE.
+const FI_COLON_ENDING = '(?::\\p{Ll}{1,4}(?!\\p{L}))';
+const FI_WORD_RE = new RegExp(
+  `(?<![${L}])[A-Za-z](?:\\.[A-Za-z])+(?![${L}])|[${L}][${L}'’\\u00AD\\u0300-\\u036F-]*(?:(?<=\\p{Lu})${FI_COLON_ENDING})?|(?<![\\p{L}\\p{N}_.,:])\\d+${FI_COLON_ENDING}`,
+  'gu'
+);
 
 // Abbreviations whose dot must not end a sentence (lowercase, no final dot).
 const ABBREVIATIONS: Record<ProseLang, string[]> = {
@@ -68,7 +77,21 @@ const ABBREVIATIONS: Record<ProseLang, string[]> = {
     // Not listed on purpose: "est" (ordinary verb) and single letters ("M."
     // is covered by the capital-initial rule below).
   ],
+  fi: [
+    // Verified "with period" abbreviations (Kielitoimiston ohjepankki,
+    // Kotus: https://kielitoimistonohjepankki.fi/ohje/lyhenteet-pisteelliset/).
+    // n/s/v are ordinary words or end sentences ("noin", "sivu",
+    // "vuonna"), so they are protected only before a digit (see below).
+    // Deliberately left out because the dot can't be made safe: p. (päivä),
+    // ma. (määräaikainen), ap. (aamupäivä), ip. (iltapäivä).
+    'esim', 'ao', 'jne', 'ks', 'vrt', 'ym', 'yms', 'tms', 'mm', 'ns', 'nk', 'huom',
+    'os', 'puh', 'ts', 'eaa', 'em', 'ko', 'jr', 'sr', 'mt', 'mts', 'pvm', 'ark', 'vt',
+  ],
 };
+
+// Finnish list abbreviations and the unit mm are protected by dedicated rules
+// below; the generic loop must not protect them unconditionally.
+const FI_LIST_ABBREVIATIONS = new Set(['jne', 'yms', 'ym', 'tms', 'mm']);
 
 const DOT = '\x00'; // placeholder, same length as '.', offsets preserved
 
@@ -95,14 +118,30 @@ export function stripNonProse(text: string): string {
 export function protectAbbreviations(text: string, lang: ProseLang = 'nl'): string {
   let t = text;
   for (const ab of ABBREVIATIONS[lang]) {
+    // jne/yms/ym/tms/mm are protected by the dedicated Finnish rules below.
+    if (lang === 'fi' && FI_LIST_ABBREVIATIONS.has(ab)) continue;
     // " etc." / "(o.a." — abbreviation followed by a dot, not at a real end.
     // Escape inner dots: unescaped, "i.v.m" would also match "ixvym".
     const re = new RegExp(`(^|[\\s(\u00a0[])(${escapeRe(ab)})\\.`, 'gi');
     t = t.replace(re, (_m, p1: string, p2: string) => `${p1}${p2.replace(/\./g, DOT)}${DOT}`);
   }
+  // Finnish list abbreviations (jne, yms, ym, tms) close a list: protect the
+  // dot only when a lowercase letter or a digit follows (after whitespace).
+  if (lang === 'fi') t = t.replace(/(^|[\s(\u00a0[])(jne|yms|ym|tms)\.(?=[\s\u00a0]+[\p{Ll}\d])/gu, (_m, p1: string, p2: string) => `${p1}${p2}${DOT}`);
+  // Finnish mm (millimeter) right after a digit is a unit, not an abbreviation.
+  if (lang === 'fi') t = t.replace(/(^|[\s(\u00a0[])((?<!\d\s)mm)\./gu, (_m, p1: string, p2: string) => `${p1}${p2}${DOT}`);
   // French "l'art. 5": after an elision only when a number follows ("l'art." can end a sentence).
   // p., art., al., no. are also words ("le pop art."): only before a number.
   if (lang === 'fr') t = t.replace(/(^|[\s(\u00a0['’])(art|al|chap|ex|p|no)\.(?=[\s\u00a0]+(?:\d|ex[.\x00]))/gi, (_m, p1: string, p2: string) => `${p1}${p2}${DOT}`);
+  // Finnish n. (noin), s. (sivu), v. (vuonna): all ordinary words that can
+  // end a sentence; protect them only before a digit, like the French p./art.
+  if (lang === 'fi') t = t.replace(/(^|[\s(\u00a0[])(n|s|v)\.(?=[\s\u00a0]+\d)/gi, (_m, p1: string, p2: string) => `${p1}${p2}${DOT}`);
+  // Finnish ordinals and dates: a number + period + space + lowercase letter or
+  // digit is an ordinal/date, not a sentence end (3. kerros, 7. joulukuuta 2026,
+  // 24.12. klo 18). A capital letter after the dot still ends the sentence.
+  if (lang === 'fi') t = t.replace(/(\d)\.(?=\s+[\p{Ll}\d])/gu, (_m, d: string) => `${d}${DOT}`);
+  // Finnish date ranges: "2.–7. marraskuuta" — the dot before the en dash.
+  if (lang === 'fi') t = t.replace(/(\d)\.(?=[–—-]\d)/g, (_m, d: string) => `${d}${DOT}`);
   // Single capital initials: "J. Jansen" — letter + dot + space + capital.
   t = t.replace(/(^|[\s(\u00a0[])([A-Z])\.(?=\s+[A-Z])/g, (_m, p1: string, p2: string) => `${p1}${p2}${DOT}`);
   // Ordinals and decimals: "3.5", "art. 5"? keep art.; decimals:
@@ -151,17 +190,19 @@ export function splitSentences(protectedText: string): Array<{ text: string; sta
 }
 
 /** Word tokens with offsets inside a sentence (or any text snippet). */
-export function wordTokens(text: string): WordToken[] {
+export function wordTokens(text: string, lang: ProseLang = 'nl'): WordToken[] {
   const tokens: WordToken[] = [];
   let m: RegExpExecArray | null;
-  WORD_RE.lastIndex = 0;
-  while ((m = WORD_RE.exec(text)) !== null) {
-    let clean = m[0].replace(/['’-]+$/, '');
+  const re = lang === 'fi' ? FI_WORD_RE : WORD_RE;
+  re.lastIndex = 0;
+  while ((m = re.exec(text)) !== null) {
+    let clean = m[0].replace(/\u00AD/g, ''); // soft hyphens: invisible, not part of the word
+    clean = clean.replace(/['’-]+$/, '');
     clean = clean.replace(/^['’]+/, '');
     // One-letter words count: "a", "I", "u", "à", "y" are frequent, and the
     // French passive needs "a" as an auxiliary ("a été envoyé").
     if (clean.length < 1) continue;
-    tokens.push({ raw: m[0], clean: clean.toLowerCase(), start: m.index, end: m.index + m[0].length });
+    tokens.push({ raw: m[0], clean: clean.normalize('NFC').toLowerCase(), start: m.index, end: m.index + m[0].length });
   }
   return tokens;
 }
@@ -194,11 +235,11 @@ export function analyzeProse(
       text: sentText,
       start: s.start,
       end: s.end,
-      words: wordTokens(stripped.slice(s.start, s.end).replace(new RegExp(DOT, 'g'), '.')),
+      words: wordTokens(stripped.slice(s.start, s.end).replace(new RegExp(DOT, 'g'), '.'), lang),
     };
   });
   // A leftover "sentence" without words (a stray abbreviation dot) would lower
-  // the average sentence length; French drops them (Dutch and English keep the
-  // calibrated behavior).
-  return { sentences: lang === 'fr' ? sentences.filter((s) => s.words.length > 0) : sentences, paragraphs: splitParagraphs(stripped) };
+  // the average sentence length; French and Finnish drop them (Dutch and
+  // English keep the calibrated behavior).
+  return { sentences: lang === 'fr' || lang === 'fi' ? sentences.filter((s) => s.words.length > 0) : sentences, paragraphs: splitParagraphs(stripped) };
 }

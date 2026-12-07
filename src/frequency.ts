@@ -1,10 +1,11 @@
 /**
- * Zipf word-frequency lookups for the B1 layers (Dutch and French).
+ * Zipf word-frequency lookups for the B1 layers (Dutch, French and Finnish).
  *
  * Data: assets/frequency/<lang>-zipf.tsv — top 50k word forms with Zipf
  * frequencies derived from hermitdave/FrequencyWords <lang>_50k.txt
  * (OpenSubtitles2018; content CC BY-SA 4.0). See that directory's README for
- * provenance, license, and the spoken-language bias caveat.
+ * provenance, license, and the spoken-language bias caveat. Finnish lookups
+ * NFC-normalize before lowercasing; Finnish needs no elision handling.
  *
  * Each table is parsed once per process (lazy singleton). Lookup candidates
  * mirror src/hunspell.ts: the install-relative path first, then the current
@@ -23,7 +24,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-export type FrequencyLang = 'nl' | 'fr';
+export type FrequencyLang = 'nl' | 'fr' | 'fi';
 
 const tables = new Map<FrequencyLang, { map: Map<string, number>; available: boolean }>();
 
@@ -64,11 +65,11 @@ export function frequencyTableAvailable(lang: FrequencyLang = 'nl'): boolean {
 /**
  * Zipf frequency of a word form, or null when not in the top-50k table.
  * French: the source list keeps an elided clitic (l', d', qu') as its own
- * token, so it is stripped before the lookup.
+ * token, so it is stripped before the lookup. Finnish: normalized NFC first.
  */
 export function getZipf(word: string, lang: FrequencyLang): number | null {
   // The French table uses straight apostrophes (aujourd'hui, quelqu'un).
-  const w = (lang === 'fr' ? stripFrenchElision(word.normalize('NFC')).replace(/’/g, "'") : word).toLowerCase();
+  const w = (lang === 'fr' ? stripFrenchElision(word.normalize('NFC')).replace(/’/g, "'") : lang === 'fi' ? word.normalize('NFC') : word).toLowerCase();
   const v = loadTable(lang).get(w);
   return v === undefined ? null : v;
 }
@@ -77,6 +78,14 @@ export function getZipf(word: string, lang: FrequencyLang): number | null {
 export function stripFrenchElision(word: string): string {
   return word.replace(/^(?:[cdjlmnst]|qu|jusqu|lorsqu|puisqu|quoiqu)['’](?=\p{L})/iu, '');
 }
+
+/**
+ * Finnish default for rare_word_zipf_max. The lowest value in the Finnish table is
+ * 3.05 (top 50k forms of 119 million tokens), so the default 3 of the other
+ * languages flags nothing. 3.25 flags about 3% of the known words in every genre
+ * of the evaluation corpus (215 texts, 2026-12-07; tests/eval/b1-fi-corpus.ts).
+ */
+export const RARE_ZIPF_DEFAULT_FI = 3.25;
 
 /** Zipf frequency of a Dutch word form, or null when not in the top-50k table. */
 export function getDutchZipf(word: string): number | null {

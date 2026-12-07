@@ -7,26 +7,34 @@ import { extractWords, scanWords, MAX_SPELL_WORDS, type Token } from './tokenize
 import { findBritticisms } from './britticisms.js';
 import { findDutchSpellingIssues } from './dutch-spelling.js';
 import { analyzeProse, wordTokens } from './prose.js';
-import { bandTarget, computeReadability, fleschDoumaBand, fleschReadingEaseBand } from './readability.js';
+import { bandTarget, computeReadability, fleschDoumaBand, fleschReadingEaseBand, wiioBand } from './readability.js';
 import { findB1Hits, findNominalizations, analyzeVoice } from './b1rules.js';
-import { getZipf, frequencyTableAvailable, stripFrenchElision, type FrequencyLang } from './frequency.js';
+import { getZipf, frequencyTableAvailable, stripFrenchElision, RARE_ZIPF_DEFAULT_FI, type FrequencyLang } from './frequency.js';
 import { suggestSynonyms } from './synonyms.js';
 import { findB1HitsEn, findNominalizationsEn, analyzeAddressEn } from './b1rules-en.js';
 import { findB1HitsFr, findNominalizationsFr, findReaderRefsFr } from './b1rules-fr.js';
 import { findFrenchSpellingIssues } from './french-spelling.js';
 import { findFrenchGrammarIssues } from './grammar-fr.js';
+import { findFinnishGrammarIssues } from './grammar-fi.js';
+import { findFinnishSpellingIssues } from './finnish-spelling.js';
+import { canSendToVoikko, voikkoHyphenate, voikkoStatus, voikkoWords, type VoikkoWord } from './voikko.js';
+import { formatFinnishWordDetails } from './word-details-fi.js';
 import { formatFrenchWordDetails, formatWiktionaryFr, frenchLexiconAvailable, frenchLexiconError, lookupFrenchWord, lookupWiktionaryFr } from './lexicon-fr.js';
 import { detectPassives } from './passive.js';
 import { detectPassivesEn } from './passive-en.js';
 import { detectPassivesFr } from './passive-fr.js';
 import { analyzeVoiceFr } from './voice-fr.js';
+import { detectPassivesFi } from './passive-fi.js';
+import { analyzeVoiceFi, type VoiceFi } from './voice-fi.js';
+import { baseFormOf, baseFormsOf, writtenFormsWithoutAnalysis, findLongCompoundsFi, findNominalizationsFi } from './b1morph-fi.js';
+import { findB1RuleHitsFi, type B1HitFi } from './b1rules-fi.js';
 import { InputError, inputErrorResult, resolveInput, sourceSchema, type ResolvedInput, type SourceArgs } from './source.js';
 import { checkTranslation, GlossaryError, parseGlossary, type GlossaryEntry } from './translation.js';
 
 const molex = new MolexClient();
 
 const server = new McpServer(
-  { name: 'language-mcp', version: '0.13.0' },
+  { name: 'language-mcp', version: '0.14.0' },
   { capabilities: { tools: {} } }
 );
 
@@ -394,7 +402,7 @@ const FRENCH_DICT_MISSING =
  * the same way in every language. French only: elided acronyms and codes
  * (l'ADN, d'IA, l'EN795) are not words for the dictionary.
  */
-function spellTokens(text: string, protectedTerms: string[] | undefined, lang: 'nl' | 'en_US' | 'fr') {
+function spellTokens(text: string, protectedTerms: string[] | undefined, lang: 'nl' | 'en_US' | 'fr' | 'fi') {
   const { tokens, truncatedAt } = scanWords(text);
   const spans: Array<[number, number]> = [];
   for (const term of protectedTerms ?? []) {
@@ -404,12 +412,24 @@ function spellTokens(text: string, protectedTerms: string[] | undefined, lang: '
   }
   const isProtected = (start: number, end: number) => spans.some(([a, b]) => start >= a && end <= b);
   let protectedSkipped = 0;
-  const kept = tokens.filter((t) => {
+  // Finnish: the tokenizer starts at letters, so 24-vuotias arrives as vuotias; take the digits back in.
+  const source = lang === 'fi'
+    ? tokens.map((t) => {
+        const m = /\d+-$/.exec(text.slice(Math.max(0, t.index - 12), t.index));
+        return m ? { word: m[0] + t.word, clean: m[0] + t.clean, index: t.index - m[0].length } : t;
+      })
+    : tokens;
+  const kept = source.filter((t) => {
     if (lang === 'fr' && /^(?:[cdjlmnst]|qu|jusqu|lorsqu|puisqu|quoiqu)['’]\p{Lu}[\p{Lu}\d]+$/u.test(t.clean)) return false;
     // French ordinal suffix after digits (1er, 2es, 3ème): the tokenizer drops
     // the digits; findFrenchSpellingIssues reports nonstandard endings.
     if (lang === 'fr' && t.index > 0 && /\d/.test(text[t.index - 1])
       && /^(?:er|re|ers|res|es|d|de|ds|des|i?[eèé]mes?|[eè]res?|iers?)$/i.test(t.clean)) return false;
+    if (lang === 'fi') {
+      // Case ending after a colon (EU:n, USA:ssa, 5:een, 25 %:n) and HTML entities are not words.
+      if (text[t.index - 1] === ':' && t.index >= 2 && /[\p{L}\p{N}%)]/u.test(text[t.index - 2])) return false;
+      if (text[t.index - 1] === '&' && text[t.index + t.word.length] === ';') return false;
+    }
     if (lang === 'fr') {
       const end = t.index + t.word.length;
       // Roman ordinals (XXème, Vème, IIIe): the rule layer reports the suffix.
@@ -657,7 +677,7 @@ function withInput<A extends SourceArgs>(
     }
     const result = await check({ ...args, text: input.text });
     const first = result.content[0];
-    if (first && first.type === 'text' && !/^(?:B1 check failed|French dictionary not found)/.test(first.text)) {
+    if (first && first.type === 'text' && !/^(?:B1 check failed|French dictionary not found|Finnish spell check (?:unavailable|failed))/.test(first.text)) {
       const lines = first.text.split('\n');
       lines.splice(1, 0, input.summary);
       first.text = lines.join('\n');
@@ -715,7 +735,7 @@ function frenchSynonyms(word: string): ReturnType<typeof suggestSynonyms> {
   return kept.length > 0 ? { ...syn, suggestions: kept } : null;
 }
 
-function rareWordLines(lines: string[], text: string, lang: FrequencyLang, zipfMax: number): void {
+function rareWordLines(lines: string[], text: string, lang: FrequencyLang, zipfMax: number, baseForms?: (word: string) => string[]): void {
   if (!frequencyTableAvailable(lang)) {
     lines.push('');
     lines.push(`Word frequency: skipped (assets/frequency/${lang}-zipf.tsv not found in this install).`);
@@ -725,6 +745,15 @@ function rareWordLines(lines: string[], text: string, lang: FrequencyLang, zipfM
   let knownWords = 0;
   for (const tok of extractWords(text, Number.POSITIVE_INFINITY)) {
     let zipf = getZipf(tok.clean, lang);
+    // Finnish: the value of a word is the highest over the form and the base forms of all its readings;
+    // a word is known when any of them is in the table.
+    if (lang === 'fi' && baseForms) {
+      for (const base of baseForms(tok.clean.toLowerCase())) {
+        if (base === tok.clean) continue;
+        const baseZipf = getZipf(base, 'fi');
+        if (baseZipf !== null && (zipf === null || baseZipf > zipf)) zipf = baseZipf;
+      }
+    }
     if (zipf === null) continue;
     knownWords++;
     // French: a rare form of a common lemma is not rare (cliquez -> cliquer, générales -> général).
@@ -745,25 +774,28 @@ function rareWordLines(lines: string[], text: string, lang: FrequencyLang, zipfM
     lines.push(`- No rare words below Zipf ${zipfMax}.`);
   } else {
     for (const [word, info] of rareList.slice(0, 20)) {
-      const syn = lang === 'nl' ? suggestSynonyms(word, 3, 0.5, lang) : frenchSynonyms(word);
-      const tail = !syn
-        ? 'rare word, consider a plain alternative'
-        : lang === 'nl'
-          ? `rare word, try: ${syn.suggestions.join(', ')}`
-          : `rare word, thesaurus hint (check the meaning): ${syn.suggestions.join(', ')}`;
+      let tail = 'rare word, consider a plain alternative';
+      if (lang === 'nl') {
+        const syn = suggestSynonyms(word, 3, 0.5, lang);
+        if (syn) tail = `rare word, try: ${syn.suggestions.join(', ')}`;
+      } else if (lang === 'fr') {
+        const syn = frenchSynonyms(word);
+        if (syn) tail = `rare word, thesaurus hint (check the meaning): ${syn.suggestions.join(', ')}`;
+      }
       lines.push(`- "${word}" (Zipf ${info.zipf.toFixed(1)}, ${info.count}x, position ${info.index}) — ${tail}`);
     }
     if (rareList.length > 20) lines.push(`- ...and ${rareList.length - 20} more`);
   }
   lines.push(`- Rare words: ${rareList.length} (${knownWords > 0 ? Math.round((rareList.length / knownWords) * 100) : 0}% of known words; ${knownWords} in table)`);
   if (lang === 'nl') lines.push(`- Synonym suggestions: Open Dutch WordNet (CC BY-SA), only shown when clearly more frequent`);
-  else lines.push(`- Synonym hints: Dicollecte thesaurus (LGPL), loose and sense-blind, only shown when clearly more frequent`);
+  else if (lang === 'fr') lines.push(`- Synonym hints: Dicollecte thesaurus (LGPL), loose and sense-blind, only shown when clearly more frequent`);
+  else lines.push(`- Zipf table: OpenSubtitles2018 top 50k table, spoken-language bias, holds inflected forms; base forms come from Voikko`);
 }
 
 /** Rule findings block, same format for every spelling tool with a rule layer. */
 const GRAMMAR_LIMIT = 100;
 
-function ruleLines(lines: string[], rules: ReturnType<typeof findDutchSpellingIssues>, header = 'Rule-based spelling findings:'): void {
+function ruleLines(lines: string[], rules: Array<Omit<ReturnType<typeof findDutchSpellingIssues>[number], 'confidence'> & { confidence: string }>, header = 'Rule-based spelling findings:'): void {
   if (rules.length === 0) return;
   lines.push(header);
   for (const hit of rules) {
@@ -1023,6 +1055,474 @@ server.tool(
     const sug = r.suggestions.length ? r.suggestions.join(', ') : '(no suggestions)';
     return { content: [{ type: 'text', text: `"${clean}" is NOT correct. Suggestions: ${sug}` }] };
   }
+);
+
+/**
+ * Finnish tools: spelling through an installed Voikko (external process, ADR 003).
+ */
+const voikkoDown = (reason: string | undefined): CheckResult => ({
+  content: [{ type: 'text', text: `Finnish spell check unavailable: Voikko not found (${reason ?? 'unknown reason'}). Install libvoikko and the voikko-fi dictionary; see docs/finnish.md.` }],
+  isError: true,
+});
+const voikkoFailed = (e: unknown): CheckResult => ({
+  content: [{ type: 'text', text: `Finnish spell check failed: ${e instanceof Error ? e.message : String(e)}` }],
+  isError: true,
+});
+
+/** A hyphen part that needs no dictionary: one letter, digits only, or 2 to 5 capitals. */
+const FI_PLAIN_PART = /^(?:\p{L}|\d+|\p{Lu}{2,5})$/u;
+
+interface FiUnknown { word: string; suggestions: string[]; count: number; first_index: number }
+
+/** First SUGGESTION_LIMIT unique forms in text order; the rest are listed without suggestions. */
+export function plannedSuggestions(forms: string[]) {
+  const unique = [...new Set(forms)];
+  return { forms: unique.slice(0, SUGGESTION_LIMIT), omitted: Math.max(0, unique.length - SUGGESTION_LIMIT) };
+}
+
+/** Unknown words and hyphenated compounds to review, from Voikko's answers for the tokens. */
+async function finnishFindings(tokens: Token[], text: string, covered: Array<[number, number]> = []) {
+  const inCovered = (start: number, end: number) => covered.some(([a, b]) => start >= a && end <= b);
+  // Voikko accepts `esim.` and rejects `esim`: send the dot when the text has one right after the word.
+  const sentOf = (t: Token) => t.clean + (text[t.index + t.word.length] === '.' && t.word === t.clean ? '.' : '');
+  const results = await voikkoWords(tokens.map(sentOf), { suggestions: false });
+  const rejected = tokens.filter((t) => results.get(sentOf(t))?.correct === false);
+  // Offsets and lengths are counted in t.word (soft hyphens included), like t.index.
+  const parts = (t: Token) => {
+    const out: Array<{ part: string; offset: number; length: number }> = [];
+    const lead = t.word.length - t.word.replace(/^['’]+/, '').length;
+    let offset = lead;
+    for (const raw of t.word.slice(lead).replace(/['’]+$/, '').split('-')) {
+      const part = raw.replace(/\u00AD/g, '');
+      if (part && !FI_PLAIN_PART.test(part)) out.push({ part, offset, length: raw.length });
+      offset += raw.length + 1;
+    }
+    return out;
+  };
+  const hyphenated = rejected.filter((t) => t.clean.includes('-'));
+  const partResults = hyphenated.length
+    ? await voikkoWords(hyphenated.flatMap((t) => parts(t).map((p) => p.part)), { suggestions: false })
+    : new Map<string, VoikkoWord>();
+  // One entry per occurrence that is still listed; suggestions are asked only for
+  // the first SUGGESTION_LIMIT unique forms (hyphen parts included).
+  const units: Array<{ kind: 'unknown' | 'review'; word: string; form: string; index: number }> = [];
+  for (const t of rejected) {
+    if (inCovered(t.index, t.index + t.word.length)) continue;
+    // A token Voikko never saw (too long) is unknown, not a compound whose parts passed.
+    if (!t.clean.includes('-') || !canSendToVoikko(sentOf(t))) {
+      units.push({ kind: 'unknown', word: t.clean, form: sentOf(t), index: t.index });
+      continue;
+    }
+    const bad = parts(t).filter((p) => partResults.get(p.part)?.correct === false);
+    const badVisible = bad.filter((p) => !inCovered(t.index + p.offset, t.index + p.offset + p.length));
+    if (bad.length === 0) units.push({ kind: 'review', word: t.clean, form: sentOf(t), index: t.index });
+    for (const p of badVisible) units.push({ kind: 'unknown', word: p.part, form: p.part, index: t.index + p.offset });
+  }
+  const { forms: suggestedForms, omitted: suggestionsOmitted } = plannedSuggestions(units.map((u) => u.form));
+  const sugResults = suggestedForms.length
+    ? await voikkoWords(suggestedForms, { suggestions: true })
+    : new Map<string, VoikkoWord>();
+  const sugOf = (u: { word: string; form: string }) => {
+    const sug = sugResults.get(u.form)?.suggestions ?? [];
+    return u.form.endsWith('.') ? sug.map((s) => (s.endsWith('.') ? s.slice(0, -1) : s)) : sug;
+  };
+  const unknown = new Map<string, FiUnknown>();
+  const review = new Map<string, FiUnknown>();
+  const add = (map: Map<string, FiUnknown>, word: string, suggestions: string[], index: number) => {
+    const e = map.get(word) ?? { word, suggestions, count: 0, first_index: index };
+    e.count++;
+    map.set(word, e);
+  };
+  for (const u of units) {
+    add(u.kind === 'unknown' ? unknown : review, u.word, sugOf(u), u.index);
+  }
+  const order = (m: Map<string, FiUnknown>) => [...m.values()].sort((a, b) => b.count - a.count || a.word.localeCompare(b.word));
+  return { unknown: order(unknown), review: order(review), suggestionsOmitted };
+}
+
+/**
+ * check_finnish_text: spell-check for Finnish text (Voikko).
+ */
+server.tool(
+  'check_finnish_text',
+  'Spell-check Finnish text locally with Voikko (libvoikko with the voikko-fi dictionary, installed separately and run as an external process). Returns unknown words with suggestions and exact positions. Case endings after a colon (EU:n, USA:ssa, 5:een), abbreviations with a dot (esim.), compounds with a hyphen (linja-auto, 24-vuotias), and apostrophes (vaa\'an) are handled; a hyphenated compound whose parts are all known but that Voikko does not accept as written is listed separately for review. Also reports rule findings: fixed expressions written as one word, spaces before % and units, decimal comma, clock times, calendar capitals, colon before case endings, abbreviation periods, number compounds, and comma before että/jotta/koska, with Kielitoimiston ohjepankki (Kotus) sources. Grammar findings come from the Voikko grammar checker (a small measured set of error codes: duplicate words, negative verb mismatches, wrong infinitive forms, spacing before punctuation, and similar) and are review hints, not verdicts; the report\'s Grammar line says whether it ran. Mark brand or product names with protected_terms. If Voikko is not installed the tool returns an error that says so.',
+  {
+    text: z.string().optional().describe('The Finnish text to check (or pass path)'),
+    ...sourceSchema,
+    context: z.string().optional().describe('Optional label, e.g. "etusivu"'),
+    protected_terms: PROTECTED_TERMS_SCHEMA.describe('Case-sensitive names or titles (up to 100; horizontal whitespace may vary). Words inside an occurrence are not reported as unknown and grammar findings there are skipped.'),
+    grammar: z.enum(['auto', 'off']).optional().describe('Grammar findings from the Voikko grammar checker: "auto" (default) or "off"'),
+  },
+  withInput(async ({ text, context, protected_terms, grammar = 'auto' }) => {
+    const status = await voikkoStatus();
+    if (!status.available) return voikkoDown(status.reason);
+    const { tokens, truncatedAt, protectedSkipped } = spellTokens(text, protected_terms, 'fi');
+    const rules = findFinnishSpellingIssues(text, { protectedTerms: protected_terms });
+    let gram: Awaited<ReturnType<typeof findFinnishGrammarIssues>> | null;
+    try {
+      gram = grammar === 'off' ? null : await findFinnishGrammarIssues(text, { protectedTerms: protected_terms });
+    } catch (e) {
+      return voikkoFailed(e);
+    }
+    // Our own rules explain a span first; drop grammar findings that overlap them.
+    const grammarIssues = (gram?.issues ?? []).filter((g) => !rules.some((r) => g.index < r.end && r.index < g.end));
+    const covered: Array<[number, number]> = [
+      ...rules.map((r) => [r.index, r.end] as [number, number]),
+      ...grammarIssues.filter((g) => g.ruleId === 'fi-grammar-autocorrect-pair').map((g) => [g.index, g.end] as [number, number]),
+    ];
+    let found: Awaited<ReturnType<typeof finnishFindings>>;
+    try {
+      found = await finnishFindings(tokens, text, covered);
+    } catch (e) {
+      return voikkoFailed(e);
+    }
+    const { unknown, review, suggestionsOmitted } = found;
+    const lines: string[] = [`Finnish spell check (Voikko ${status.version ?? 'unknown'}, dictionary ${status.dictionary}, external process, local)`];
+    if (context) lines.push(`Context: ${context}`);
+    lines.push(`${tokens.length} words checked, ${unknown.length} unknown words${review.length ? `, ${review.length} hyphenated compounds to review` : ''}.`);
+    lines.push(`${rules.length} rule findings (selected patterns; review before changing text).`);
+    if (!gram) lines.push('Grammar: off.');
+    else if (gram.status === 'ok') lines.push(`Grammar: Voikko grammar checker (external process; selected error codes), ${grammarIssues.length} findings.`);
+    else lines.push(`Grammar: not checked (${gram.detail}).`);
+    if (protectedSkipped > 0) lines.push(`${protectedSkipped} words skipped inside protected terms.`);
+    const grammarNote = gram?.status === 'ok' ? '' : ' (Grammar is not checked.)';
+    if (unknown.length === 0 && rules.length === 0 && review.length === 0 && grammarIssues.length === 0) {
+      lines.push(`OK: no unknown words, rule findings, or grammar findings found.${grammarNote}`);
+    } else if (unknown.length === 0) {
+      lines.push(`No unknown words found.${grammarNote}`);
+    } else {
+      lines.push('Potential spelling errors (suggestions = closest corrections):');
+      for (const f of unknown) {
+        const sug = f.suggestions.length ? f.suggestions.join(', ') : '(none)';
+        lines.push(`- ${truncate(f.word, 80)}${f.count > 1 ? ` [${f.count}x]` : ''} → ${sug} (position ${f.first_index})`);
+      }
+    }
+    if (review.length > 0) {
+      lines.push('Hyphenated compounds to review (each part is a known word; Voikko does not accept the compound as written):');
+      for (const f of review) {
+        const sug = f.suggestions.length ? f.suggestions.join(', ') : '(none)';
+        lines.push(`- ${truncate(f.word, 80)}${f.count > 1 ? ` [${f.count}x]` : ''} → ${sug} (position ${f.first_index})`);
+      }
+    }
+    ruleLines(lines, rules);
+    ruleLines(lines, grammarIssues.slice(0, GRAMMAR_LIMIT), 'Grammar findings (Voikko grammar checker; review hints, not verdicts):');
+    if (grammarIssues.length > GRAMMAR_LIMIT) lines.push(`- ...and ${grammarIssues.length - GRAMMAR_LIMIT} more grammar findings (check the text in ranges to see them).`);
+    return spellLimitNote(lines, truncatedAt, suggestionsOmitted);
+  })
+);
+
+/**
+ * validate_finnish_word: quick local yes/no + suggestions for one word.
+ */
+server.tool(
+  'validate_finnish_word',
+  'Quickly check a single Finnish word locally with Voikko (installed separately, external process) for correct spelling, with suggestions for spelling errors. Accepts case endings after a colon (EU:n), hyphenated compounds (linja-auto), and apostrophes (vaa\'an).',
+  {
+    word: z.string().describe('Single Finnish word'),
+  },
+  async ({ word }) => {
+    const clean = word.trim().replace(/\u00AD/g, '');
+    if (!/\p{L}/u.test(clean)) return EMPTY_WORD;
+    if (/[\s,;/|]/u.test(clean)) return MULTI_WORD;
+    const status = await voikkoStatus();
+    if (!status.available) return voikkoDown(status.reason);
+    let r: VoikkoWord | undefined;
+    try {
+      r = (await voikkoWords([clean], { suggestions: true })).get(clean);
+    } catch (e) {
+      return voikkoFailed(e);
+    }
+    const via = `(Voikko ${status.version ?? 'unknown'}, dictionary ${status.dictionary})`;
+    if (!r) return { content: [{ type: 'text', text: `Could not check "${clean}".` }], isError: true };
+    if (r.correct) return { content: [{ type: 'text', text: `"${clean}" is spelled correctly. ${via}` }] };
+    const sug = r.suggestions.length ? r.suggestions.join(', ') : '(no suggestions)';
+    return { content: [{ type: 'text', text: `"${clean}" is NOT correct. Suggestions: ${sug} ${via}` }] };
+  }
+);
+
+/**
+ * get_finnish_word_details: Voikko morphology, hyphenation, and Zipf frequency.
+ */
+server.tool(
+  'get_finnish_word_details',
+  'Get Finnish word details locally from Voikko (installed separately, external process): spelling, hyphenation, and every morphological analysis (base form, word class, case, number, person, mood, tense, participle, possessive suffix, comparison, compound parts), plus Zipf frequency from the bundled OpenSubtitles2018 top-50k table. An unknown word gets suggestions only.',
+  {
+    word: z.string().describe('Finnish word or word form to look up'),
+  },
+  async ({ word }) => {
+    const clean = word.trim().replace(/\u00AD/g, '');
+    if (!/\p{L}/u.test(clean)) return EMPTY_WORD;
+    if (/[\s,;/|]/u.test(clean)) return MULTI_WORD;
+    const status = await voikkoStatus();
+    if (!status.available) return voikkoDown(status.reason);
+    try {
+      const r = (await voikkoWords([clean], { suggestions: true, morphology: true })).get(clean);
+      if (!r) return { content: [{ type: 'text', text: `Could not check "${clean}".` }], isError: true };
+      let hyphenation: string | null = null;
+      if (r.correct) {
+        const parts = (await voikkoHyphenate([clean])).get(clean) ?? [clean];
+        hyphenation = parts.map((p, i) => (i > 0 && !p.startsWith('-') ? `-${p}` : p)).join('');
+      }
+      const baseForm = baseFormOf(clean, new Map([[clean, r]])) ?? null;
+      const text = formatFinnishWordDetails({
+        word: clean, version: status.version, dictionary: status.dictionary, correct: r.correct, suggestions: r.suggestions,
+        analyses: r.analyses, hyphenation, zipfForm: getZipf(clean, 'fi'), zipfBase: baseForm ? getZipf(baseForm, 'fi') : null, baseForm,
+      });
+      return { content: [{ type: 'text', text }] };
+    } catch (e) {
+      return voikkoFailed(e);
+    }
+  }
+);
+
+// 9: the 90th percentile of 215 Finnish texts in 7 genres (9.00; tests/eval/b1-fi-corpus.ts, 2026-12-07).
+const NOMINALIZATION_HIGH_FI = 9;
+
+/** Finnish B1 proxies: jargon/wordy/hidden/filler/idiom hits with the rule basis tag. */
+function fiHitLine(lines: string[], h: B1HitFi): void {
+  lines.push(`- "${h.matched}" → ${h.plain} [${h.basis}] (position ${h.index})${h.note ? ` — ${h.note}` : ''}`);
+}
+
+/**
+ * check_finnish_b1_text: deterministic plain-language (B1) proxies for Finnish
+ * text (Voikko). Same structure and output shape as check_french_b1_text.
+ */
+server.tool(
+  'check_finnish_b1_text',
+  'Check Finnish text for B1-level plain-language proxies: readability (Wiio index, 1968, a long-word index on a school-year scale; long words counted on base forms from Voikko), sentence and paragraph length, passive voice (Voikko morphology; review flags, not verdicts), administrative jargon and wordy phrases with plain Finnish replacements, hidden verbs (suorittaa tarkastus → tarkastaa), filler words, idioms, third-person references to the reader, and sinä/te address-form consistency. Rare-word flags come from a Zipf frequency table (OpenSubtitles2018 top 50k, spoken-language bias); a word is known when either the form or its base form is in the table. Wiio needs a local Voikko (libvoikko and the voikko-fi dictionary, installed separately, external process). These are deterministic proxies, not a validated B1 verdict. Use together with check_finnish_text (spelling) for complete language review.',
+  {
+    text: z.string().optional().describe('The Finnish text to check (or pass path)'),
+    ...sourceSchema,
+    context: z.string().optional().describe('Optional label, e.g. "etusivu"'),
+    max_sentence_words: z.number().int().positive().optional().describe('Flag sentences above this many words (default 20)'),
+    warn_sentence_words: z.number().int().positive().optional().describe('Warn from this many words per sentence (default 15)'),
+    max_para_words: z.number().int().positive().optional().describe('Flag paragraphs above this many words (default 150)'),
+    wiio_max: z.number().min(0).max(20).optional().describe('Wiio school-year target for the B1 band (default 10). Texts at or under it are B1 or easier.'),
+    voice: z.enum(['sinä', 'te', 'sina']).optional().describe('Expected address form (default sinä; sina accepted as the ASCII spelling)'),
+    rare_word_zipf_max: z.number().optional().describe('Flag known words with a Zipf frequency below this value as rare/difficult (default 3.25; the lowest value in the Finnish table is 3.05). Zipf table: top 50k Finnish forms from OpenSubtitles2018 (spoken-language bias); the table holds inflected forms and base forms come from Voikko; both absent = never flagged.'),
+    compound_parts_min: z.number().int().min(1).optional().describe('Flag compounds with at least this many parts (default 3)'),
+  },
+  withInput(async ({ text, context, max_sentence_words, warn_sentence_words, max_para_words, wiio_max, voice = 'sinä', rare_word_zipf_max, compound_parts_min }) => {
+    try {
+      const status = await voikkoStatus();
+      const available = status.available;
+      const { sentences, paragraphs } = analyzeProse(text, 'fi');
+      const paraWordCounts = paragraphs.map((p) => wordTokens(p.text, 'fi').length);
+      const warnAt = warn_sentence_words ?? 15;
+      const flagAt = max_sentence_words ?? 20;
+      const maxPara = max_para_words ?? 150;
+      const wiioMax = wiio_max ?? 10;
+      const partsMin = compound_parts_min ?? 3;
+      const rareMax = rare_word_zipf_max ?? RARE_ZIPF_DEFAULT_FI;
+      const voiceExpected: VoiceFi = voice === 'sina' ? 'sinä' : voice;
+
+      let analyses: Map<string, VoikkoWord> | undefined;
+      if (available) {
+        const unique = [...new Set(sentences.flatMap((s) => s.words.map((w) => w.clean)))];
+        analyses = await voikkoWords(unique, { morphology: true });
+      }
+      // Voikko knows a proper name only as written, so the Wiio lookup (and only it) falls back on the written form.
+      let writtenAnalyses = new Map<string, VoikkoWord>();
+      let written = new Map<string, string>();
+      if (available) {
+        written = writtenFormsWithoutAnalysis(sentences, analyses!);
+        if (written.size > 0) writtenAnalyses = await voikkoWords([...written.values()], { morphology: true });
+      }
+      const wiioBase = available ? (word: string) => baseFormOf(word, analyses!) ?? baseFormOf(written.get(word) ?? '', writtenAnalyses) : undefined;
+      const bases = available ? (word: string) => baseFormsOf(word, analyses!) : undefined;
+      const ruleHits = available ? findB1RuleHitsFi(text, sentences, analyses!) : null;
+
+      const stats = computeReadability(sentences, paraWordCounts, {
+        maxSentenceWords: max_sentence_words,
+        warnSentenceWords: warn_sentence_words,
+        maxParaWords: max_para_words,
+      }, 'fi', wiioBase);
+
+      const lines: string[] = [`Finnish B1 plain-language check (B1 proxies, not a validated B1 verdict)`];
+      if (context) lines.push(`Context: ${context}`);
+      lines.push('');
+      lines.push(`Readability:`);
+      if (!available) {
+        lines.push(`- Wiio index: skipped (Voikko not found: ${status.reason ?? 'unknown reason'})`);
+      } else if (stats.wiio !== null) {
+        lines.push(`- Wiio index: ${stats.wiio} (band: ${wiioBand(stats.wiio, wiioMax)}; B1 target up to ${wiioMax}; school-year scale; long words counted on base forms from Voikko)`);
+      } else {
+        lines.push(`- Wiio index: n/a (sample below 50 words / fewer than 3 sentences; formulas unstable on short samples)`);
+      }
+      lines.push(`- Words: ${stats.wordCount}, sentences: ${stats.sentenceCount}, avg ${stats.avgSentenceLength} words/sentence`);
+      lines.push(`- Sentences over ${warnAt} words: ${stats.longSentences + stats.veryLongSentences} (${stats.veryLongSentences} over ${flagAt})`);
+      const longest = sentences
+        .filter((s) => s.words.length > flagAt)
+        .sort((a, b) => b.words.length - a.words.length)
+        .slice(0, 5);
+      for (const s of longest) {
+        lines.push(`  - ${s.words.length} words: "${truncate(s.text, 90)}" (position ${s.start})`);
+      }
+      lines.push(`- Long words (>=${stats.longWordSyllables} syllables): ${Math.round(stats.longWordShare * 100)}% of word forms (surface forms; the Wiio index counts base forms)`);
+      lines.push(`- Paragraphs: ${stats.paraCount} (${stats.longParas} over ${maxPara} words)`);
+
+      // 2: passive voice
+      lines.push('');
+      lines.push(`Passive voice (Voikko morphology; review flags, not verdicts):`);
+      if (!available) {
+        lines.push(`skipped (Voikko not found)`);
+      } else {
+        const { hits, sentencesWithPassive } = detectPassivesFi(sentences, analyses!);
+        const pct = stats.sentenceCount > 0 ? Math.round((sentencesWithPassive / stats.sentenceCount) * 100) : 0;
+        lines.push(`- Sentences with a passive: ${sentencesWithPassive} of ${stats.sentenceCount} (${pct}%)`);
+        for (const p of hits.slice(0, 15)) {
+          lines.push(`- "${p.word}" [${p.kind}, ${p.confidence}] — "${truncate(p.sentenceText, 90)}" (position ${p.index})`);
+        }
+        if (hits.length > 15) lines.push(`- ...and ${hits.length - 15} more`);
+        if (hits.length === 0) lines.push(`- None detected.`);
+        lines.push(`  Finnish uses the passive widely; in instructions, direct address is easier to follow.`);
+      }
+
+      // 3: plain-language rule hits
+      lines.push('');
+      lines.push(`Jargon and officialese (plain alternatives):`);
+      if (!available) {
+        lines.push(`skipped (Voikko not found)`);
+      } else {
+        const hits = ruleHits!;
+        const byCat = (c: string) => hits.filter((h) => h.category === c);
+        const jargon = byCat('jargon');
+        if (jargon.length === 0) {
+          lines.push(`- None found.`);
+        } else {
+          for (const h of jargon.slice(0, 20)) fiHitLine(lines, h);
+          if (jargon.length > 20) lines.push(`- ...and ${jargon.length - 20} more`);
+        }
+        const wordy = byCat('wordy');
+        if (wordy.length > 0) {
+          lines.push('');
+          lines.push(`Wordy phrases:`);
+          for (const h of wordy.slice(0, 10)) fiHitLine(lines, h);
+          if (wordy.length > 10) lines.push(`- ...and ${wordy.length - 10} more`);
+        }
+        const hidden = byCat('hidden-verb');
+        if (hidden.length > 0) {
+          lines.push('');
+          lines.push(`Hidden verbs (use the verb, not the noun):`);
+          for (const h of hidden.slice(0, 10)) fiHitLine(lines, h);
+          if (hidden.length > 10) lines.push(`- ...and ${hidden.length - 10} more`);
+        }
+        const fillers = byCat('filler');
+        if (fillers.length > 0) {
+          lines.push('');
+          lines.push(`Filler words:`);
+          for (const h of fillers.slice(0, 10)) fiHitLine(lines, h);
+          if (fillers.length > 10) lines.push(`- ...and ${fillers.length - 10} more`);
+        }
+        const idioms = byCat('idiom');
+        if (idioms.length > 0) {
+          lines.push('');
+          lines.push(`Idioms and metaphors (consider plain phrasing for readers of Finnish as a second language):`);
+          for (const h of idioms.slice(0, 10)) fiHitLine(lines, h);
+          if (idioms.length > 10) lines.push(`- ...and ${idioms.length - 10} more`);
+        }
+      }
+
+      // 4: word frequency
+      if (!available) {
+        lines.push('');
+        lines.push(`Word frequency (Zipf, OpenSubtitles2018 — spoken-language bias, top 50k table):`);
+        lines.push(`skipped (Voikko not found)`);
+      } else {
+        rareWordLines(lines, text, 'fi', rareMax, bases);
+      }
+
+      // 5: nominalizations
+      lines.push('');
+      lines.push(`Nominalization density:`);
+      if (!available) {
+        lines.push(`skipped (Voikko not found)`);
+      } else {
+        const nomHits = findNominalizationsFi(sentences, analyses!).hits;
+        const per100 = stats.wordCount > 0 ? Math.round((nomHits.length / stats.wordCount) * 1000) / 10 : 0;
+        lines.push(`- ${per100} per 100 words${per100 > NOMINALIZATION_HIGH_FI ? ' (high — prefer verbs over nouns)' : ''} (-minen forms and nouns derived with -us/-ys, -u/-y, -nta, -nti, -to/-tö; property nouns such as mahdollisuus count too; compounds excluded)`);
+        const counts = new Map<string, number>();
+        for (const h of nomHits) counts.set(h.word, (counts.get(h.word) ?? 0) + 1);
+        const top = [...counts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 5);
+        if (top.length > 0) lines.push(`  Top: ${top.map(([w, c]) => `${w} (${c}x)`).join(', ')}`);
+        for (const h of nomHits.slice(0, 5)) {
+          lines.push(`- "${h.word}" [${h.kind}] (position ${h.index})`);
+        }
+      }
+
+      // 6: long compounds
+      lines.push('');
+      lines.push(`Long compounds (>= ${partsMin} parts):`);
+      if (!available) {
+        lines.push(`skipped (Voikko not found)`);
+      } else {
+        const compoundHits = findLongCompoundsFi(sentences, analyses!, partsMin).hits;
+        const per100 = stats.wordCount > 0 ? Math.round((compoundHits.length / stats.wordCount) * 1000) / 10 : 0;
+        lines.push(`- ${compoundHits.length} (${per100} per 100 words)`);
+        for (const h of compoundHits.slice(0, 10)) {
+          lines.push(`- "${h.word}" (${h.parts} parts) (position ${h.index})`);
+        }
+        if (compoundHits.length > 10) lines.push(`- ...and ${compoundHits.length - 10} more`);
+      }
+
+      // 7: reader address
+      lines.push('');
+      lines.push(`Reader address:`);
+      if (!available) {
+        lines.push(`skipped (Voikko not found)`);
+      } else {
+        const readers = ruleHits!.filter((h) => h.category === 'reader-reference');
+        if (readers.length === 0) {
+          lines.push(`- no third-person references to the reader found.`);
+        } else {
+          const counts = new Map<string, number>();
+          for (const h of readers) {
+            const k = h.matched.toLowerCase();
+            counts.set(k, (counts.get(k) ?? 0) + 1);
+          }
+          const refs = [...counts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 5).map(([w, c]) => `${w} (${c}x)`).join(', ');
+          lines.push(`- third-person references to the reader ${readers.length}x (first at position ${readers[0].index}): ${refs} — address the reader as "${voiceExpected}" where they are the audience.`);
+        }
+      }
+
+      // 8: voice consistency
+      lines.push('');
+      lines.push(`Voice consistency:`);
+      if (!available) {
+        lines.push(`skipped (Voikko not found)`);
+      } else {
+        const { hits: voiceHits, singularCount, pluralCount } = analyzeVoiceFi(sentences, analyses!, voiceExpected);
+        const wrong: VoiceFi = voiceExpected === 'sinä' ? 'te' : 'sinä';
+        const right = voiceExpected;
+        const wrongCount = wrong === 'te' ? pluralCount : singularCount;
+        const rightCount = wrong === 'te' ? singularCount : pluralCount;
+        const wrongHits = voiceHits; // deviating forms, in text order
+        const wrongCounts = new Map<string, number>();
+        for (const h of wrongHits) wrongCounts.set(h.word, (wrongCounts.get(h.word) ?? 0) + 1);
+        const wrongTop = [...wrongCounts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 5);
+        const forms = (top: Array<[string, number]>) => top.map(([w, c]) => `${w} (${c}x)`).join(', ');
+        const firstWrong = wrongHits[0]?.index;
+        if (wrongCount > 0 && rightCount > 0) {
+          lines.push(`- MIXED (expected ${voiceExpected}): ${wrong}-forms ${wrongCount}x at position ${firstWrong} (${forms(wrongTop)}), ${right}-forms ${rightCount}x — pick one address form.`);
+        } else if (wrongCount > 0) {
+          lines.push(`- ${wrong}-forms used ${wrongCount}x (expected ${voiceExpected}), first at position ${firstWrong}: ${forms(wrongTop)} — address the reader with "${voiceExpected}".`);
+        } else {
+          lines.push(`- OK (expected ${voiceExpected}; ${voiceExpected}-forms ${rightCount}x, ${wrong}-forms 0x).`);
+        }
+        for (const h of wrongHits.slice(0, 10)) {
+          lines.push(`- "${h.word}" (position ${h.index})`);
+        }
+        lines.push(`  te is the plural or the formal "you"; the tool cannot tell which.`);
+      }
+
+      return { content: [{ type: 'text', text: lines.join('\n') }] };
+    } catch (e) {
+      return {
+        content: [{ type: 'text', text: `B1 check failed: ${(e as Error).message}` }],
+        isError: true,
+      };
+    }
+  })
 );
 
 async function main() {

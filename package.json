@@ -1,6 +1,6 @@
 {
   "name": "language-mcp",
-  "version": "0.13.0",
+  "version": "0.14.0",
   "description": "Local MCP server for Dutch, US English, and French spelling and plain-language checks, and Dutch and French word details.",
   "main": "dist/cli.js",
   "directories": {
@@ -8,7 +8,8 @@
   },
   "scripts": {
     "build": "tsc -p tsconfig.json",
-    "test": "tsx --test tests/*.test.ts"
+    "test": "LANGUAGE_MCP_VOIKKO_RECORD= tsx --test tests/*.test.ts",
+    "test:record": "LANGUAGE_MCP_VOIKKO_RECORD=1 tsx --test --test-concurrency=1 tests/*.test.ts"
   },
   "keywords": [],
   "author": "",

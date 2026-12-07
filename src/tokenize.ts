@@ -23,8 +23,10 @@ export const EMAIL_RE = /(?<![\w.+-])[\w.+-]+@[\w-]+\.[\w.-]+\b/gi;
 // Bare domain names without a protocol (Verhuurwinkel.nl, example.com/beamers)
 // so their TLD is not flagged as an unknown word. The \b after the TLD keeps
 // "this.common" from matching as "this.com". Shared with src/prose.ts.
+// A Finnish domain is stripped everywhere, but wi.fi, hi.fi and sci.fi
+// (any case) are technical jargon, not domains: they stay prose.
 export const BARE_DOMAIN_RE =
-  /(?<![\w-])[\w-]+\.(?:nl|com|be|eu|org|net|info|biz|io|ai|dev|app|co|uk|de|fr|edu|gov)\b(?:\/\S*)?/gi;
+  /(?<![\w-])[\w-]+\.(?:nl|com|be|eu|org|net|info|biz|io|ai|dev|app|co|uk|de|fr|edu|gov)\b(?:\/\S*)?|(?<![\w-])(?!(?:wi|hi|sci)\.)[\w-]+\.fi\b(?:\/\S*)?/gi;
 
 const blanks = (m: string) => ' '.repeat(m.length);
 
@@ -51,11 +53,17 @@ export function extractWords(text: string, maxWords = 2000): Token[] {
   t = t.replace(/```[\s\S]*?```/g, blanks).replace(/`[^`\n]*`/g, blanks);
 
   const tokens: Token[] = [];
-  // Letters only: × (U+00D7) and ÷ (U+00F7) sit inside the Latin-1 letter block.
-  for (const m of t.matchAll(/[A-Za-z\u00C0-\u00D6\u00D8-\u00F6\u00F8-\u024F][A-Za-z\u00C0-\u00D6\u00D8-\u00F6\u00F8-\u024F'’-]*/g)) {
+  // Letters (plus combining marks, which continue a word, never start one):
+  // × (U+00D7) and ÷ (U+00F7) sit inside the Latin-1 letter block. Soft hyphens
+  // (\u00AD) also continue a word: they are invisible in print and must not
+  // split it. The first character of a token stays a letter, so no token
+  // starts with a soft hyphen or a combining mark.
+  for (const m of t.matchAll(/[A-Za-z\u00C0-\u00D6\u00D8-\u00F6\u00F8-\u024F][A-Za-z\u00C0-\u00D6\u00D8-\u00F6\u00F8-\u024F'’\u00AD\u0300-\u036F-]*/g)) {
     const w = m[0];
-    let clean = w.replace(/['’-]+$/, ''); // trailing apostrophe/hyphen noise
+    let clean = w.replace(/\u00AD/g, ''); // soft hyphens are not part of the word
+    clean = clean.replace(/['’-]+$/, ''); // trailing apostrophe/hyphen noise
     clean = clean.replace(/^['’]+/, '');
+    clean = clean.normalize('NFC'); // decomposed (NFD) text: compare in a normalized form
     if (clean.length < 2) continue;
     if (/^\d+$/.test(clean)) continue;
     // Skip ALL-CAPS acronyms of <=5 chars (HTML, KMO, VOF) and single letters+dot patterns

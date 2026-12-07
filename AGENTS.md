@@ -6,8 +6,13 @@ Guidelines for AI agents (Hermes, etc.) working in this repository.
 
 - **Spell-check engine: C hunspell binary, NOT pure JavaScript (nspell).**
   We invoke the `hunspell` C binary through the `-a`/ispell pipe
-  (`src/hunspell.ts`) for Dutch, US English, and French checks. This is a deliberate
-  decision; see [ADR 001](docs/adr/001-hunspell-binary-over-nspell.md).
+  (`src/hunspell.ts`) for Dutch, US English, and French checks. Finnish does not
+  use hunspell: it runs the externally installed Voikko binaries
+  (`voikkospell`, `voikkogc`, `voikkohyphenate`) as a separate process
+  (`src/voikko.ts`, ADR 003). This is a deliberate decision; see
+  [ADR 001](docs/adr/001-hunspell-binary-over-nspell.md) and
+  [ADR 003](docs/adr/003-voikko-external-process-for-finnish.md). Never bundle the
+  Voikko dictionary (GPL).
   The key reason: the `-a` pipe checks each part of words separated by hyphens
   or em dashes ("data-driven", "real-time"). nspell has no equivalent, so we
   would have to implement that splitting ourselves, risking false positives.
@@ -25,9 +30,11 @@ Guidelines for AI agents (Hermes, etc.) working in this repository.
 - `get_french_word_details` → lemma data from the bundled LeXiK lexicon
   (`assets/lexicon/`, CC BY-SA 4.0, rebuild with `scripts/build-fr-lexicon.py`);
   fr.wiktionary.org only when the lexicon has no entry.
+- `get_finnish_word_details` → morphology, hyphenation, and Zipf frequency from
+  the external Voikko install; no network.
 - Naming convention: verb + language + object. Do not omit the verb prefix
   (for example, `dutch_word_details` is obsolete and has been renamed).
-- Use consistent language identifiers: `dutch`, `us_english`, and `french`.
+- Use consistent language identifiers: `dutch`, `us_english`, `french`, and `finnish`.
 
 ## B1 simplicity layer (since v0.4.0)
 
@@ -155,6 +162,46 @@ Guidelines for AI agents (Hermes, etc.) working in this repository.
   accepted alternatives in `tests/french-spelling.test.ts` or
   `tests/b1-fr-rules.test.ts`; run it over real French prose for false positives.
 
+## Finnish layer (since v0.14.0)
+
+- `check_finnish_text`, `check_finnish_b1_text`, `validate_finnish_word`,
+  `get_finnish_word_details`; details, limits, and licenses in `docs/finnish.md`.
+- Engine: libvoikko (`voikkospell`, `voikkogc`, `voikkohyphenate`) as an external
+  process (`src/voikko.ts`, ADR 003). Never bundle or import the GPL dictionary.
+  The wrapper writes stdin from a temp file (pipe input corrupts at 4096-byte
+  boundaries), sends chunks of at most 100 sentence ends, 150 words, or 50,000
+  characters to `voikkogc`, sends a sentinel word, forces a UTF-8 locale, and
+  fails closed on any mismatch. Recordings are only added by running
+  `npm run test:record`; tests replay `tests/helpers/fake-voikko` and never need
+  a real Voikko (`npm test` forces record mode off). Measure Voikko behavior
+  with the system library only: check `LD_LIBRARY_PATH` before a probe.
+- `src/finnish-spelling.ts` (rule layer, closed patterns, Kotus sources) and
+  `src/grammar-fi.ts` (a measured allowlist of voikkogc codes; spelling is never
+  double-reported by the grammar lane).
+- Wiio index counts long words (>=4 syllables) on Voikko base forms (`src/readability.ts`);
+  `src/syllables-fi.ts` follows the Kielitoimisto rules, not `voikkohyphenate`.
+  Re-measure with `tests/eval/syllables-fi-voikko.ts` before changing its rules.
+- Positions from every Finnish detector are offsets into the original text
+  (sentence start + word start); never look them up with `text.indexOf(word)`.
+- Voikko returns every reading of a word. A detector that accepts a reading from
+  any analysis flags ordinary words (`tilanne` = `tila` + your, `ole` after `ei`
+  = imperative, `tehtävä` = participle of `tehdä`): require every analysis to
+  agree, or a context cue, and test with real sentences from the corpus.
+  The order of the readings differs per dictionary build: the wrapper sorts them
+  (`compareAnalyses`), so never rely on Voikko's own numbering, and compare a
+  second machine with `npx tsx tests/eval/voikko-live.ts`.
+- The loose rule matcher works in a window of four words and never crosses a
+  comma, dash, parenthesis, or coordinating conjunction. Keep it linear in the
+  sentence length; the speed tests use one very long sentence.
+- Both tokenizers keep a word whole across a soft hyphen (U+00AD) and combining
+  marks (NFD text); `clean` is NFC without soft hyphens, positions stay original.
+- The rule data file `src/b1rules-fi-data.ts` was written by a language specialist
+  model: do not reword rules without a Finnish reviewer; fix matching in
+  `src/b1rules-fi.ts` instead. Run `npx tsx tests/eval/b1-fi-corpus.ts` before
+  and after a change to the Finnish B1 layer and report the AUCs.
+- The rare-word default differs per language (`RARE_ZIPF_DEFAULT_FI`, 3.25);
+  the table's lowest value is 3.05.
+
 ## Translation check (since v0.13.0)
 
 - `check_french_translation` (`src/translation.ts`: pure, no I/O) compares a French
@@ -192,7 +239,7 @@ Guidelines for AI agents (Hermes, etc.) working in this repository.
 - Preserve identifiers, API contracts, dictionary contents, upstream license
   and attribution files, Dutch test fixtures, and British detector inputs.
   Dutch words and upstream response values are language data, not prose to translate.
-- The server currently supports Dutch, US English, and French. Describe
+- The server currently supports Dutch, US English, French, and Finnish. Describe
   additional languages as extensions that require dictionaries, rules, and
   tools, not as languages already supported.
 
@@ -201,3 +248,5 @@ Guidelines for AI agents (Hermes, etc.) working in this repository.
 - The `hunspell` executable and dictionaries (Dutch, US English, and French) must be
   available. Dictionaries are bundled in `assets/`, with system dictionaries
   as fallbacks. This is an intentional runtime dependency (see ADR 001).
+- Voikko (libvoikko plus the voikko-fi dictionary) is an optional runtime
+  dependency for Finnish tools only (see ADR 003); it is never bundled.
