@@ -382,6 +382,11 @@ export async function voikkoGrammar(paragraphs: string[], opts: { timeoutMs?: nu
     if (p.trim() === '') return;
     let start = 0;
     for (const chunk of chunkParagraph(p.replace(CONTROL, ' '))) {
+      // A blank chunk (inside a huge run of whitespace) has nothing to check, like a blank paragraph.
+      if (chunk.trim() === '') {
+        start += chunk.length;
+        continue;
+      }
       sentIndex.push(i);
       sentOffset.push(start);
       sentText.push(chunk);
