@@ -108,6 +108,12 @@ test('fi-calendar-capital: sentence start, names, headings stay silent', () => {
   silent('Joulu-kortti ja Maanantai-yhtye.', 'fi-calendar-capital');
 });
 
+test('fi-calendar-capital: capitalized titles stay silent', () => {
+  silent('Kirjan nimi on Tammikuun Lumi.', 'fi-calendar-capital');
+  silent('Elokuvan nimi on Joulu Pukinmaalla.', 'fi-calendar-capital');
+  expectOne('Tapaamme ensi Maanantaina toimistolla.', 'fi-calendar-capital', 'Maanantaina', 'maanantaina');
+});
+
 test('fi-colon-ending', () => {
   expectOne('Se tapahtui YK\'ssa.', 'fi-colon-ending', 'YK\'ssa', 'YK:ssa');
   expectOne('Tämä on EU’n päätös.', 'fi-colon-ending', 'EU’n', 'EU:n');
@@ -115,6 +121,14 @@ test('fi-colon-ending', () => {
   expectOne('Ostin DVD\'t eilen.', 'fi-colon-ending', 'DVD\'t', 'DVD:t');
   silent('NASA\'s mission ja YK:n päätös ja Kela\'n.', 'fi-colon-ending');
   silent('Don\'t. I\'m here. IBM\'s.', 'fi-colon-ending');
+});
+
+test('fi-colon-ending: acronyms read as words take the ending directly', () => {
+  expectOne("NATO'n päätös", 'fi-colon-ending', "NATO'n", 'NATO:n / NATOn');
+  expectOne("IKEA'n valinta", 'fi-colon-ending', "IKEA'n", "IKEA:n / IKEAn");
+  expectOne("EU'n päätös", 'fi-colon-ending', "EU'n", 'EU:n');
+  expectOne("YK'n päätös", 'fi-colon-ending', "YK'n", 'YK:n');
+  expectOne("SDP'n päätös", 'fi-colon-ending', "SDP'n", 'SDP:n');
 });
 
 test('fi-abbreviation-period', () => {
@@ -158,6 +172,23 @@ test('fi-comma-conjunction', () => {
   silent('Ei vain että hän tuli, vaan myös ilman että kukaan huomasi sen.', 'fi-comma-conjunction');
   silent('Että hän tuli, oli hyvä. Koska sataa, jäämme.', 'fi-comma-conjunction');
   silent('Hän sanoi "kaikki tietävät kyllä että" ja lähti.', 'fi-comma-conjunction');
+});
+
+test('fi-number-compound-hyphen: no compound after a year form', () => {
+  silent('Vuonna 2020 henkinen hyvinvointi heikkeni.', 'fi-number-compound-hyphen');
+  silent('Vuonna 1889 metrinen järjestelmä otettiin käyttöön.', 'fi-number-compound-hyphen');
+  silent('Verrattuna vuoden 2010 luvun arvoon.', 'fi-number-compound-hyphen');
+  expectOne('4 henkinen perhe', 'fi-number-compound-hyphen', '4 henkinen', '4-henkinen');
+  expectOne('100 metrinen', 'fi-number-compound-hyphen', '100 metrinen', '100-metrinen');
+  expectOne('1990 luvulla', 'fi-number-compound-hyphen', '1990 luvulla', '1990-luvulla');
+});
+
+test('fi-comma-conjunction: multi-part conjunctions stay silent', () => {
+  silent('Sen sijaan että valittaisit, auta.', 'fi-comma-conjunction');
+  silent('Hän joutui lähtemään sen vuoksi että satoi.', 'fi-comma-conjunction');
+  silent('Hän joutui lähtemään sen tähden että sataa.', 'fi-comma-conjunction');
+  silent('Hän sanoi sen vuoksi että sataa.', 'fi-comma-conjunction');
+  expectOne('Hän sanoi eilen että tulee.', 'fi-comma-conjunction', ' että', ', että');
 });
 
 test('code, URLs, headings, quotations, and protected terms are not reported', () => {
