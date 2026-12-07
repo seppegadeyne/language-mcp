@@ -62,6 +62,28 @@ describe('Finnish prose', () => {
     assert.equal(sentences[1].text, 'Seuraava lause.');
   });
 
+  it('keeps Finnish list abbreviations (jne/yms/ym/tms) inside a sentence only before a lowercase letter or a digit', () => {
+    assert.equal(sents('Myymme kirjoja, lehtiä jne. Tervetuloa ostoksille.').length, 2);
+    assert.equal(sents('Myymme kirjoja, lehtiä jne. tervetuloa ostoksille.').length, 1);
+    assert.equal(sents('Tuo mukaan juomapullon yms. Pukuhuoneet ovat alakerrassa.').length, 2);
+    assert.equal(sents('Tuo mukaan juomapullon yms. puolikypsää siihen.').length, 1);
+    assert.equal(sents('Tässä on asioita ym. seuraava lause.').length, 1);
+    assert.equal(sents('Tässä on asioita ym. Seuraava lause.').length, 2);
+    assert.equal(sents('Siellä oli asioita tms. seuraava lause.').length, 1);
+    assert.equal(sents('Siellä oli asioita tms. Seuraava lause.').length, 2);
+    assert.equal(sents('Lista jne. 2 tärkeää asiaa.').length, 1);
+  });
+
+  it('does not protect mm right after a digit', () => {
+    assert.deepEqual(sents('Paksuus on 12 mm. Leveys on 30 cm.'), ['Paksuus on 12 mm.', 'Leveys on 30 cm.']);
+    assert.deepEqual(sents('Tarjoamme mm. hierontaa.'), ['Tarjoamme mm. hierontaa.']);
+  });
+
+  it('keeps ao. inside a sentence', () => {
+    assert.deepEqual(sents('Lähetä hakemus ao. viranomaiselle.'), ['Lähetä hakemus ao. viranomaiselle.']);
+    assert.deepEqual(sents('Lähetä hakemus ao.'), ['Lähetä hakemus ao.']);
+  });
+
   it('does not report zero-word sentences of the stray-abbreviation kind for fi', () => {
     const { sentences } = analyzeProse('Esim. . Siitä tuli pieni osa.', 'fi');
     assert.ok(sentences.every((s) => s.words.length > 0));
