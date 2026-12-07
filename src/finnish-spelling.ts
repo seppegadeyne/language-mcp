@@ -164,7 +164,7 @@ const NO_GROUP = '(?<![\\p{L}\\p{N}_.,/\\-½¼¾])(?<!\\d[ \\u00a0])';
 // Comma before että, jotta, koska
 // ---------------------------------------------------------------------------
 const COMMA_SILENT_BEFORE = new Set(['niin', 'siten', 'siksi', 'ilman', 'ja', 'tai', 'sekä', 'eli', 'mutta', 'vaan', 'kuin', 'vain', 'juuri', 'myös', 'paitsi', 'se', 'sen', 'siitä', 'siihen']);
-const COMMA_SILENT_PAIRS = new Set(['sen takia', 'sitä varten', 'sen lisäksi', 'siitä huolimatta']);
+const COMMA_SILENT_PAIRS = new Set(['sen takia', 'sitä varten', 'sen lisäksi', 'siitä huolimatta', 'sen sijaan', 'sen vuoksi', 'sen tähden', 'siitä syystä', 'siinä tapauksessa', 'sillä edellytyksellä', 'sillä tavalla', 'siinä mielessä']);
 
 const lower = (s: string) => s.toLowerCase();
 
@@ -237,6 +237,9 @@ export function findFinnishSpellingIssues(text: string, options: FinnishSpelling
       if (info.kind !== 'month' || day < 1 || day > 31) continue;
     }
     if (info.greeting && !GREETING_ADJ.has(lower(token))) continue;
+    // Part of a capitalized title: the next word also starts with a capital letter.
+    const next = /[ \t\u00a0]*(\p{L}+)/u.exec(t.slice(m.index + m[0].length));
+    if (next && /^\p{Lu}/u.test(next[1])) continue;
     // An all-caps or Title Case line is a heading or a menu, not a sentence.
     const line = t.slice(lineStart, lineEnd);
     const words = line.match(/\p{L}+/gu) ?? [];
@@ -246,7 +249,10 @@ export function findFinnishSpellingIssues(text: string, options: FinnishSpelling
 
   // --- 7. Colon before an ending --------------------------------------------------
   for (const m of t.matchAll(/(?<![\p{L}\p{N}_])(\p{Lu}{2,}\d*)['’´](n|a|ä|ta|tä|ssa|ssä|sta|stä|lla|llä|lta|ltä|lle|ksi|na|nä|an|än|hin|hun|hon|een|iin|t)(?![\p{L}\p{N}])/gu)) {
-    add(COLON, m.index, m.index + m[0].length, `${m[1]}:${m[2]}`);
+    // An acronym read as a word (NATO, IKEA) takes the ending without a colon; suggest both.
+    const letters = (m[1].match(/\p{L}/gu) ?? []).length;
+    const suggestion = letters >= 4 && /[aeiouyäö]/iu.test(m[1]) ? `${m[1]}:${m[2]} / ${m[1]}${m[2]}` : `${m[1]}:${m[2]}`;
+    add(COLON, m.index, m.index + m[0].length, suggestion);
   }
 
   // --- 8. Abbreviation period -------------------------------------------------------
@@ -255,9 +261,17 @@ export function findFinnishSpellingIssues(text: string, options: FinnishSpelling
     add(ABBREV, m.index, m.index + m[0].length, m[1]);
   }
 
+  // A number right after a year form (vuonna 2020 henkinen) is not a compound.
+  const YEAR_FORMS = new Set(['vuonna', 'vuoden', 'vuodesta', 'vuoteen', 'vuodelta', 'vuodelle', 'vuosina', 'vuosien']);
+  const precededByYearWord = (index: number) => {
+    const m = /(\p{L}+)[ \t\u00a0]*$/u.exec(t.slice(Math.max(0, index - 40), index));
+    return m !== null && YEAR_FORMS.has(lower(m[1]));
+  };
+
   // --- 9. Hyphen in a number compound --------------------------------------------------
   const compound = (words: string[], definition: Rule, minDigits = 1) => {
     for (const m of t.matchAll(new RegExp(`${NO_GROUP}(\\d+(?:,\\d+)?)(${SPACE})(?:${words.join('|')})(?![\\p{L}\\p{N}_'’\\-])`, 'gu'))) {
+      if (precededByYearWord(m.index)) continue;
       if (m[1].replace(/\D/g, '').length < minDigits) continue;
       const word = m[0].slice(m[1].length + m[2].length);
       add(definition, m.index, m.index + m[0].length, `${m[1]}-${word}`);
@@ -269,6 +283,7 @@ export function findFinnishSpellingIssues(text: string, options: FinnishSpelling
   // Decades and centuries: 1990 luvulla -> 1990-luvulla (number ends in 0).
   for (const m of t.matchAll(new RegExp(`${NO_GROUP}(\\d*0)(${SPACE})(luvulla|luvulta|luvulle|luvun)(?![\\p{L}\\p{N}_'’\\-])`, 'gu'))) {
     // "luvun" is also the genitive of "luku": only a 3-4 digit year counts there.
+    if (precededByYearWord(m.index)) continue;
     if (m[1].length < 2 || (m[3] === 'luvun' && m[1].length < 3)) continue;
     add(NUMBER_COMPOUND, m.index, m.index + m[0].length, `${m[1]}-${m[3]}`);
   }
