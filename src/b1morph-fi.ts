@@ -1,0 +1,127 @@
+/**
+ * Finnish "plain language" morphology: action nouns, long compounds, base forms.
+ *
+ * Built on Voikko analyses (no hunspell). Verified against libvoikko 4.3.3:
+ * an action noun either is a MINEN-infinitive verb (kehittäminen, parantaminen)
+ * or is a non-compound noun whose WORDBASES ends in `+suffix(+suffix)` with an
+ * action derivation suffix in the whitelist (tarkastus, käyttö, toteutus,
+ * valinta, myynti, suunnittelu, valvonta, hankinta, käsittely, selvitys,
+ * arviointi, ohjaus, verotus). Ordinary nouns have no such tail (talo, ihminen,
+ * kaupunki, vuosi, raha, auto, opettaja — the last ends in `+ja(+ja)`, not an
+ * action suffix; puhelu ends in `+u(+u)` and is a known false positive).
+ *
+ * A compound (STRUCTURE with `=` signs) never counts as an action noun:
+ * compounds are reported separately by findLongCompoundsFi.
+ *
+ * A word without analyses is unknown and never gives a finding.
+ */
+
+import type { Sentence } from './prose.js';
+import type { VoikkoWord } from './voikko.js';
+
+export type NominalizationKind = 'minen' | 'derivational';
+
+export interface NominalizationHitFi {
+  index: number;
+  end: number;
+  word: string;
+  kind: NominalizationKind;
+  sentenceText: string;
+}
+
+export interface NominalizationsFiReport {
+  hits: NominalizationHitFi[];
+  /** Hits per 100 words in the checked sentences. */
+  per100: number;
+}
+
+export interface CompoundHitFi {
+  index: number;
+  end: number;
+  word: string;
+  parts: number;
+  sentenceText: string;
+}
+
+export interface CompoundsFiReport {
+  hits: CompoundHitFi[];
+}
+
+interface AnalysisLike {
+  CLASS?: string;
+  MOOD?: string;
+  STRUCTURE?: string;
+  WORDBASES?: string;
+  BASEFORM?: string;
+}
+
+function analysesOf(word: string, analyses: Map<string, VoikkoWord>): AnalysisLike[] {
+  return (analyses.get(word)?.analyses ?? []) as AnalysisLike[];
+}
+
+const ACTION_SUFFIXES = new Set(['us', 'ys', 'ti', 'u', 'y', 'ta', 'tö', 'to']);
+
+/** Number of parts in a Voikko STRUCTURE string: each "=" starts a part. */
+function structureParts(structure: string): number {
+  return (structure.match(/=/g) ?? []).length;
+}
+
+function isNominalizationAnalysis(a: AnalysisLike): NominalizationKind | null {
+  // MINEN-infinitive: teonsana with MOOD=MINEN-infinitive (kehittäminen).
+  if (a.MOOD === 'MINEN-infinitive') return 'minen';
+  if (a.CLASS !== 'nimisana') return null;
+  // compound nouns are reported by findLongCompoundsFi, not as action nouns
+  if (a.STRUCTURE && structureParts(a.STRUCTURE) > 1) return null;
+  const wb = a.WORDBASES ?? '';
+  const m = /\+([^+(]+)\((\+?[a-zåäö]+)\)$/.exec(wb);
+  if (!m) return null;
+  if (!ACTION_SUFFIXES.has(m[2].replace(/^\+/, ''))) return null;
+  return 'derivational';
+}
+
+export function findNominalizationsFi(
+  sentences: Sentence[],
+  analyses: Map<string, VoikkoWord>,
+): NominalizationsFiReport {
+  const hits: NominalizationHitFi[] = [];
+  let wordCount = 0;
+  for (const s of sentences) {
+    wordCount += s.words.length;
+    for (const w of s.words) {
+      const a = analysesOf(w.clean, analyses);
+      if (a.length === 0) continue;
+      let kind: NominalizationKind | null = null;
+      for (const x of a) {
+        kind = isNominalizationAnalysis(x);
+        if (kind) break;
+      }
+      if (!kind) continue;
+      hits.push({ index: w.start, end: w.end, word: w.raw, kind, sentenceText: s.text });
+    }
+  }
+  return { hits, per100: wordCount === 0 ? 0 : (hits.length / wordCount) * 100 };
+}
+
+export function findLongCompoundsFi(
+  sentences: Sentence[],
+  analyses: Map<string, VoikkoWord>,
+  minParts = 3,
+): CompoundsFiReport {
+  const hits: CompoundHitFi[] = [];
+  for (const s of sentences) {
+    for (const w of s.words) {
+      const a = analysesOf(w.clean, analyses);
+      if (a.length === 0) continue;
+      const structure = a[0].STRUCTURE ?? '';
+      const parts = structureParts(structure);
+      if (parts < minParts) continue;
+      hits.push({ index: w.start, end: w.end, word: w.raw, parts, sentenceText: s.text });
+    }
+  }
+  return { hits };
+}
+
+export function baseFormOf(word: string, analyses: Map<string, VoikkoWord>): string | undefined {
+  const a = analysesOf(word, analyses);
+  return a[0]?.BASEFORM?.toLowerCase();
+}
