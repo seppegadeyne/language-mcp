@@ -16,6 +16,7 @@ import { findB1HitsFr, findNominalizationsFr, findReaderRefsFr } from './b1rules
 import { findFrenchSpellingIssues } from './french-spelling.js';
 import { findFrenchGrammarIssues } from './grammar-fr.js';
 import { findFinnishGrammarIssues } from './grammar-fi.js';
+import { findFinnishSpellingIssues } from './finnish-spelling.js';
 import { voikkoHyphenate, voikkoStatus, voikkoWords, type VoikkoWord } from './voikko.js';
 import { formatFinnishWordDetails } from './word-details-fi.js';
 import { formatFrenchWordDetails, formatWiktionaryFr, frenchLexiconAvailable, frenchLexiconError, lookupFrenchWord, lookupWiktionaryFr } from './lexicon-fr.js';
@@ -1106,7 +1107,7 @@ async function finnishFindings(tokens: Token[], text: string) {
  */
 server.tool(
   'check_finnish_text',
-  'Spell-check Finnish text locally with Voikko (libvoikko with the voikko-fi dictionary, installed separately and run as an external process). Returns unknown words with suggestions and exact positions. Case endings after a colon (EU:n, USA:ssa, 5:een), abbreviations with a dot (esim.), compounds with a hyphen (linja-auto, 24-vuotias), and apostrophes (vaa\'an) are handled; a hyphenated compound whose parts are all known but that Voikko does not accept as written is listed separately for review. Grammar findings come from the Voikko grammar checker (a small measured set of error codes: duplicate words, negative verb mismatches, wrong infinitive forms, spacing before punctuation, and similar) and are review hints, not verdicts; the report\'s Grammar line says whether it ran. Mark brand or product names with protected_terms. If Voikko is not installed the tool returns an error that says so.',
+  'Spell-check Finnish text locally with Voikko (libvoikko with the voikko-fi dictionary, installed separately and run as an external process). Returns unknown words with suggestions and exact positions. Case endings after a colon (EU:n, USA:ssa, 5:een), abbreviations with a dot (esim.), compounds with a hyphen (linja-auto, 24-vuotias), and apostrophes (vaa\'an) are handled; a hyphenated compound whose parts are all known but that Voikko does not accept as written is listed separately for review. Also reports rule findings: fixed expressions written as one word, spaces before % and units, decimal comma, clock times, calendar capitals, colon before case endings, abbreviation periods, number compounds, and comma before että/jotta/koska, with Kielitoimiston ohjepankki (Kotus) sources. Grammar findings come from the Voikko grammar checker (a small measured set of error codes: duplicate words, negative verb mismatches, wrong infinitive forms, spacing before punctuation, and similar) and are review hints, not verdicts; the report\'s Grammar line says whether it ran. Mark brand or product names with protected_terms. If Voikko is not installed the tool returns an error that says so.',
   {
     text: z.string().optional().describe('The Finnish text to check (or pass path)'),
     ...sourceSchema,
@@ -1118,6 +1119,7 @@ server.tool(
     const status = await voikkoStatus();
     if (!status.available) return voikkoDown(status.reason);
     const { tokens, truncatedAt, protectedSkipped } = spellTokens(text, protected_terms, 'fi');
+    const rules = findFinnishSpellingIssues(text, { protectedTerms: protected_terms });
     let found: Awaited<ReturnType<typeof finnishFindings>>;
     let gram: Awaited<ReturnType<typeof findFinnishGrammarIssues>> | null;
     try {
@@ -1133,13 +1135,16 @@ server.tool(
     const lines: string[] = [`Finnish spell check (Voikko ${status.version ?? 'unknown'}, dictionary ${status.dictionary}, external process, local)`];
     if (context) lines.push(`Context: ${context}`);
     lines.push(`${tokens.length} words checked, ${unknown.length} unknown words${review.length ? `, ${review.length} hyphenated compounds to review` : ''}.`);
+    lines.push(`${rules.length} rule findings (selected patterns; review before changing text).`);
     if (!gram) lines.push('Grammar: off.');
     else if (gram.status === 'ok') lines.push(`Grammar: Voikko grammar checker (external process; selected error codes), ${grammarIssues.length} findings.`);
     else lines.push(`Grammar: not checked (${gram.detail}).`);
     if (protectedSkipped > 0) lines.push(`${protectedSkipped} words skipped inside protected terms.`);
     const grammarNote = gram?.status === 'ok' ? '' : ' (Grammar is not checked.)';
-    if (unknown.length === 0) {
-      lines.push(review.length === 0 && grammarIssues.length === 0 ? `OK: no unknown words or grammar findings found.${grammarNote}` : `No unknown words found.${grammarNote}`);
+    if (unknown.length === 0 && rules.length === 0 && review.length === 0 && grammarIssues.length === 0) {
+      lines.push(`OK: no unknown words, rule findings, or grammar findings found.${grammarNote}`);
+    } else if (unknown.length === 0) {
+      lines.push(`No unknown words found.${grammarNote}`);
     } else {
       lines.push('Potential spelling errors (suggestions = closest corrections):');
       for (const f of unknown) {
@@ -1154,6 +1159,7 @@ server.tool(
         lines.push(`- ${f.word}${f.count > 1 ? ` [${f.count}x]` : ''} → ${sug} (position ${f.first_index})`);
       }
     }
+    ruleLines(lines, rules);
     ruleLines(lines, grammarIssues.slice(0, GRAMMAR_LIMIT), 'Grammar findings (Voikko grammar checker; review hints, not verdicts):');
     if (grammarIssues.length > GRAMMAR_LIMIT) lines.push(`- ...and ${grammarIssues.length - GRAMMAR_LIMIT} more grammar findings (check the text in ranges to see them).`);
     return spellLimitNote(lines, truncatedAt);
