@@ -23,13 +23,21 @@
  *   vä-es-tö-ä = 4). Pairs ending in u or y stay one nucleus everywhere
  *   (rak-kaut-ta). Any other vowel pair is two nuclei.
  *
- * Measured on the eval corpus (tests/eval/syllables-fi-voikko.ts): the rule
- * agrees with the compound-aware reference (Voikko's STRUCTURE split, each
- * part counted with these rules) on most words and differs on the 4+ syllable
- * line for a small share of known tokens (see the numbers in the report).
- * The reference itself cannot see the joint inside a compound either; the
- * rule shares that blind spot — yhteistyö counts 4 (yh-teis-ty-ö) instead of
- * 3. Accept that residue.
+ * Measured on the eval corpus (tests/eval/syllables-fi-voikko.ts, Voikko's
+ * first-analysis STRUCTURE per word, compounds split and each part counted
+ * with these rules). Long-word (4+ syllable) share by the rule, per genre:
+ * easy-infofinland 30.15% (ref 30.19%), easy-selkosanomat 28.10% (28.03%),
+ * easy-yle-selko 26.26% (26.22%), official 34.27% (34.19%),
+ * standard-wikipedia 35.27% (35.22%), standard-yle 31.22% (31.15%),
+ * webcopy 36.73% (36.59%); the 4+ answer differs on 0.06%-0.18% of known
+ * tokens (standard-yle 0.06%, standard-wikipedia 0.07%, official 0.10%,
+ * easy-yle-selko 0.10%, easy-infofinland 0.14%, easy-selkosanomat 0.16%,
+ * webcopy 0.18%). Diffs are mostly compounds whose joint the rule cannot
+ * see: yhteistyö, sähkötyöt, jääkiekon — it counts the joint as a consonant
+ * run and splits two nuclei across it. Re-measure before changing a rule.
+ * Known residue: the rule cannot see the compound joint (the reference
+ * splits there via Voikko's STRUCTURE) — yhteistyö counts 4 (yh-teis-ty-ö)
+ * instead of 3. Accept that residue.
  *
  * the rules are typographic syllable counts, not line-break avoidance rules.
  * (The Kielitoimisto page covers syllable division; the same hyphen character

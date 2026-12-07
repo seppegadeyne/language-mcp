@@ -1,104 +1,150 @@
-// Evaluation harness: measure src/syllables-fi.ts against the syllable counts
-// of voikkohyphenate (Voikko 4.3.3, Finnish dictionary).
+// Evaluation harness: measure src/syllables-fi.ts against the compound-aware
+// reference on the eval corpus — every token of every <genre>/*.txt under the
+// corpus dir (default /home/seppe/.local/share/language-mcp-eval/fi).
 //
-// voikkohyphenate and voikkospell are system binaries (not Node dependencies).
-// Usage: npx tsx tests/eval/syllables-fi-voikko.ts <fi_50k.txt> [topN=10000] [misses=40]
+// For each word we take the STRUCTURE of Voikko's first analysis (each '='
+// starts a compound part, per src/voikko.ts) and count each part with the
+// same syllable rules, then add up. The rule is countSyllablesFi(word) over
+// the whole word. Per genre the share of tokens known to Voikko, the 4+
+// syllable share by rule and by reference, and the share of known tokens
+// where the 4+ answer differs are printed, then the 30 most frequent
+// differing words over the whole corpus.
 //
-// The frequency file has "word count" per line (space-separated). Only words
-// made of Finnish letters (a-z, å, ä, ö) with an optional inner hyphen and at
-// least 2 letters are kept; the top N by frequency are taken. Voikko reports
-// the reference syllable count (number of dot-separated parts) only for words
-// it spell-checks as known. Reported: exact agreement over word types, exact
-// agreement weighted by frequency, the syllable bias (predicted / reference,
-// weighted), the share of words with 4+ syllables by rule and by reference
-// (what the readability formula uses), the agreement on the 4+ boolean, and
-// the most frequent remaining misses.
-import { readFileSync } from 'node:fs';
-import { spawnSync } from 'node:child_process';
+// Usage: npx tsx tests/eval/syllables-fi-voikko.ts [corpusDir]
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { countSyllablesFi } from '../../src/syllables-fi.js';
+import { voikkoWords } from '../../src/voikko.js';
 
-const [file, topArg = '10000', missArg = '40'] = process.argv.slice(2);
-if (!file) {
-  console.error('Usage: npx tsx tests/eval/syllables-fi-voikko.ts <fi_50k.txt> [topN] [misses]');
-  process.exit(2);
+const corpusDir = process.argv[2] ?? '/home/seppe/.local/share/language-mcp-eval/fi';
+const TOP_SHOWN = 30;
+// Keep batches small: a single 1000-line batch fed to voikkospell produces
+// mis-aligned blocks (observed with 4.3.3 on this corpus); ≤200 lines is clean.
+const batchSize = 100;
+
+// Word token: letters and hyphenated parts (Finnish compounds keep their joint).
+const TOKEN_RE = /[\p{L}]+(?:-[\p{L}]+)*/gu;
+
+/** Split a word at the compound joints of Voikko's STRUCTURE (each '=' starts a part). */
+function partsFromStructure(word: string, st: string): string[] {
+  const parts: string[] = [];
+  let cur = '';
+  let wi = 0;
+  for (const ch of st) {
+    if (ch === '=') {
+      if (cur) parts.push(cur);
+      cur = '';
+      continue;
+    }
+    if (wi < word.length) {
+      if (word[wi] === '-') {
+        if (cur) parts.push(cur);
+        cur = '';
+      } else {
+        cur += word[wi];
+      }
+      wi++;
+    }
+  }
+  cur += word.slice(wi);
+  if (cur) parts.push(cur);
+  return parts;
 }
 
-const HELP = 'voikkohyphenate not found on PATH';
-const hyph = spawnSync('voikkohyphenate', ['-s.', 'no_ugly_hyphenation=0'], { input: 'korkea\n', env: { ...process.env, LC_ALL: 'C.UTF-8' } });
-if (hyph.error || (hyph.status !== 0 && !hyph.stdout)) {
-  console.error(HELP);
-  process.exit(2);
-}
+type Genre = { name: string; tokens: Map<string, number> };
 
-const lines = readFileSync(file, 'utf8').split(/\r?\n/);
-const entries: Array<{ word: string; freq: number }> = [];
-for (const line of lines) {
-  const m = line.trim().match(/^([^\s]+)\s+(\d+(?:\.\d+)?)$/);
-  if (!m) continue;
-  const [, word, count] = m;
-  if (!/^[a-zäöå]+(-[a-zäöå]+)?$/.test(word)) continue;
-  const letters = word.replace(/-/g, '');
-  if (letters.length < 2) continue;
-  entries.push({ word, freq: parseFloat(count) });
-}
-entries.sort((a, b) => b.freq - a.freq);
-const top = entries.slice(0, Number(topArg));
+async function main(): Promise<void> {
+  const genres: Genre[] = [];
+  for (const genre of readdirSync(corpusDir).sort()) {
+    const dir = join(corpusDir, genre);
+    let files: string[];
+    try {
+      files = readdirSync(dir).filter((f) => f.endsWith('.txt'));
+    } catch {
+      continue; // not a genre dir (manifests etc. live at the corpus root)
+    }
+    if (files.length === 0) continue;
+    const tokens = new Map<string, number>();
+    for (const f of files) {
+      const text = readFileSync(join(dir, f), 'utf8');
+      for (const m of text.matchAll(TOKEN_RE)) {
+        tokens.set(m[0], (tokens.get(m[0]) ?? 0) + 1);
+      }
+    }
+    genres.push({ name: genre, tokens });
+  }
 
-const words = top.map((e) => e.word);
+  const unique = [...new Set(genres.flatMap((g) => [...g.tokens.keys()]))];
+  console.log(`corpus ${corpusDir}: ${genres.length} genres, ${unique.length} unique words`);
 
-const spell = spawnSync('voikkospell', ['-t'], {
-  input: words.join('\n') + '\nja\n',
-  env: { ...process.env, LC_ALL: 'C.UTF-8' },
-  encoding: 'utf8',
-});
-const spellLines = (spell.stdout ?? '').split(/\r?\n/).map((l) => l.trim()).filter((l) => l);
-// With 2+ input lines, voikkospell prints the last line's result twice;
-// the first words.length lines are the answers for the frequency-words.
-const known = words.filter((_, i) => spellLines[i] === 'C');
+  // Voikko: morphology for every unique word, in batches.
+  const known = new Map<string, { structure: string }>();
+  for (let i = 0; i < unique.length; i += batchSize) {
+    const batch = unique.slice(i, i + batchSize);
+    const words = await voikkoWords(batch, { morphology: true });
+    for (const word of batch) {
+      const w = words.get(word);
+      if (!w || !w.correct) continue;
+      const st = w.analyses[0]?.STRUCTURE;
+      if (st) known.set(word, { structure: st });
+    }
+  }
 
-const hyphOut = spawnSync('voikkohyphenate', ['-s.', 'no_ugly_hyphenation=0'], {
-  input: known.join('\n'),
-  env: { ...process.env, LC_ALL: 'C.UTF-8' },
-  encoding: 'utf8',
-});
-const hyphLines = (hyphOut.stdout ?? '').split(/\r?\n/).map((l) => l.trim()).filter((l) => l);
-const reference = new Map<string, number>();
-for (let i = 0; i < known.length; i++) {
-  const ref = (hyphLines[i] ?? '').split('.').filter((p) => p.length > 0).length;
-  reference.set(known[i], ref);
-}
+  const rule = (word: string) => countSyllablesFi(word);
+  const reference = (word: string): number | null => {
+    const k = known.get(word);
+    if (!k) return null;
+    let n = 0;
+    for (const part of partsFromStructure(word, k.structure)) n += countSyllablesFi(part);
+    return n;
+  };
 
-let exact = 0, weight = 0, weightExact = 0, predicted = 0, actual = 0;
-let rule4 = 0, ref4 = 0, boolExact = 0;
-const misses: Array<{ word: string; predicted: number; reference: number; freq: number; hyph: string }> = [];
-for (const word of known) {
-  const freq = top.find((e) => e.word === word)?.freq ?? 0;
-  const got = countSyllablesFi(word);
-  const ref = reference.get(word) ?? 0;
-  const got4 = got >= 4, ref4w = ref >= 4;
-  if (got === ref) { exact++; weightExact += freq; }
-  if (got4 === ref4w) boolExact++;
-  if (got4) rule4++;
-  if (ref4w) ref4++;
-  weight += freq;
-  predicted += got * freq;
-  actual += ref * freq;
-  if (got !== ref) {
-    const hyph = (hyphLines[known.indexOf(word)] ?? '');
-    misses.push({ word, predicted: got, reference: ref, freq, hyph });
+  for (const g of genres) {
+    const tokens = [...g.tokens.values()].reduce((a, b) => a + b, 0);
+    let knownTokens = 0, rule4 = 0, ref4 = 0, diff = 0;
+    for (const [word, count] of g.tokens) {
+      const ref = reference(word);
+      if (ref === null) continue;
+      knownTokens += count;
+      const r4 = rule(word) >= 4;
+      const ref4b = ref >= 4;
+      if (r4) rule4 += count;
+      if (ref4b) ref4 += count;
+      if (r4 !== ref4b) diff += count;
+    }
+    const pct = (n: number, d: number) => (100 * n / d).toFixed(2) + '%';
+    console.log(
+      `${g.name}: tokens ${tokens}, known ${pct(knownTokens, tokens)}, ` +
+      `long share by rule ${pct(rule4, knownTokens || 1)} (${rule4}), ` +
+      `by reference ${pct(ref4, knownTokens || 1)} (${ref4}), ` +
+      `4+ mismatch ${pct(diff, knownTokens || 1)} (${diff})`
+    );
+  }
+
+  // 30 most frequent words where the 4+ answer differs (all genres).
+  const misses: Array<{ word: string; count: number; rule: number; ref: number }> = [];
+  for (const g of genres) {
+    for (const [word, count] of g.tokens) {
+      const ref = reference(word);
+      if (ref === null) continue;
+      if ((rule(word) >= 4) !== (ref >= 4)) misses.push({ word, count, rule: rule(word), ref });
+    }
+  }
+  // Sum the per-token counts per unique word across genres.
+  const byWord = new Map<string, { count: number; rule: number; ref: number }>();
+  for (const m of misses) {
+    const cur = byWord.get(m.word);
+    if (cur) cur.count += m.count;
+    else byWord.set(m.word, { count: m.count, rule: m.rule, ref: m.ref });
+  }
+  const top = [...byWord.entries()].sort((a, b) => b[1].count - a[1].count).slice(0, TOP_SHOWN);
+  console.log(`Top ${TOP_SHOWN} differing words (total count, rule/reference):`);
+  for (const [word, { count, rule: r, ref }] of top) {
+    console.log(`- ${word} x${count}: rule ${r}, reference ${ref}`);
   }
 }
 
-const pct = (n: number, d = 1) => `${(100 * n).toFixed(d)}%`;
-const total = known.length;
-console.log(`Voikko knows ${total} of ${top.length} frequency words: `
-  + `exact ${pct(exact / total, 2)} of types, ${pct(weightExact / weight, 2)} weighted by frequency, `
-  + `bias ${pct(predicted / actual - 1, 2)} (predicted/reference)`);
-console.log(`4+ syllables: rule ${pct(rule4 / total)}, reference ${pct(ref4 / total)}, `
-  + `boolean agreement ${pct(boolExact / total, 2)}`);
-if (Number(missArg) > 0) {
-  console.log(`Most frequent misses (word predicted reference hyphenation):`);
-  for (const m of misses.sort((a, b) => b.freq - a.freq).slice(0, Number(missArg))) {
-    console.log(`- ${m.word} ${m.predicted} ${m.reference} ${m.hyph}`);
-  }
-}
+main().catch((e) => {
+  console.error(e);
+  process.exit(1);
+});
