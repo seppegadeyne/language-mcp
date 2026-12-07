@@ -1,0 +1,242 @@
+{
+  "generated_at": "2026-12-07T17:33:08.554Z",
+  "corpus_dir": "/home/seppe/.local/share/language-mcp-eval/fi",
+  "documents": 215,
+  "words": 115538,
+  "sentences": 12281,
+  "genres": {
+    "easy-infofinland": {
+      "documents": 30,
+      "words": 15369
+    },
+    "easy-selkosanomat": {
+      "documents": 20,
+      "words": 4619
+    },
+    "easy-yle-selko": {
+      "documents": 30,
+      "words": 6912
+    },
+    "official": {
+      "documents": 25,
+      "words": 18733
+    },
+    "standard-wikipedia": {
+      "documents": 30,
+      "words": 37554
+    },
+    "standard-yle": {
+      "documents": 30,
+      "words": 11769
+    },
+    "webcopy": {
+      "documents": 50,
+      "words": 20582
+    }
+  },
+  "voikko": {
+    "version": "4.3.3",
+    "dictionary": "fi-x-standard"
+  },
+  "medians": {
+    "easy-infofinland": {
+      "wiio": 9.6,
+      "words_per_sentence": 7.948453608247423,
+      "share_sent_15": 0.043478260869565216,
+      "share_sent_20": 0,
+      "share_sent_passive": 0.08333333333333333,
+      "nom_per_100": 5.289672544080604,
+      "comp_per_100": 1.7921146953405016,
+      "rare_share": 0,
+      "rule:jargon": 0,
+      "rule:wordy": 0,
+      "rule:hidden-verb": 0,
+      "rule:filler": 0,
+      "rule:idiom": 0,
+      "rule:reader-reference": 0
+    },
+    "easy-selkosanomat": {
+      "wiio": 8.5,
+      "words_per_sentence": 7.5625,
+      "share_sent_15": 0,
+      "share_sent_20": 0,
+      "share_sent_passive": 0.15789473684210525,
+      "nom_per_100": 2.4432809773123907,
+      "comp_per_100": 1.0273972602739725,
+      "rare_share": 0,
+      "rule:jargon": 0,
+      "rule:wordy": 0,
+      "rule:hidden-verb": 0,
+      "rule:filler": 0,
+      "rule:idiom": 0,
+      "rule:reader-reference": 0
+    },
+    "easy-yle-selko": {
+      "wiio": 8.2,
+      "words_per_sentence": 5.85,
+      "share_sent_15": 0,
+      "share_sent_20": 0,
+      "share_sent_passive": 0.06976744186046512,
+      "nom_per_100": 3.286384976525822,
+      "comp_per_100": 0.7936507936507936,
+      "rare_share": 0,
+      "rule:jargon": 0,
+      "rule:wordy": 0,
+      "rule:hidden-verb": 0,
+      "rule:filler": 0,
+      "rule:idiom": 0,
+      "rule:reader-reference": 0
+    },
+    "official": {
+      "wiio": 10.8,
+      "words_per_sentence": 10.719696969696969,
+      "share_sent_15": 0.17857142857142858,
+      "share_sent_20": 0.043478260869565216,
+      "share_sent_passive": 0.17391304347826086,
+      "nom_per_100": 7.563025210084033,
+      "comp_per_100": 2.4475524475524475,
+      "rare_share": 0,
+      "rule:jargon": 1.392757660167131,
+      "rule:wordy": 0,
+      "rule:hidden-verb": 0,
+      "rule:filler": 0,
+      "rule:idiom": 0,
+      "rule:reader-reference": 0
+    },
+    "standard-wikipedia": {
+      "wiio": 10.6,
+      "words_per_sentence": 11.877551020408163,
+      "share_sent_15": 0.2413793103448276,
+      "share_sent_20": 0.07627118644067797,
+      "share_sent_passive": 0.2,
+      "nom_per_100": 2.9078014184397163,
+      "comp_per_100": 1.6973125884016973,
+      "rare_share": 0,
+      "rule:jargon": 0.8650519031141869,
+      "rule:wordy": 0,
+      "rule:hidden-verb": 0,
+      "rule:filler": 0,
+      "rule:idiom": 0,
+      "rule:reader-reference": 0
+    },
+    "standard-yle": {
+      "wiio": 10.1,
+      "words_per_sentence": 10.25,
+      "share_sent_15": 0.1411764705882353,
+      "share_sent_20": 0.02040816326530612,
+      "share_sent_passive": 0.15789473684210525,
+      "nom_per_100": 4.587155963302752,
+      "comp_per_100": 1.702127659574468,
+      "rare_share": 0,
+      "rule:jargon": 0,
+      "rule:wordy": 0,
+      "rule:hidden-verb": 0,
+      "rule:filler": 0,
+      "rule:idiom": 0,
+      "rule:reader-reference": 0
+    },
+    "webcopy": {
+      "wiio": 10.4,
+      "words_per_sentence": 8.409090909090908,
+      "share_sent_15": 0.08955223880597014,
+      "share_sent_20": 0.014925373134328358,
+      "share_sent_passive": 0.06896551724137931,
+      "nom_per_100": 7.045454545454545,
+      "comp_per_100": 1.6666666666666667,
+      "rare_share": 0,
+      "rule:jargon": 0,
+      "rule:wordy": 0,
+      "rule:hidden-verb": 0,
+      "rule:filler": 0,
+      "rule:idiom": 0,
+      "rule:reader-reference": 0
+    }
+  },
+  "all_medians": {
+    "wiio": 10,
+    "words_per_sentence": 8.9,
+    "share_sent_15": 0.08898305084745763,
+    "share_sent_20": 0.014925373134328358,
+    "share_sent_passive": 0.12037037037037036,
+    "nom_per_100": 4.5588235294117645,
+    "comp_per_100": 1.6282225237449117,
+    "rare_share": 0,
+    "rule:jargon": 0,
+    "rule:wordy": 0,
+    "rule:hidden-verb": 0,
+    "rule:filler": 0,
+    "rule:idiom": 0,
+    "rule:reader-reference": 0
+  },
+  "auc": {
+    "wiio": 0.7626470588235295,
+    "words_per_sentence": 0.9408823529411765,
+    "share_sent_15": 0.9277941176470588,
+    "share_sent_20": 0.8558823529411764,
+    "share_sent_passive": 0.7965441176470588,
+    "nom_per_100": 0.5770588235294117,
+    "comp_per_100": 0.6379411764705882,
+    "rare_share": 0.5,
+    "rule:jargon": 0.7551470588235294,
+    "rule:wordy": 0.6028676470588236,
+    "rule:hidden-verb": 0.48419117647058824,
+    "rule:filler": 0.5294117647058824,
+    "rule:idiom": 0.5117647058823529,
+    "rule:reader-reference": 0.5
+  },
+  "percentiles": {
+    "nom_per_100_p90": 9,
+    "comp_per_100_p90": 4.291845493562231
+  },
+  "bands": {
+    "easy-infofinland": {
+      "easier than B1": 2,
+      "B1": 18,
+      "harder than B1": 10,
+      "much harder than B1": 0,
+      "no Wiio": 0
+    },
+    "easy-selkosanomat": {
+      "easier than B1": 1,
+      "B1": 12,
+      "harder than B1": 7,
+      "much harder than B1": 0,
+      "no Wiio": 0
+    },
+    "easy-yle-selko": {
+      "easier than B1": 3,
+      "B1": 24,
+      "harder than B1": 3,
+      "much harder than B1": 0,
+      "no Wiio": 0
+    },
+    "official": {
+      "easier than B1": 0,
+      "B1": 6,
+      "harder than B1": 15,
+      "much harder than B1": 4,
+      "no Wiio": 0
+    },
+    "standard-wikipedia": {
+      "easier than B1": 0,
+      "B1": 6,
+      "harder than B1": 23,
+      "much harder than B1": 1,
+      "no Wiio": 0
+    },
+    "standard-yle": {
+      "easier than B1": 1,
+      "B1": 13,
+      "harder than B1": 16,
+      "much harder than B1": 0,
+      "no Wiio": 0
+    },
+    "webcopy": {
+      "easier than B1": 1,
+      "B1": 21,
+      "harder than B1": 26,
+      "much harder than B1": 2,
+      "no Wiio": 0
+    }
+  }
+}
