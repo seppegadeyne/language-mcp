@@ -1,6 +1,6 @@
 {
   "generated_at": "2026-12-07T19:31:36.133Z",
-  "corpus_dir": "/home/seppe/.local/share/language-mcp-eval/fi",
+  "corpus_dir": "~/.local/share/language-mcp-eval/fi",
   "documents": 215,
   "words": 115334,
   "sentences": 12283,

@@ -5,13 +5,14 @@
 // most hits overall: hits per genre and three contexts each (40 characters on each side).
 // Rules above 1 hit per 1,000 words in an easy genre are marked EASY>1.
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { analyzeProse } from '../../src/prose.js';
 import { voikkoWords, type VoikkoWord } from '../../src/voikko.js';
 import { findB1RuleHitsFi } from '../../src/b1rules-fi.js';
 import { B1_RULES_FI } from '../../src/b1rules-fi-data.js';
 
-const dir = process.argv[2] ?? '/home/seppe/.local/share/language-mcp-eval/fi';
+const dir = process.argv[2] ?? path.join(os.homedir(), '.local/share/language-mcp-eval/fi');
 const EASY = ['easy-yle-selko', 'easy-selkosanomat', 'easy-infofinland'];
 const CATEGORIES = ['jargon', 'wordy', 'hidden-verb', 'filler', 'idiom', 'reader-reference'];
 const BATCH = 300; // the wrapper fails on larger batches; a failing batch is split in halves (duplicate-block defect, fixed elsewhere)

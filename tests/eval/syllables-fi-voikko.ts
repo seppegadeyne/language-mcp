@@ -1,6 +1,6 @@
 // Evaluation harness: measure src/syllables-fi.ts against the compound-aware
 // reference on the eval corpus — every token of every <genre>/*.txt under the
-// corpus dir (default /home/seppe/.local/share/language-mcp-eval/fi).
+// corpus dir (default ~/.local/share/language-mcp-eval/fi).
 //
 // For each word we take the STRUCTURE of Voikko's first analysis (each '='
 // starts a compound part, per src/voikko.ts) and count each part with the
@@ -12,11 +12,12 @@
 //
 // Usage: npx tsx tests/eval/syllables-fi-voikko.ts [corpusDir]
 import { readdirSync, readFileSync } from 'node:fs';
+import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { countSyllablesFi } from '../../src/syllables-fi.js';
 import { voikkoWords } from '../../src/voikko.js';
 
-const corpusDir = process.argv[2] ?? '/home/seppe/.local/share/language-mcp-eval/fi';
+const corpusDir = process.argv[2] ?? join(homedir(), '.local/share/language-mcp-eval/fi');
 const TOP_SHOWN = 30;
 // Keep batches small: a single 1000-line batch fed to voikkospell produces
 // misaligned blocks (observed with 4.3.3 on this corpus); ≤200 lines is clean.

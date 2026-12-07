@@ -4,10 +4,11 @@
 // it needs Voikko installed. Not part of the npm test suite.
 //
 // Usage: npx tsx tests/eval/b1-fi-corpus.ts [dir]
-// default dir: /home/seppe/.local/share/language-mcp-eval/fi
+// default dir: ~/.local/share/language-mcp-eval/fi
 // Writes tests/eval/baseline-fi-v1.json (per-genre medians, AUCs, percentiles,
 // corpus size, Voikko status, date). Numbers only, no corpus text.
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { analyzeProse, wordTokens } from '../../src/prose.js';
 import { computeReadability, wiioBand, type B1Band } from '../../src/readability.js';
@@ -17,7 +18,7 @@ import { detectPassivesFi } from '../../src/passive-fi.js';
 import { findB1RuleHitsFi } from '../../src/b1rules-fi.js';
 import { getZipf, RARE_ZIPF_DEFAULT_FI } from '../../src/frequency.js';
 
-const DEFAULT_DIR = '/home/seppe/.local/share/language-mcp-eval/fi';
+const DEFAULT_DIR = path.join(os.homedir(), '.local/share/language-mcp-eval/fi');
 const BANDS: B1Band[] = ['easier than B1', 'B1', 'harder than B1', 'much harder than B1'];
 const CATEGORIES = ['jargon', 'wordy', 'hidden-verb', 'filler', 'idiom', 'reader-reference'] as const;
 
@@ -216,7 +217,7 @@ async function main() {
 
   const baseline = {
     generated_at: new Date().toISOString(),
-    corpus_dir: dir,
+    corpus_dir: dir.replace(os.homedir(), '~'),
     documents: docs.length,
     words: totalWords,
     sentences: totalSentences,
