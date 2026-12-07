@@ -1,6 +1,8 @@
 import { test, before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { voikkoStatus, voikkoWords, voikkoHyphenate, voikkoGrammar, resetVoikkoStatusForTests } from '../src/voikko.js';
 
@@ -270,7 +272,6 @@ test('voikkoGrammar replaces newlines and tabs without moving offsets', async ()
 test('voikkoGrammar returns null for blank paragraphs and [] for clean ones', async () => {
   assert.deepEqual(await voikkoGrammar(['', '  \t ', 'Kissa istuu pöydällä.']), [null, null, []]);
   assert.deepEqual(await voikkoGrammar(['']), [null]);
-  assert.deepEqual(await voikkoGrammar(['x'.repeat(50_001)]), [null]);
 });
 
 test('voikkoGrammar matches findings to the right paragraph', async () => {
@@ -286,4 +287,72 @@ test('voikkoGrammar matches findings to the right paragraph', async () => {
 test('voikkoGrammar keeps a finding with no suggestion', async () => {
   const [r] = await voikkoGrammar(['Minä tulla.']);
   assert.deepEqual(r, [{ code: 17, start: 0, end: 11, suggestions: [], message: 'Sentence should contain one or more main verbs.' }]);
+});
+
+test('the fake voikkospell mirrors the real pipe defect and is clean from a file', () => {
+  const input = 'kissa\nvoit\nja\n';
+  const piped = spawnSync(path.join(FAKE_DIR, 'voikkospell'), [], { input, encoding: 'utf8', env: { ...process.env, FAKE_VOIKKO_MODE: '4.3.3', LC_ALL: 'C.UTF-8' } });
+  const blocks = piped.stdout.split('\n').filter((l) => /^[CW]: /.test(l));
+  assert.equal(blocks[1], 'C: vovoit');
+  assert.equal(blocks.length, 4);
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'fake-voikko-test-'));
+  try {
+    fs.writeFileSync(path.join(tmp, 'in.txt'), input);
+    const fd = fs.openSync(path.join(tmp, 'in.txt'), 'r');
+    const filed = spawnSync(path.join(FAKE_DIR, 'voikkospell'), [], { stdio: [fd, 'pipe', 'pipe'], encoding: 'utf8', env: { ...process.env, FAKE_VOIKKO_MODE: '4.3.3', LC_ALL: 'C.UTF-8' } });
+    fs.closeSync(fd);
+    assert.deepEqual(filed.stdout.split('\n').filter((l) => /^[CW]: /.test(l)), ['C: kissa', 'C: voit', 'C: ja']);
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test('voikkoWords is correct in the default mode for three or more words (stdin is a file)', async () => {
+  const r = await voikkoWords(['kissa', 'voit', 'tehdään'], { morphology: true });
+  assert.equal(r.get('voit')?.correct, true);
+  assert.equal(r.get('voit')?.analyses.length, 3);
+  assert.equal(r.get('tehdään')?.analyses[0].BASEFORM, 'tehdä');
+});
+
+test('voikkoWords still parses a duplicated last block (dup-last)', async () => {
+  const r = await inMode('dup-last', () => voikkoWords(['kissa', 'kisssa', 'voit'], { suggestions: true }));
+  assert.deepEqual(r.get('kisssa')?.suggestions, ['kissa', 'kissaa', 'kisassa', 'kisussa', 'Kiassa']);
+  assert.equal(r.get('voit')?.correct, true);
+});
+
+test('voikkoGrammar finds a duplicate in the last of 250 short sentences at the exact offset', async () => {
+  const text = 'Kissa istuu. '.repeat(249) + 'Minä olen olen kotona.';
+  const [r] = await voikkoGrammar([text]);
+  const dup = (r ?? []).filter((f) => f.code === 8);
+  assert.equal(dup.length, 1);
+  assert.equal(dup[0].start, text.indexOf('olen olen'));
+  assert.equal(text.slice(dup[0].start, dup[0].end), 'olen olen');
+});
+
+test('voikkoGrammar finds a duplicate at the end of a 400-word sentence without a period', async () => {
+  const text = 'kissa istuu '.repeat(199) + 'olen olen';
+  const [r] = await voikkoGrammar([text]);
+  const dup = (r ?? []).filter((f) => f.code === 8);
+  assert.equal(dup.length, 1);
+  assert.equal(text.slice(dup[0].start, dup[0].end), 'olen olen');
+  assert.equal(dup[0].start, text.length - 'olen olen'.length);
+});
+
+test('the temp directory is removed after success, failure, and timeout', async () => {
+  const priv = fs.mkdtempSync(path.join(os.tmpdir(), 'voikko-tmpdir-test-'));
+  const savedTmp = process.env.TMPDIR;
+  process.env.TMPDIR = priv;
+  const leftovers = (): string[] => fs.readdirSync(priv).filter((n) => n.startsWith('language-mcp-voikko-'));
+  try {
+    await voikkoWords(['kissa', 'voit']);
+    assert.deepEqual(leftovers(), []);
+    await assert.rejects(inMode('stderr-error', () => voikkoWords(['kissa'])));
+    assert.deepEqual(leftovers(), []);
+    await assert.rejects(inMode('hang', () => voikkoWords(['kissa'], { timeoutMs: 300 })), /timed out/);
+    assert.deepEqual(leftovers(), []);
+  } finally {
+    if (savedTmp === undefined) delete process.env.TMPDIR;
+    else process.env.TMPDIR = savedTmp;
+    fs.rmSync(priv, { recursive: true, force: true });
+  }
 });

@@ -10,9 +10,15 @@
  *   (n = 1-based analysis index). There are no separator lines: a block
  *   starts at each `C: `/`W: ` line. `-M` prints nothing for unknown words,
  *   so it is never used.
- * - 4.3.3 prints the LAST line's block twice when stdin has two or more lines;
- *   upstream master does not. A sentinel word is sent last, and extra
- *   sentinel blocks are accepted.
+ * - Measured with libvoikko 4.3.3 (Arch build, glibc 2.44): voikkospell reading
+ *   stdin from a PIPE corrupts the word that straddles each 4096-byte boundary
+ *   of the input (`Asiantuntevaa` -> `C: AsiantuntevaAsiantuntevaa`) and prints
+ *   the last block twice. From a regular FILE neither happens. So every tool
+ *   gets its stdin from a temp file, never a pipe. voikkohyphenate and voikkogc
+ *   gave identical output for pipe and file. Upstream master does not print the
+ *   last block twice. The sentinel word is sent last, extra sentinel blocks are
+ *   accepted, and block i must be for word i: that is the fail-closed guard for
+ *   other builds.
  * - Without a UTF-8 locale all tools print `E: Error while reading from
  *   stdin`, nothing on stdout, and exit 0. Every spawn uses utf8SpawnEnv().
  * - A line over 255 characters gives `E: Too long word` and no stdout line.
@@ -24,6 +30,8 @@
  *   and `<line> -` after each paragraph. stpos/len count code points.
  */
 import { spawn } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { utf8SpawnEnv } from './hunspell.js';
 
@@ -54,7 +62,6 @@ export interface VoikkoGrammarError {
 
 const DEFAULT_TIMEOUT_MS = 20_000;
 const MAX_WORD_CODE_POINTS = 255;
-const MAX_PARAGRAPH_CHARS = 50_000;
 const MAX_SUGGESTIONS = 8;
 const SENTINEL = 'ja';
 // Whitespace and C0/C1 control characters.
@@ -79,8 +86,34 @@ function run(tool: string, args: string[], stdin: string | null, timeoutMs: numb
   }
   const binDir = process.env.LANGUAGE_MCP_VOIKKO_BIN_DIR;
   const command = binDir ? path.join(binDir, tool) : tool;
-  return new Promise((resolve, reject) => {
-    const proc = spawn(command, args, { stdio: ['pipe', 'pipe', 'pipe'], env: utf8SpawnEnv() });
+  let tmp: string | undefined;
+  let fd: number | undefined;
+  const cleanup = (): void => {
+    if (fd !== undefined) fs.closeSync(fd);
+    fd = undefined;
+    if (tmp) fs.rmSync(tmp, { recursive: true, force: true });
+    tmp = undefined;
+  };
+  return new Promise<string>((resolve, reject) => {
+    let proc: ReturnType<typeof spawn>;
+    try {
+      if (stdin !== null) {
+        tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'language-mcp-voikko-'));
+        const file = path.join(tmp, 'input.txt');
+        fs.writeFileSync(file, stdin, { encoding: 'utf8', mode: 0o600 });
+        fd = fs.openSync(file, 'r');
+      }
+      // stdin is a regular file, never a pipe (see the protocol notes).
+      proc = spawn(command, args, { stdio: [fd ?? 'ignore', 'pipe', 'pipe'], env: utf8SpawnEnv() });
+    } catch (e) {
+      cleanup();
+      reject(e);
+      return;
+    }
+    if (fd !== undefined) {
+      fs.closeSync(fd);
+      fd = undefined;
+    }
     let out = '';
     let err = '';
     let settled = false;
@@ -88,16 +121,17 @@ function run(tool: string, args: string[], stdin: string | null, timeoutMs: numb
       if (settled) return;
       settled = true;
       clearTimeout(timer);
+      cleanup();
       fn();
     };
     const timer = setTimeout(() => {
       proc.kill('SIGKILL');
       finish(() => reject(new Error(`${tool} timed out after ${timeoutMs} ms`)));
     }, timeoutMs);
-    proc.stdout.setEncoding('utf8');
-    proc.stderr.setEncoding('utf8');
-    proc.stdout.on('data', (d: string) => (out += d));
-    proc.stderr.on('data', (d: string) => (err += d));
+    proc.stdout!.setEncoding('utf8');
+    proc.stderr!.setEncoding('utf8');
+    proc.stdout!.on('data', (d: string) => (out += d));
+    proc.stderr!.on('data', (d: string) => (err += d));
     proc.on('error', (e: NodeJS.ErrnoException) => {
       finish(() => reject(new Error(e.code === 'ENOENT' ? `${tool} not found (install libvoikko)` : `${tool} failed to start: ${e.message}`)));
     });
@@ -110,9 +144,6 @@ function run(tool: string, args: string[], stdin: string | null, timeoutMs: numb
         else resolve(out);
       });
     });
-    // A tool that exits early must reject via 'close', not crash the server with EPIPE (see src/hunspell.ts).
-    proc.stdin.on('error', () => {});
-    proc.stdin.end(stdin ?? '');
   });
 }
 
@@ -277,15 +308,55 @@ function toUtf16(text: string, codePoints: number): number {
 
 const FINDING = /^(\d+) \[code=(\d+), level=\d+, descr="[^"]*", stpos=(\d+), len=(\d+), suggs=\{(.*)\}\] \((.*)\)$/;
 
-/** Grammar findings per paragraph, in input order; `null` = not checked (blank or over 50000 characters). */
+// Measured with libvoikko 4.3.3: the grammar checker silently returns NO findings for a paragraph
+// with more than 200 sentences (200 is fine) or a sentence with more than about 250 words (500
+// tokens); no character limit was seen up to 61,000 characters. Chunks end after 100 sentence ends
+// or 150 words without one, so each stays far below both limits.
+const CHUNK_SENTENCES = 100;
+const CHUNK_WORDS = 150;
+
+/** Split a paragraph into chunks that concatenate back to the paragraph exactly. */
+function chunkParagraph(p: string): string[] {
+  const chunks: string[] = [];
+  let cur = '';
+  let sentences = 0;
+  let words = 0;
+  for (const m of p.matchAll(/^\s+|\S+\s*/g)) {
+    const piece = m[0];
+    cur += piece;
+    if (/^\s/.test(piece)) continue;
+    words++;
+    const word = piece.trimEnd();
+    if (word.length < piece.length && /[.!?…]$/.test(word)) {
+      sentences++;
+      words = 0;
+    }
+    if (sentences >= CHUNK_SENTENCES || words >= CHUNK_WORDS) {
+      chunks.push(cur);
+      cur = '';
+      sentences = 0;
+      words = 0;
+    }
+  }
+  if (cur) chunks.push(cur);
+  return chunks;
+}
+
+/** Grammar findings per paragraph, in input order; `null` = not checked (blank paragraph). */
 export async function voikkoGrammar(paragraphs: string[], opts: { timeoutMs?: number } = {}): Promise<Array<VoikkoGrammarError[] | null>> {
   const results: Array<VoikkoGrammarError[] | null> = paragraphs.map(() => null);
-  const sentIndex: number[] = [];
+  const sentIndex: number[] = []; // original paragraph per sent line
+  const sentOffset: number[] = []; // UTF-16 start of the chunk in its paragraph
   const sentText: string[] = [];
   paragraphs.forEach((p, i) => {
-    if (p.trim() === '' || p.length > MAX_PARAGRAPH_CHARS) return;
-    sentIndex.push(i);
-    sentText.push(p.replace(CONTROL, ' '));
+    if (p.trim() === '') return;
+    let start = 0;
+    for (const chunk of chunkParagraph(p.replace(CONTROL, ' '))) {
+      sentIndex.push(i);
+      sentOffset.push(start);
+      sentText.push(chunk);
+      start += chunk.length;
+    }
   });
   if (sentText.length === 0) return results;
   const args = [...dictArgs(), '-n', 'explanation_language=en', 'accept_titles=1', 'accept_unfinished_paragraphs=1', 'accept_bulleted_lists=1'];
@@ -304,13 +375,14 @@ export async function voikkoGrammar(paragraphs: string[], opts: { timeoutMs?: nu
     const n = m ? Number(m[1]) : 0;
     if (!m || n < 1 || n > sentText.length || done.has(n)) throw new Error(`voikkogc returned an unexpected line: ${line}`);
     const text = sentText[n - 1];
-    const start = toUtf16(text, Number(m[3]));
-    const end = toUtf16(text, Number(m[3]) + Number(m[4]));
+    const base = sentOffset[n - 1];
+    const start = base + toUtf16(text, Number(m[3]));
+    const end = base + toUtf16(text, Number(m[3]) + Number(m[4]));
     // suggs is a comma-separated list of double-quoted strings without escaping.
     const suggestions = m[5] === '' ? [] : m[5].replace(/^"|"$/g, '').split('","');
     found[n - 1].push({ code: Number(m[2]), start, end, suggestions, message: m[6] });
   }
   if (done.size !== sentText.length) throw new Error(`voikkogc finished ${done.size} of ${sentText.length} paragraphs`);
-  sentIndex.forEach((orig, k) => (results[orig] = found[k]));
+  sentIndex.forEach((orig, k) => (results[orig] = [...(results[orig] ?? []), ...found[k]]));
   return results;
 }
