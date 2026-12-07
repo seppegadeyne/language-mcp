@@ -14,7 +14,7 @@
  */
 import { bounded, protectText, SPACE, WORD_EDGE, type DutchSpellingIssue } from './dutch-spelling.js';
 
-export type FinnishSpellingIssue = DutchSpellingIssue;
+export type FinnishSpellingIssue = Omit<DutchSpellingIssue, 'confidence'> & { confidence: 'high' | 'medium' | 'low' };
 
 export interface FinnishSpellingOptions {
   /** Case-sensitive names or titles; horizontal whitespace may vary. */
@@ -58,7 +58,7 @@ const AGE = rule('fi-number-compound-hyphen', 'ajanilmaukset-ika-ja-syntymapaiva
 const PERCENT_ADJ = rule('fi-number-compound-hyphen', 'prosenttimerkki', 'Prosenttimerkki (%)',
   'The numeral and prosenttinen or prosenttisesti form one compound, so a hyphen joins them (15-prosenttinen).');
 const COMMA = rule('fi-comma-conjunction', 'pilkku-ja-alistuskonjunktiolla-esim-etta-jos-alkava-lause', 'Pilkku ja alistuskonjunktiolla (esim. että, jos) alkava lause',
-  'A clause that starts with a subordinating conjunction (että, jotta, koska) is separated from the main clause by a comma. Review it: the comma is optional in a very short clause.', 'medium');
+  'A clause that starts with a subordinating conjunction (että, jotta, koska) is separated from the main clause by a comma. Review it: the comma is optional in a very short clause.', 'low');
 
 // ---------------------------------------------------------------------------
 // Rule 1: fixed expressions

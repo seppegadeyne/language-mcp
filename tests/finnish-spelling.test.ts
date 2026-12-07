@@ -146,7 +146,8 @@ test('fi-number-compound-hyphen', () => {
 });
 
 test('fi-comma-conjunction', () => {
-  expectOne('Kaikki tietävät kyllä että myöhästyminen on kallista.', 'fi-comma-conjunction', ' että', ', että');
+  const comma = expectOne('Kaikki tietävät kyllä että myöhästyminen on kallista.', 'fi-comma-conjunction', ' että', ', että');
+  assert.equal(comma.confidence, 'low');
   expectOne('Hän jäi kotiin koska hänellä oli kuume.', 'fi-comma-conjunction', ' koska', ', koska');
   expectOne('Ota mukaan avaimet jotta pääset sisään.', 'fi-comma-conjunction', ' jotta', ', jotta');
   silent('Kaikki tietävät kyllä, että myöhästyminen on kallista.', 'fi-comma-conjunction');
