@@ -1,0 +1,316 @@
+/**
+ * Finnish checks through an externally installed Voikko (libvoikko with the
+ * voikko-fi dictionary, GPL). The command-line tools run as separate
+ * processes over stdin/stdout; nothing is imported or bundled (ADR 003).
+ *
+ * Protocol notes (verified against libvoikko 4.3.3):
+ * - voikkospell reads one word per line. Per line it prints `C: <word>` or
+ *   `W: <word>`; with `-s` an unknown word is followed by `S: <suggestion>`
+ *   lines, with `-m` a known word by `A(<word>):<n>:<KEY>=<VALUE>` lines
+ *   (n = 1-based analysis index). There are no separator lines: a block
+ *   starts at each `C: `/`W: ` line. `-M` prints nothing for unknown words,
+ *   so it is never used.
+ * - 4.3.3 prints the LAST line's block twice when stdin has two or more lines;
+ *   upstream master does not. A sentinel word is sent last, and extra
+ *   sentinel blocks are accepted.
+ * - Without a UTF-8 locale all tools print `E: Error while reading from
+ *   stdin`, nothing on stdout, and exit 0. Every spawn uses utf8SpawnEnv().
+ * - A line over 255 characters gives `E: Too long word` and no stdout line.
+ * - `ignore_dot=1` accepts `kissa.` and `ns.` (abbreviations keep their dot).
+ * - voikkohyphenate prints one line per word; `-s.` keeps every original
+ *   character (`linja-auto` -> `lin.ja.-au.to`).
+ * - voikkogc reads one paragraph per line and prints, per finding,
+ *   `<line> [code=8, level=0, descr="", stpos=5, len=9, suggs={"olen"}] (text)`
+ *   and `<line> -` after each paragraph. stpos/len count code points.
+ */
+import { spawn } from 'node:child_process';
+import path from 'node:path';
+import { utf8SpawnEnv } from './hunspell.js';
+
+export interface VoikkoStatus {
+  available: boolean;
+  version?: string;
+  dictionary?: string;
+  reason?: string;
+}
+
+export type VoikkoAnalysis = Record<string, string>;
+
+export interface VoikkoWord {
+  word: string;
+  correct: boolean;
+  suggestions: string[];
+  analyses: VoikkoAnalysis[];
+}
+
+export interface VoikkoGrammarError {
+  code: number;
+  /** UTF-16 offsets into the paragraph as the caller passed it. */
+  start: number;
+  end: number;
+  suggestions: string[];
+  message: string;
+}
+
+const DEFAULT_TIMEOUT_MS = 20_000;
+const MAX_WORD_CODE_POINTS = 255;
+const MAX_PARAGRAPH_CHARS = 50_000;
+const MAX_SUGGESTIONS = 8;
+const SENTINEL = 'ja';
+// Whitespace and C0/C1 control characters.
+const UNSENDABLE = /[\s\u0000-\u001f\u007f-\u009f]/;
+const CONTROL = /[\u0000-\u001f\u007f-\u009f]/g;
+
+function dictArgs(): string[] {
+  const dir = process.env.LANGUAGE_MCP_VOIKKO_DICT_DIR;
+  return dir ? ['-p', dir] : [];
+}
+
+function codePointLength(s: string): number {
+  let n = 0;
+  for (const _ of s) n++;
+  return n;
+}
+
+/** Run one Voikko tool; resolve with stdout, reject on anything but a clean run. */
+function run(tool: string, args: string[], stdin: string | null, timeoutMs: number): Promise<string> {
+  if (process.env.LANGUAGE_MCP_VOIKKO === 'off') {
+    return Promise.reject(new Error('Voikko is disabled by LANGUAGE_MCP_VOIKKO=off'));
+  }
+  const binDir = process.env.LANGUAGE_MCP_VOIKKO_BIN_DIR;
+  const command = binDir ? path.join(binDir, tool) : tool;
+  return new Promise((resolve, reject) => {
+    const proc = spawn(command, args, { stdio: ['pipe', 'pipe', 'pipe'], env: utf8SpawnEnv() });
+    let out = '';
+    let err = '';
+    let settled = false;
+    const finish = (fn: () => void): void => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      fn();
+    };
+    const timer = setTimeout(() => {
+      proc.kill('SIGKILL');
+      finish(() => reject(new Error(`${tool} timed out after ${timeoutMs} ms`)));
+    }, timeoutMs);
+    proc.stdout.setEncoding('utf8');
+    proc.stderr.setEncoding('utf8');
+    proc.stdout.on('data', (d: string) => (out += d));
+    proc.stderr.on('data', (d: string) => (err += d));
+    proc.on('error', (e: NodeJS.ErrnoException) => {
+      finish(() => reject(new Error(e.code === 'ENOENT' ? `${tool} not found (install libvoikko)` : `${tool} failed to start: ${e.message}`)));
+    });
+    proc.on('close', (code) => {
+      finish(() => {
+        // Exit 0 is not proof of success: a missing UTF-8 locale prints `E:` and exits 0.
+        const errLines = err.split('\n').filter((l) => l.startsWith('E:'));
+        if (code !== 0) reject(new Error(`${tool} exited with code ${code}${err.trim() ? `: ${err.trim()}` : ''}`));
+        else if (errLines.length > 0) reject(new Error(`${tool} reported an error: ${errLines.join(' ')}`));
+        else resolve(out);
+      });
+    });
+    // A tool that exits early must reject via 'close', not crash the server with EPIPE (see src/hunspell.ts).
+    proc.stdin.on('error', () => {});
+    proc.stdin.end(stdin ?? '');
+  });
+}
+
+type StatusKey = string;
+let positiveStatus: { key: StatusKey; status: VoikkoStatus } | null = null;
+
+export function resetVoikkoStatusForTests(): void {
+  positiveStatus = null;
+}
+
+/** Is Voikko usable? Only a positive answer is cached, so a later install works without a restart. */
+export async function voikkoStatus(): Promise<VoikkoStatus> {
+  if (process.env.LANGUAGE_MCP_VOIKKO === 'off') {
+    return { available: false, reason: 'disabled by LANGUAGE_MCP_VOIKKO=off' };
+  }
+  const key = JSON.stringify([process.env.LANGUAGE_MCP_VOIKKO, process.env.LANGUAGE_MCP_VOIKKO_BIN_DIR, process.env.LANGUAGE_MCP_VOIKKO_DICT_DIR]);
+  if (positiveStatus && positiveStatus.key === key) return positiveStatus.status;
+  try {
+    const list = await run('voikkospell', [...dictArgs(), '-l'], null, DEFAULT_TIMEOUT_MS);
+    const dictLine = list.split('\n').find((l) => l.startsWith('fi'));
+    if (!dictLine) {
+      return { available: false, reason: 'no Finnish Voikko dictionary found (install voikko-fi, or unpack a dictionary under ~/.voikko)' };
+    }
+    const dictionary = dictLine.split(':')[0].trim();
+    const ver = await run('voikkospell', ['--version'], null, DEFAULT_TIMEOUT_MS);
+    const version = /libvoikko version (\S+)/.exec(ver)?.[1];
+    const status: VoikkoStatus = { available: true, dictionary, ...(version ? { version } : {}) };
+    positiveStatus = { key, status };
+    return status;
+  } catch (e) {
+    // The failure is the answer: it is returned as the actionable reason, not swallowed.
+    return { available: false, reason: (e as Error).message };
+  }
+}
+
+function sendable(word: string): boolean {
+  return word.length > 0 && !UNSENDABLE.test(word) && codePointLength(word) <= MAX_WORD_CODE_POINTS;
+}
+
+/** Split stdout into lines, dropping the final empty piece after the last newline. */
+function outputLines(out: string): string[] {
+  const lines = out.split('\n');
+  if (lines[lines.length - 1] === '') lines.pop();
+  return lines;
+}
+
+interface SpellBlock {
+  word: string;
+  correct: boolean;
+  suggestions: string[];
+  analyses: Map<number, VoikkoAnalysis>;
+}
+
+function parseSpell(out: string, sent: string[]): SpellBlock[] {
+  const blocks: SpellBlock[] = [];
+  for (const line of outputLines(out)) {
+    const head = /^([CW]): (.*)$/.exec(line);
+    if (head) {
+      blocks.push({ word: head[2], correct: head[1] === 'C', suggestions: [], analyses: new Map() });
+      continue;
+    }
+    const cur = blocks[blocks.length - 1];
+    if (!cur) throw new Error(`voikkospell output starts with an unexpected line: ${line}`);
+    if (line.startsWith('S: ')) {
+      const s = line.slice(3);
+      if (s && !cur.suggestions.includes(s) && cur.suggestions.length < MAX_SUGGESTIONS) cur.suggestions.push(s);
+      continue;
+    }
+    // The word itself can contain ':' and ')', so match the known prefix, not a pattern.
+    const prefix = `A(${cur.word}):`;
+    const m = line.startsWith(prefix) ? /^(\d+):([^=]+)=(.*)$/.exec(line.slice(prefix.length)) : null;
+    if (!m) throw new Error(`voikkospell output has an unexpected line: ${line}`);
+    const n = Number(m[1]);
+    const analysis = cur.analyses.get(n) ?? {};
+    analysis[m[2]] = m[3];
+    cur.analyses.set(n, analysis);
+  }
+  if (blocks.length < sent.length) throw new Error(`voikkospell returned ${blocks.length} results for ${sent.length} words (sentinel missing)`);
+  for (let i = 0; i < blocks.length; i++) {
+    const expected = i < sent.length ? sent[i] : SENTINEL;
+    if (blocks[i].word !== expected) {
+      throw new Error(`voikkospell result ${i + 1} is for "${blocks[i].word}", expected "${expected}"`);
+    }
+  }
+  return blocks.slice(0, sent.length - 1);
+}
+
+/** Spelling (and optionally suggestions and morphology) for each word, keyed by the caller's string. */
+export async function voikkoWords(
+  words: string[],
+  opts: { suggestions?: boolean; morphology?: boolean; timeoutMs?: number } = {},
+): Promise<Map<string, VoikkoWord>> {
+  const result = new Map<string, VoikkoWord>();
+  const toSend: string[] = [];
+  const seen = new Set<string>();
+  for (const word of new Set(words)) {
+    const nfc = word.normalize('NFC');
+    if (!sendable(nfc)) {
+      result.set(word, { word, correct: false, suggestions: [], analyses: [] });
+    } else if (!seen.has(nfc)) {
+      seen.add(nfc);
+      toSend.push(nfc);
+    }
+  }
+  if (toSend.length > 0) {
+    const sent = [...toSend, SENTINEL];
+    const args = [...dictArgs(), 'ignore_dot=1', ...(opts.suggestions ? ['-s'] : []), ...(opts.morphology ? ['-m'] : [])];
+    const out = await run('voikkospell', args, sent.join('\n') + '\n', opts.timeoutMs ?? DEFAULT_TIMEOUT_MS);
+    const blocks = parseSpell(out, sent);
+    const byWord = new Map(toSend.map((w, i) => [w, blocks[i]]));
+    for (const word of new Set(words)) {
+      const b = byWord.get(word.normalize('NFC'));
+      if (!b) continue;
+      const analyses = [...b.analyses.entries()].sort((x, y) => x[0] - y[0]).map(([, a]) => a);
+      result.set(word, { word, correct: b.correct, suggestions: b.suggestions, analyses });
+    }
+  }
+  return result;
+}
+
+/** Hyphenation parts per word (`linja-auto` -> `['lin', 'ja', '-au', 'to']`). */
+export async function voikkoHyphenate(words: string[], opts: { timeoutMs?: number } = {}): Promise<Map<string, string[]>> {
+  const result = new Map<string, string[]>();
+  const toSend: string[] = [];
+  const seen = new Set<string>();
+  for (const word of new Set(words)) {
+    const nfc = word.normalize('NFC');
+    if (!sendable(nfc) || nfc.includes('.')) {
+      result.set(word, [word]);
+    } else if (!seen.has(nfc)) {
+      seen.add(nfc);
+      toSend.push(nfc);
+    }
+  }
+  if (toSend.length > 0) {
+    const sent = [...toSend, SENTINEL];
+    const out = await run('voikkohyphenate', [...dictArgs(), '-s.', 'no_ugly_hyphenation=0'], sent.join('\n') + '\n', opts.timeoutMs ?? DEFAULT_TIMEOUT_MS);
+    const lines = outputLines(out);
+    if (lines.length !== sent.length) throw new Error(`voikkohyphenate returned ${lines.length} lines for ${sent.length} words`);
+    sent.forEach((w, i) => {
+      if (lines[i].replaceAll('.', '') !== w) throw new Error(`voikkohyphenate line ${i + 1} is "${lines[i]}", expected a hyphenation of "${w}"`);
+    });
+    const byWord = new Map(toSend.map((w, i) => [w, lines[i].split('.')]));
+    for (const word of new Set(words)) {
+      const parts = byWord.get(word.normalize('NFC'));
+      if (parts) result.set(word, parts);
+    }
+  }
+  return result;
+}
+
+/** Code-point offset in a string to a UTF-16 offset. */
+function toUtf16(text: string, codePoints: number): number {
+  let u = 0;
+  let n = 0;
+  for (const ch of text) {
+    if (n++ === codePoints) break;
+    u += ch.length;
+  }
+  return u;
+}
+
+const FINDING = /^(\d+) \[code=(\d+), level=\d+, descr="[^"]*", stpos=(\d+), len=(\d+), suggs=\{(.*)\}\] \((.*)\)$/;
+
+/** Grammar findings per paragraph, in input order; `null` = not checked (blank or over 50000 characters). */
+export async function voikkoGrammar(paragraphs: string[], opts: { timeoutMs?: number } = {}): Promise<Array<VoikkoGrammarError[] | null>> {
+  const results: Array<VoikkoGrammarError[] | null> = paragraphs.map(() => null);
+  const sentIndex: number[] = [];
+  const sentText: string[] = [];
+  paragraphs.forEach((p, i) => {
+    if (p.trim() === '' || p.length > MAX_PARAGRAPH_CHARS) return;
+    sentIndex.push(i);
+    sentText.push(p.replace(CONTROL, ' '));
+  });
+  if (sentText.length === 0) return results;
+  const args = [...dictArgs(), '-n', 'explanation_language=en', 'accept_titles=1', 'accept_unfinished_paragraphs=1', 'accept_bulleted_lists=1'];
+  const out = await run('voikkogc', args, sentText.join('\n') + '\n', opts.timeoutMs ?? DEFAULT_TIMEOUT_MS);
+  const found: VoikkoGrammarError[][] = sentText.map(() => []);
+  const done = new Set<number>();
+  for (const line of outputLines(out)) {
+    const term = /^(\d+) -$/.exec(line);
+    if (term) {
+      const n = Number(term[1]);
+      if (n < 1 || n > sentText.length || done.has(n)) throw new Error(`voikkogc returned an unexpected paragraph terminator: ${line}`);
+      done.add(n);
+      continue;
+    }
+    const m = FINDING.exec(line);
+    const n = m ? Number(m[1]) : 0;
+    if (!m || n < 1 || n > sentText.length || done.has(n)) throw new Error(`voikkogc returned an unexpected line: ${line}`);
+    const text = sentText[n - 1];
+    const start = toUtf16(text, Number(m[3]));
+    const end = toUtf16(text, Number(m[3]) + Number(m[4]));
+    // suggs is a comma-separated list of double-quoted strings without escaping.
+    const suggestions = m[5] === '' ? [] : m[5].replace(/^"|"$/g, '').split('","');
+    found[n - 1].push({ code: Number(m[2]), start, end, suggestions, message: m[6] });
+  }
+  if (done.size !== sentText.length) throw new Error(`voikkogc finished ${done.size} of ${sentText.length} paragraphs`);
+  sentIndex.forEach((orig, k) => (results[orig] = found[k]));
+  return results;
+}

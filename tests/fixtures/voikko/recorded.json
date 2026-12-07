@@ -1,0 +1,229 @@
+{
+  "meta": {
+    "libvoikko": "4.3.3",
+    "dictionary": "fi-x-standard: suomi (perussanasto)",
+    "recorded": "2026-12-07"
+  },
+  "spell": {
+    "EU:n": {
+      "c": true,
+      "s": [],
+      "a": [
+        [
+          "BASEFORM=EU",
+          "CLASS=lyhenne",
+          "FSTOUTPUT=[La][Xr]jj[X][Xp]EU[X]eu[Sg][Ny]:n",
+          "NUMBER=singular",
+          "SIJAMUOTO=omanto",
+          "STRUCTURE==jj:p",
+          "WORDBASES=+EU(EU)"
+        ]
+      ]
+    },
+    "Helsingissä": {
+      "c": true,
+      "s": [],
+      "a": [
+        [
+          "BASEFORM=Helsinki",
+          "CLASS=paikannimi",
+          "FSTOUTPUT=[Lep][Xp]Helsinki[X]helsingi[Sine][Ny]ssä",
+          "NUMBER=singular",
+          "SIJAMUOTO=sisaolento",
+          "STRUCTURE==ipppppppppp",
+          "WORDBASES=+Helsinki(Helsinki)"
+        ]
+      ]
+    },
+    "enään": {
+      "c": false,
+      "s": [
+        "enää",
+        "penään",
+        "e:nään",
+        "emään",
+        "nenään"
+      ],
+      "a": []
+    },
+    "ja": {
+      "c": true,
+      "s": [],
+      "a": [
+        [
+          "BASEFORM=ja",
+          "CLASS=sidesana",
+          "FSTOUTPUT=[Lc][Xp]ja[X]ja",
+          "STRUCTURE==pp",
+          "WORDBASES=+ja(ja)"
+        ]
+      ]
+    },
+    "kissa": {
+      "c": true,
+      "s": [],
+      "a": [
+        [
+          "BASEFORM=kissa",
+          "CLASS=nimisana",
+          "FSTOUTPUT=[Ln][Xp]kissa[X]kiss[Sn][Ny]a",
+          "NUMBER=singular",
+          "SIJAMUOTO=nimento",
+          "STRUCTURE==ppppp",
+          "WORDBASES=+kissa(kissa)"
+        ]
+      ]
+    },
+    "kissa.": {
+      "c": true,
+      "s": [],
+      "a": []
+    },
+    "kisssa": {
+      "c": false,
+      "s": [
+        "kissa",
+        "kissaa",
+        "kisassa",
+        "kisussa",
+        "Kiassa"
+      ],
+      "a": []
+    },
+    "linja-auto": {
+      "c": true,
+      "s": [],
+      "a": [
+        [
+          "BASEFORM=linja-auto",
+          "CLASS=nimisana",
+          "FSTOUTPUT=[Ln][Xp]linja[X]linj[Sn][Ny]a-[Bh][Bc][Ln][Xp]auto[X]auto[Sn][Ny]",
+          "NUMBER=singular",
+          "SIJAMUOTO=nimento",
+          "STRUCTURE==ppppp-=pppp",
+          "WORDBASES=+linja(linja)+-+auto(auto)"
+        ]
+      ]
+    },
+    "ns": {
+      "c": false,
+      "s": [],
+      "a": []
+    },
+    "ns.": {
+      "c": true,
+      "s": [],
+      "a": [
+        [
+          "BASEFORM=ns.",
+          "CLASS=lyhenne",
+          "FSTOUTPUT=[La][Xp]ns.[X]ns.[Sn][Ny]",
+          "NUMBER=singular",
+          "SIJAMUOTO=nimento",
+          "STRUCTURE==qqq",
+          "WORDBASES=+ns.(ns.)"
+        ]
+      ]
+    },
+    "talossasi": {
+      "c": true,
+      "s": [],
+      "a": [
+        [
+          "BASEFORM=talo",
+          "CLASS=nimisana",
+          "FSTOUTPUT=[Ln][Ica][Xp]talo[X]talo[Sine][Ny]ssa[O2y]si",
+          "NUMBER=singular",
+          "POSSESSIVE=2s",
+          "POSSIBLE_GEOGRAPHICAL_NAME=true",
+          "SIJAMUOTO=sisaolento",
+          "STRUCTURE==ppppppppp",
+          "WORDBASES=+talo(talo)"
+        ]
+      ]
+    },
+    "tehdään": {
+      "c": true,
+      "s": [],
+      "a": [
+        [
+          "BASEFORM=tehdä",
+          "CLASS=teonsana",
+          "FSTOUTPUT=[Lt][Xp]tehdä[X]tehd[Tt][Ap][P4][Ef]ään",
+          "MOOD=indicative",
+          "NEGATIVE=false",
+          "PERSON=4",
+          "STRUCTURE==ppppppp",
+          "TENSE=present_simple",
+          "WORDBASES=+tehdä(tehdä)"
+        ]
+      ]
+    },
+    "voit": {
+      "c": true,
+      "s": [],
+      "a": [
+        [
+          "BASEFORM=voi",
+          "CLASS=nimisana",
+          "FSTOUTPUT=[Ln][Xp]voi[X]voi[Sn][Nm]t",
+          "NUMBER=plural",
+          "SIJAMUOTO=nimento",
+          "STRUCTURE==pppp",
+          "WORDBASES=+voi(voi)"
+        ],
+        [
+          "BASEFORM=voida",
+          "CLASS=teonsana",
+          "FSTOUTPUT=[Lt][Ira][Xp]voida[X]vo[Tt][Ai][P2][Ny][Ef]it",
+          "MOOD=indicative",
+          "NEGATIVE=false",
+          "NUMBER=singular",
+          "PERSON=2",
+          "REQUIRE_FOLLOWING_VERB=A-infinitive",
+          "STRUCTURE==pppp",
+          "TENSE=past_imperfective",
+          "WORDBASES=+voida(voida)"
+        ],
+        [
+          "BASEFORM=voida",
+          "CLASS=teonsana",
+          "FSTOUTPUT=[Lt][Ira][Xp]voida[X]voi[Tt][Ap][P2][Ny][Ef]t",
+          "MOOD=indicative",
+          "NEGATIVE=false",
+          "NUMBER=singular",
+          "PERSON=2",
+          "REQUIRE_FOLLOWING_VERB=A-infinitive",
+          "STRUCTURE==pppp",
+          "TENSE=present_simple",
+          "WORDBASES=+voida(voida)"
+        ]
+      ]
+    }
+  },
+  "hyphenate": {
+    "ja": "ja",
+    "kissa": "kis.sa",
+    "kisssa": "kiss.sa",
+    "linja-auto": "lin.ja.-au.to",
+    "tietokoneohjelmointikurssi": "tie.to.ko.ne.oh.jel.moin.ti.kurs.si"
+  },
+  "grammar": {
+    "Hän lähti , ja tuli.": [
+      "[code=3, level=0, descr=\"\", stpos=9, len=2, suggs={\",\"}] (Remove space before punctuation.)"
+    ],
+    "Kissa istuu istuu pöydällä.": [
+      "[code=8, level=0, descr=\"\", stpos=6, len=11, suggs={\"istuu\"}] (Remove duplicate word.)"
+    ],
+    "Kissa istuu pöydällä.": [],
+    "Minä olen olen kotona.": [
+      "[code=8, level=0, descr=\"\", stpos=5, len=9, suggs={\"olen\"}] (Remove duplicate word.)"
+    ],
+    "Minä tulla.": [
+      "[code=17, level=0, descr=\"\", stpos=0, len=11, suggs={}] (Sentence should contain one or more main verbs.)"
+    ],
+    "😀 Minä olen olen kotona.": [
+      "[code=8, level=0, descr=\"\", stpos=7, len=9, suggs={\"olen\"}] (Remove duplicate word.)"
+    ]
+  }
+}
