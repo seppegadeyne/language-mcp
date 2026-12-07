@@ -1,80 +1,85 @@
 /**
- * Finnish syllable counting heuristic (zero dependencies, deterministic).
+ * Finnish syllable counting heuristic (zero dependencies, deterministic),
+ * following the Kielitoimisto rules ("Tavutus: yleisperiaatteet",
+ * https://kielitoimistonohjepankki.fi/ohje/tavutus-yleisperiaatteet/).
  *
  * Definition: phonetic syllables of standard spoken Finnish prose. Finnish
- * spelling is phonemic, so a rule-based counter can be nearly exact. Rules:
+ * spelling is phonemic, so a rule-based counter can be nearly exact.
  * - Letters: vowels a e i o u y ä ö å (é è ü also read as vowels); everything
  *   else is a consonant. The input is lowercased and NFC-normalized; hyphens
  *   and apostrophes are syllable boundaries, digits and other characters are
  *   ignored, and a colon ending (EU:n, 5:n) restricts the count to the part
  *   before the colon (minimum one syllable).
- * - A syllable boundary falls before every consonant that is directly
- *   followed by a vowel (ka-la, kis-sa, kurs-si, lap-si, tark-ka).
- * - Vowel sequences are read left to right, greedily: a long vowel (same
- *   vowel twice: aa, ee, ii, oo, uu, yy, ää, öö, åå) is one nucleus; diphthongs
- *   ending in i (ai, ei, oi, ui, yi, äi, öi), diphthongs ending in u or y
- *   (au, eu, iu, ou, ey, iy, äy, öy) and the opening diphthongs ie, uo, yö
- *   are one nucleus in any syllable; the pairs öä (töä, löä, pöä) also count
- *   as one nucleus. Any other vowel pair is two nuclei.
+ * - A syllable boundary falls before every consonant directly followed by a
+ *   vowel (ka-la, kis-sa, kurs-si, lap-si, tark-ka); an onset cluster at the
+ *   start of a part is the first syllable's onset and never splits (tri, klo).
+ * - Vowel pairs are read left to right, greedily. One nucleus per long vowel
+ *   (aa, ee, ii, oo, uu, yy, ää, öö, åå) and per diphthong: ai, ei, oi, ui, yi,
+ *   äi, öi; au, eu, iu, ou, ey, iy, äy, öy; and the opening diphthongs ie, uo,
+ *   yö — but ie/uo/yö count as ONE nucleus only in the first syllable of a
+ *   part (pie-ni, tuo-li, työ); later in the word they are two nuclei
+ *   (pa-pe-ri-en, kaik-ki-en, ih-mi-si-en, hy-gi-e-ni-a).
+ * - A vowel pair ending in a or ä is never a diphthong (hen-ki-lö-ä = 4,
+ *   vä-es-tö-ä = 4). Pairs ending in u or y stay one nucleus everywhere
+ *   (rak-kaut-ta). Any other vowel pair is two nuclei.
  *
- * The evaluation (tests/eval/syllables-fi-voikko.ts, vs voikkohyphenate)
- * decided the diphthong rules: the strict "ie/uo/yö only in the first
- * syllable" and "u/y-diphthong split before final/clustered consonants"
- * conventions were replaced by "diphthongs anywhere" — that is what Voikko's
- * dictionary actually does (kaikkien -> kaik.kien, yhteyttä -> yh.teyt.tä,
- * yhteistyötä -> yh.teis.työ.tä).
+ * Measured on the eval corpus (tests/eval/syllables-fi-voikko.ts, Voikko's
+ * first-analysis STRUCTURE per word, compounds split and each part counted
+ * with these rules). Long-word (4+ syllable) share by the rule, per genre:
+ * easy-infofinland 30.15% (ref 30.19%), easy-selkosanomat 28.10% (28.03%),
+ * easy-yle-selko 26.26% (26.22%), official 34.27% (34.19%),
+ * standard-wikipedia 35.27% (35.22%), standard-yle 31.22% (31.15%),
+ * webcopy 36.73% (36.59%); the 4+ answer differs on 0.06%-0.18% of known
+ * tokens (standard-yle 0.06%, standard-wikipedia 0.07%, official 0.10%,
+ * easy-yle-selko 0.10%, easy-infofinland 0.14%, easy-selkosanomat 0.16%,
+ * webcopy 0.18%). Diffs are mostly compounds whose joint the rule cannot
+ * see: yhteistyö, sähkötyöt, jääkiekon — it counts the joint as a consonant
+ * run and splits two nuclei across it. Re-measure before changing a rule.
+ * Known residue: the rule cannot see the compound joint (the reference
+ * splits there via Voikko's STRUCTURE) — yhteistyö counts 4 (yh-teis-ty-ö)
+ * instead of 3. Accept that residue.
  *
- * Compounds have a boundary at the joint, which rules cannot see; only the
- * vowel clusters across a joint can go wrong. Accept that residue.
- *
- * Accuracy: 99.9% exact agreement over word types and 99.98% frequency-weighted
- * (top 10 000 fi_50k words, Voikko knows 9070; measured 2026-12-07) with
- * tests/eval/syllables-fi-voikko.ts. Re-measure before changing a rule.
- * Known class where the reference is wrong for syllabic counting (not bending
- * the rules for it): it does not split a final single vowel off a short word
- * (aie stays aie although it has 2 syllables, hääyöaie -> hää.yö.aie), and it
- * gives autoon -> au.toon and hauista -> hauis.ta. tests/syllables-fi.test.ts
- * anchors the rules, with the aie class documented.
+ * the rules are typographic syllable counts, not line-break avoidance rules.
+ * (The Kielitoimisto page covers syllable division; the same hyphen character
+ * is used for line breaks, which is not what counts here.)
  */
 
 const VOWELS = 'aeiouyäöåéèü';
-const ASCII_LETTERS = /[a-zåäöéèü]/;
-const LONG_VOWEL = ['aa', 'ee', 'ii', 'oo', 'uu', 'yy', 'ää', 'öö', 'åå'];
+const LONG_VOWELS = ['aa', 'ee', 'ii', 'oo', 'uu', 'yy', 'ää', 'öö', 'åå'];
 const I_DIPHTHONGS = ['ai', 'ei', 'oi', 'ui', 'yi', 'äi', 'öi'];
 const UY_DIPHTHONGS = ['au', 'eu', 'iu', 'ou', 'ey', 'iy', 'äy', 'öy'];
-const OPENING_DIPHTHONGS = ['ie', 'uo', 'yö'];
-const MID_DIPHTHONGS = ['öä'];
+const OPENING_DIPHTHONGS = ['ie', 'uo', 'yö']; // first syllable only
 
-/** Syllables of one part (no hyphens, no apostrophes). */
-function splitSyllables(letters: string): string[] {
-  if (!letters) return [];
+/** Count the nuclei (syllables) of one letter-only part. */
+function nucleiOf(letters: string): Array<{ s: number; e: number }> {
   const nuclei: Array<{ s: number; e: number }> = [];
   let i = 0;
   while (i < letters.length) {
     const ch = letters[i];
     if (!VOWELS.includes(ch)) { i++; continue; }
     const pair = letters.slice(i, i + 2);
-    if (i + 1 < letters.length && letters[i + 1] === ch && LONG_VOWEL.includes(pair)) {
+    if (i + 1 < letters.length && ch === letters[i + 1] && LONG_VOWELS.includes(pair)) {
       nuclei.push({ s: i, e: i + 2 }); i += 2; continue;
     }
-    if (I_DIPHTHONGS.includes(pair)) {
+    if (I_DIPHTHONGS.includes(pair) || UY_DIPHTHONGS.includes(pair)) {
       nuclei.push({ s: i, e: i + 2 }); i += 2; continue;
     }
-    if (UY_DIPHTHONGS.includes(pair)) {
-      nuclei.push({ s: i, e: i + 2 }); i += 2; continue;
-    }
-    if (OPENING_DIPHTHONGS.includes(pair) || MID_DIPHTHONGS.includes(pair)) {
+    // ie/uo/yö are one nucleus only in the part's first syllable; later they
+    // split (pa-pe-ri-en, kaik-ki-en).
+    if (nuclei.length === 0 && OPENING_DIPHTHONGS.includes(pair)) {
       nuclei.push({ s: i, e: i + 2 }); i += 2; continue;
     }
     nuclei.push({ s: i, e: i + 1 }); i += 1;
   }
+  return nuclei;
+}
+
+/** Split one letter-only part into syllable strings. */
+function splitSyllables(letters: string): string[] {
+  if (!letters) return [];
+  const nuclei = nucleiOf(letters);
   if (nuclei.length === 0) return [letters];
 
-  // Boundaries: before every consonant directly followed by a vowel, i.e. at
-  // the LAST consonant of a consonant run that precedes a vowel (kis-sa, kurs-si,
-  // tark-ka); an onset cluster at the start of the word is the first syllable's
-  // onset and never splits (tri, klo). Plus boundaries inside a vowel sequence
-  // where a nucleus starts right after the previous nucleus ended (maa-il-ma).
   const boundaries = new Set<number>([0]);
   for (let i = 0; i < letters.length;) {
     if (VOWELS.includes(letters[i])) { i++; continue; }
@@ -96,30 +101,20 @@ function splitSyllables(letters: string): string[] {
   return syllables;
 }
 
-/** Count the syllables of one part of a word (after hyphen/apostrophe split). */
-function partSyllables(part: string): { syllables: string[] } {
-  // Only letters are kept; digits and other characters are ignored.
-  const letters = part.toLowerCase().normalize('NFC').replace(/[^a-zåäöéèü]/g, '');
-  if (!letters) return { syllables: [] };
-  const syllables = splitSyllables(letters);
-  return { syllables };
-}
-
 export function syllabifyFi(word: string): string[] {
-  const normalized = word.toLowerCase().normalize('NFC').replace(/[’‘]/g, "'").replace(/‐‑‒–—/g, '-');
-  const raw = normalized.split(/[-']/);
+  const normalized = word.toLowerCase().normalize('NFC').replace(/[’‘]/g, "'").replace(/[‐‑‒–—]/g, '-');
   const syllables: string[] = [];
-  for (const part of raw) {
-    if (!part) continue;
-    const colon = part.indexOf(':');
-    const beforeColon = colon >= 0 ? part.slice(0, colon) : part;
-    const { syllables: partSqueezed } = partSyllables(beforeColon);
-    if (partSqueezed.length > 0) {
-      syllables.push(...partSqueezed);
-    } else if (/[a-zåäöéèü0-9]/.test(beforeColon)) {
-      // A part with no letters at all (e.g. digits only) is one syllable.
-      syllables.push(beforeColon.replace(/[^a-zåäöéèü0-9]/g, '') || beforeColon);
+  for (const raw of normalized.split(/[-']/)) {
+    if (!raw) continue;
+    const colon = raw.indexOf(':');
+    const beforeColon = colon >= 0 ? raw.slice(0, colon) : raw;
+    const letters = beforeColon.replace(/[^a-zåäöéèü]/g, '');
+    if (!letters) {
+      // A part with no letters at all (e.g. digits only) counts as one syllable.
+      if (/[a-zåäöéèü0-9]/.test(beforeColon)) syllables.push(beforeColon.replace(/[^a-zåäöéèü0-9]/g, '') || beforeColon);
+      continue;
     }
+    syllables.push(...splitSyllables(letters));
   }
   return syllables;
 }

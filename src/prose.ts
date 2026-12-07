@@ -68,7 +68,15 @@ const ABBREVIATIONS: Record<ProseLang, string[]> = {
     // Not listed on purpose: "est" (ordinary verb) and single letters ("M."
     // is covered by the capital-initial rule below).
   ],
-  fi: ['esim', 'jne', 'ks', 'vrt', 'ym', 'yms', 'tms', 'mm', 'ns', 'nk', 'huom'],
+  fi: [
+    // Verified "with period" abbreviations (Kielitoimisto, lane2-orthography-rules.md
+    // section (g)). n/s/v are ordinary words or end sentences ("noin", "sivu",
+    // "vuonna"), so they are protected only before a digit (see below).
+    // Deliberately left out because the dot can't be made safe: p. (päivä),
+    // ma. (määräaikainen), ap. (aamupäivä), ip. (iltapäivä).
+    'esim', 'jne', 'ks', 'vrt', 'ym', 'yms', 'tms', 'mm', 'ns', 'nk', 'huom',
+    'os', 'puh', 'ts', 'eaa', 'em', 'ko', 'jr', 'sr', 'mt', 'mts', 'pvm', 'ark', 'vt',
+  ],
 };
 
 const DOT = '\x00'; // placeholder, same length as '.', offsets preserved
@@ -104,6 +112,15 @@ export function protectAbbreviations(text: string, lang: ProseLang = 'nl'): stri
   // French "l'art. 5": after an elision only when a number follows ("l'art." can end a sentence).
   // p., art., al., no. are also words ("le pop art."): only before a number.
   if (lang === 'fr') t = t.replace(/(^|[\s(\u00a0['’])(art|al|chap|ex|p|no)\.(?=[\s\u00a0]+(?:\d|ex[.\x00]))/gi, (_m, p1: string, p2: string) => `${p1}${p2}${DOT}`);
+  // Finnish n. (noin), s. (sivu), v. (vuonna): all ordinary words that can
+  // end a sentence; protect them only before a digit, like the French p./art.
+  if (lang === 'fi') t = t.replace(/(^|[\s(\u00a0[])(n|s|v)\.(?=[\s\u00a0]+\d)/gi, (_m, p1: string, p2: string) => `${p1}${p2}${DOT}`);
+  // Finnish ordinals and dates: a number + period + space + lowercase letter or
+  // digit is an ordinal/date, not a sentence end (3. kerros, 7. joulukuuta 2026,
+  // 24.12. klo 18). A capital letter after the dot still ends the sentence.
+  if (lang === 'fi') t = t.replace(/(\d)\.(?=\s+[a-z\d])/g, (_m, d: string) => `${d}${DOT}`);
+  // Finnish date ranges: "2.–7. marraskuuta" — the dot before the en dash.
+  if (lang === 'fi') t = t.replace(/(\d)\.(?=[–—-]\d)/g, (_m, d: string) => `${d}${DOT}`);
   // Single capital initials: "J. Jansen" — letter + dot + space + capital.
   t = t.replace(/(^|[\s(\u00a0[])([A-Z])\.(?=\s+[A-Z])/g, (_m, p1: string, p2: string) => `${p1}${p2}${DOT}`);
   // Ordinals and decimals: "3.5", "art. 5"? keep art.; decimals:
@@ -199,7 +216,7 @@ export function analyzeProse(
     };
   });
   // A leftover "sentence" without words (a stray abbreviation dot) would lower
-  // the average sentence length; French drops them (Dutch and English keep the
-  // calibrated behavior).
-  return { sentences: lang === 'fr' ? sentences.filter((s) => s.words.length > 0) : sentences, paragraphs: splitParagraphs(stripped) };
+  // the average sentence length; French and Finnish drop them (Dutch and
+  // English keep the calibrated behavior).
+  return { sentences: lang === 'fr' || lang === 'fi' ? sentences.filter((s) => s.words.length > 0) : sentences, paragraphs: splitParagraphs(stripped) };
 }
