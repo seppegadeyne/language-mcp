@@ -114,7 +114,7 @@ export function syllabifyFi(word: string): string[] {
       if (/[a-zåäöéèü0-9]/.test(beforeColon)) syllables.push(beforeColon.replace(/[^a-zåäöéèü0-9]/g, '') || beforeColon);
       continue;
     }
-    syllables.push(...splitSyllables(letters));
+    for (const part of splitSyllables(letters)) syllables.push(part);
   }
   return syllables;
 }

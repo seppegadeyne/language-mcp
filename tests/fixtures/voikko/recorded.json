@@ -103,6 +103,22 @@
         ]
       ]
     },
+    "Hyvää": {
+      "c": true,
+      "s": [],
+      "a": [
+        [
+          "BASEFORM=hyvä",
+          "CLASS=laatusana",
+          "COMPARISON=positive",
+          "FSTOUTPUT=[Ll][Xp]hyvä[X]hyv[Sp][Ny]ää",
+          "NUMBER=singular",
+          "SIJAMUOTO=osanto",
+          "STRUCTURE==ppppp",
+          "WORDBASES=+hyvä(hyvä)"
+        ]
+      ]
+    },
     "Hän": {
       "c": true,
       "s": [],
@@ -241,6 +257,19 @@
           "SIJAMUOTO=nimento",
           "STRUCTURE==pppp",
           "WORDBASES=+tämä(tämä)"
+        ]
+      ]
+    },
+    "Tänään": {
+      "c": true,
+      "s": [],
+      "a": [
+        [
+          "BASEFORM=tänään",
+          "CLASS=seikkasana",
+          "FSTOUTPUT=[Ls][Xp]tänään[X]tänään",
+          "STRUCTURE==pppppp",
+          "WORDBASES=+tänään(tänään)"
         ]
       ]
     },
@@ -3039,6 +3068,22 @@
           "SIJAMUOTO=omanto",
           "STRUCTURE==ppppp",
           "WORDBASES=+katto(katto)"
+        ]
+      ]
+    },
+    "kaunis": {
+      "c": true,
+      "s": [],
+      "a": [
+        [
+          "BASEFORM=kaunis",
+          "CLASS=laatusana",
+          "COMPARISON=positive",
+          "FSTOUTPUT=[Ll][Xp]kaunis[X]kauni[Sn][Ny]s",
+          "NUMBER=singular",
+          "SIJAMUOTO=nimento",
+          "STRUCTURE==pppppp",
+          "WORDBASES=+kaunis(kaunis)"
         ]
       ]
     },

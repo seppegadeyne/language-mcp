@@ -91,6 +91,12 @@ describe('Finnish syllables', () => {
     assert.deepStrictEqual(syllabifyFi('5:n'), ['5']);
   });
 
+  it('counts one very long word without overflowing the stack', () => {
+    const start = Date.now();
+    assert.equal(countSyllablesFi('kissa'.repeat(100000)), 200000);
+    assert.ok(Date.now() - start < 2000, 'must finish under 2 seconds');
+  });
+
   it('does not count vowel-less tokens, or empty strings, above zero', () => {
     assert.equal(countSyllablesFi(''), 0);
     assert.equal(syllabifyFi('').length, 0);

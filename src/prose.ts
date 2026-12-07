@@ -38,9 +38,10 @@ export interface Paragraph {
 export type ProseLang = 'nl' | 'en' | 'fr' | 'fi';
 
 // Letters only: the Latin-1 block also holds the signs × (U+00D7) and ÷ (U+00F7).
+// Combining marks (U+0300-U+036F) continue a word, never start one.
 const L = 'A-Za-z\\u00C0-\\u00D6\\u00D8-\\u00F6\\u00F8-\\u024F';
 // A dotted abbreviation (o.a., i.v.m., e.g., U.S.) is one word, not one per letter.
-const WORD_RE = new RegExp(`(?<![${L}])[A-Za-z](?:\\.[A-Za-z])+(?![${L}])|[${L}][${L}'’\\u00AD-]*`, 'g');
+const WORD_RE = new RegExp(`(?<![${L}])[A-Za-z](?:\\.[A-Za-z])+(?![${L}])|[${L}][${L}'’\\u00AD\\u0300-\\u036F-]*`, 'g');
 
 // Abbreviations whose dot must not end a sentence (lowercase, no final dot).
 const ABBREVIATIONS: Record<ProseLang, string[]> = {
@@ -75,10 +76,14 @@ const ABBREVIATIONS: Record<ProseLang, string[]> = {
     // "vuonna"), so they are protected only before a digit (see below).
     // Deliberately left out because the dot can't be made safe: p. (päivä),
     // ma. (määräaikainen), ap. (aamupäivä), ip. (iltapäivä).
-    'esim', 'jne', 'ks', 'vrt', 'ym', 'yms', 'tms', 'mm', 'ns', 'nk', 'huom',
+    'esim', 'ao', 'jne', 'ks', 'vrt', 'ym', 'yms', 'tms', 'mm', 'ns', 'nk', 'huom',
     'os', 'puh', 'ts', 'eaa', 'em', 'ko', 'jr', 'sr', 'mt', 'mts', 'pvm', 'ark', 'vt',
   ],
 };
+
+// Finnish list abbreviations and the unit mm are protected by dedicated rules
+// below; the generic loop must not protect them unconditionally.
+const FI_LIST_ABBREVIATIONS = new Set(['jne', 'yms', 'ym', 'tms', 'mm']);
 
 const DOT = '\x00'; // placeholder, same length as '.', offsets preserved
 
@@ -105,11 +110,18 @@ export function stripNonProse(text: string): string {
 export function protectAbbreviations(text: string, lang: ProseLang = 'nl'): string {
   let t = text;
   for (const ab of ABBREVIATIONS[lang]) {
+    // jne/yms/ym/tms/mm are protected by the dedicated Finnish rules below.
+    if (lang === 'fi' && FI_LIST_ABBREVIATIONS.has(ab)) continue;
     // " etc." / "(o.a." — abbreviation followed by a dot, not at a real end.
     // Escape inner dots: unescaped, "i.v.m" would also match "ixvym".
     const re = new RegExp(`(^|[\\s(\u00a0[])(${escapeRe(ab)})\\.`, 'gi');
     t = t.replace(re, (_m, p1: string, p2: string) => `${p1}${p2.replace(/\./g, DOT)}${DOT}`);
   }
+  // Finnish list abbreviations (jne, yms, ym, tms) close a list: protect the
+  // dot only when a lowercase letter or a digit follows (after whitespace).
+  if (lang === 'fi') t = t.replace(/(^|[\s(\u00a0[])(jne|yms|ym|tms)\.(?=[\s\u00a0]+[\p{Ll}\d])/gu, (_m, p1: string, p2: string) => `${p1}${p2}${DOT}`);
+  // Finnish mm (millimetre) right after a digit is a unit, not an abbreviation.
+  if (lang === 'fi') t = t.replace(/(^|[\s(\u00a0[])((?<!\d\s)mm)\./gu, (_m, p1: string, p2: string) => `${p1}${p2}${DOT}`);
   // French "l'art. 5": after an elision only when a number follows ("l'art." can end a sentence).
   // p., art., al., no. are also words ("le pop art."): only before a number.
   if (lang === 'fr') t = t.replace(/(^|[\s(\u00a0['’])(art|al|chap|ex|p|no)\.(?=[\s\u00a0]+(?:\d|ex[.\x00]))/gi, (_m, p1: string, p2: string) => `${p1}${p2}${DOT}`);
@@ -181,7 +193,7 @@ export function wordTokens(text: string): WordToken[] {
     // One-letter words count: "a", "I", "u", "à", "y" are frequent, and the
     // French passive needs "a" as an auxiliary ("a été envoyé").
     if (clean.length < 1) continue;
-    tokens.push({ raw: m[0], clean: clean.toLowerCase(), start: m.index, end: m.index + m[0].length });
+    tokens.push({ raw: m[0], clean: clean.normalize('NFC').toLowerCase(), start: m.index, end: m.index + m[0].length });
   }
   return tokens;
 }
