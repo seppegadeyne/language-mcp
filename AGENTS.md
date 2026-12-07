@@ -199,6 +199,13 @@ Guidelines for AI agents (Hermes, etc.) working in this repository.
   model: do not reword rules without a Finnish reviewer; fix matching in
   `src/b1rules-fi.ts` instead. Run `npx tsx tests/eval/b1-fi-corpus.ts` before
   and after a change to the Finnish B1 layer and report the AUCs.
+- Feedback from a native Finnish reviewer is that review. Apply it where it
+  belongs (rule text or alternative in the data file, a pattern in
+  `src/finnish-spelling.ts`, a detector), add the reviewer's sentence as a test
+  (the flagged example and the accepted alternative), and record the rule and the
+  outcome under "Native review" in `docs/finnish.md`. Keep every "not reviewed by
+  a native speaker" statement (docs, README) true by counting what was reviewed.
+  Never name the reviewer, and keep the reviewer's own texts out of the repository.
 - The rare-word default differs per language (`RARE_ZIPF_DEFAULT_FI`, 3.25);
   the table's lowest value is 3.05.
 
@@ -228,6 +235,12 @@ Guidelines for AI agents (Hermes, etc.) working in this repository.
 - Read CONSTRAINTS.md before writing code. Never weaken it to make a change pass; tightening is fine.
 - Always run the build, tests, and a manual MCP smoke test (for example,
   `hermes mcp test language`) before reporting a change as complete.
+- A change lands on `master` as one commit `type(scope): summary (vX.Y.Z)`:
+  bump the version in `package.json`, `package-lock.json` (two places), and the
+  server identity in `src/server.ts`, and update the test count in
+  `CONSTRAINTS.md`. Documentation-only commits need no version. More than one
+  agent pushes to this repository: pull with rebase before you start and before
+  you push, and never force-push.
 
 ## Public repository language policy
 

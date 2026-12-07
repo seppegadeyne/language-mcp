@@ -346,6 +346,13 @@ text (`tehdä päätös` 0.41 against 0.10 per 1,000 words, `tehdä hakemus`,
 `tehdä ilmoitus`), because the noun there is the document or the official
 act itself. They stay as prompts and carry a note that says so.
 
+### Native review
+
+Rules that a native Finnish reviewer confirmed or changed are listed here, with
+the rule (ID or pattern), the date, and the outcome (confirmed, reworded,
+narrowed, removed). None so far: the 130 plain-language rules and the ten
+spelling rules still wait for review.
+
 ### Word frequency
 
 Rare-word flags from the bundled Zipf table (OpenSubtitles2018, top 50,000
