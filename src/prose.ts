@@ -40,7 +40,7 @@ export type ProseLang = 'nl' | 'en' | 'fr' | 'fi';
 // Letters only: the Latin-1 block also holds the signs × (U+00D7) and ÷ (U+00F7).
 const L = 'A-Za-z\\u00C0-\\u00D6\\u00D8-\\u00F6\\u00F8-\\u024F';
 // A dotted abbreviation (o.a., i.v.m., e.g., U.S.) is one word, not one per letter.
-const WORD_RE = new RegExp(`(?<![${L}])[A-Za-z](?:\\.[A-Za-z])+(?![${L}])|[${L}][${L}'’-]*`, 'g');
+const WORD_RE = new RegExp(`(?<![${L}])[A-Za-z](?:\\.[A-Za-z])+(?![${L}])|[${L}][${L}'’\\u00AD-]*`, 'g');
 
 // Abbreviations whose dot must not end a sentence (lowercase, no final dot).
 const ABBREVIATIONS: Record<ProseLang, string[]> = {
@@ -69,8 +69,9 @@ const ABBREVIATIONS: Record<ProseLang, string[]> = {
     // is covered by the capital-initial rule below).
   ],
   fi: [
-    // Verified "with period" abbreviations (Kielitoimisto, lane2-orthography-rules.md
-    // section (g)). n/s/v are ordinary words or end sentences ("noin", "sivu",
+    // Verified "with period" abbreviations (Kielitoimiston ohjepankki,
+    // Kotus: https://kielitoimistonohjepankki.fi/ohje/lyhenteet-pisteelliset/).
+    // n/s/v are ordinary words or end sentences ("noin", "sivu",
     // "vuonna"), so they are protected only before a digit (see below).
     // Deliberately left out because the dot can't be made safe: p. (päivä),
     // ma. (määräaikainen), ap. (aamupäivä), ip. (iltapäivä).
@@ -118,7 +119,7 @@ export function protectAbbreviations(text: string, lang: ProseLang = 'nl'): stri
   // Finnish ordinals and dates: a number + period + space + lowercase letter or
   // digit is an ordinal/date, not a sentence end (3. kerros, 7. joulukuuta 2026,
   // 24.12. klo 18). A capital letter after the dot still ends the sentence.
-  if (lang === 'fi') t = t.replace(/(\d)\.(?=\s+[a-z\d])/g, (_m, d: string) => `${d}${DOT}`);
+  if (lang === 'fi') t = t.replace(/(\d)\.(?=\s+[\p{Ll}\d])/gu, (_m, d: string) => `${d}${DOT}`);
   // Finnish date ranges: "2.–7. marraskuuta" — the dot before the en dash.
   if (lang === 'fi') t = t.replace(/(\d)\.(?=[–—-]\d)/g, (_m, d: string) => `${d}${DOT}`);
   // Single capital initials: "J. Jansen" — letter + dot + space + capital.
@@ -174,7 +175,8 @@ export function wordTokens(text: string): WordToken[] {
   let m: RegExpExecArray | null;
   WORD_RE.lastIndex = 0;
   while ((m = WORD_RE.exec(text)) !== null) {
-    let clean = m[0].replace(/['’-]+$/, '');
+    let clean = m[0].replace(/\u00AD/g, ''); // soft hyphens: invisible, not part of the word
+    clean = clean.replace(/['’-]+$/, '');
     clean = clean.replace(/^['’]+/, '');
     // One-letter words count: "a", "I", "u", "à", "y" are frequent, and the
     // French passive needs "a" as an auxiliary ("a été envoyé").
