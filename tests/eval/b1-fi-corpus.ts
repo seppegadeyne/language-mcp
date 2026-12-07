@@ -15,7 +15,7 @@ import { voikkoWords, voikkoStatus, type VoikkoWord } from '../../src/voikko.js'
 import { baseFormOf, findNominalizationsFi, findLongCompoundsFi } from '../../src/b1morph-fi.js';
 import { detectPassivesFi } from '../../src/passive-fi.js';
 import { findB1RuleHitsFi } from '../../src/b1rules-fi.js';
-import { getZipf } from '../../src/frequency.js';
+import { getZipf, RARE_ZIPF_DEFAULT_FI } from '../../src/frequency.js';
 
 const DEFAULT_DIR = '/home/seppe/.local/share/language-mcp-eval/fi';
 const BANDS: B1Band[] = ['easier than B1', 'B1', 'harder than B1', 'much harder than B1'];
@@ -74,7 +74,7 @@ async function docMetrics(genre: string, file: string, text: string): Promise<Do
       const vals = [formZipf, baseZipf].filter((v): v is number => v !== null);
       if (vals.length === 0) continue;
       known++;
-      if (Math.max(...vals) < 3) rare++;
+      if (Math.max(...vals) < RARE_ZIPF_DEFAULT_FI) rare++;
     }
   }
 
@@ -170,7 +170,7 @@ async function main() {
     { id: 'share_sent_passive', label: 'Sentences with passive', digits: 3 },
     { id: 'nom_per_100', label: 'Nominalizations per 100 words', digits: 2 },
     { id: 'comp_per_100', label: 'Long compounds per 100 words', digits: 2 },
-    { id: 'rare_share', label: 'Rare-word share (Zipf < 3)', digits: 3 },
+    { id: 'rare_share', label: `Rare-word share (Zipf < ${RARE_ZIPF_DEFAULT_FI})`, digits: 3 },
     ...CATEGORIES.map((c) => ({ id: `rule:${c}`, label: `Rule hits / 1,000 words: ${c}`, digits: 2 })),
   ];
 

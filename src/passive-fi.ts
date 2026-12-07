@@ -101,7 +101,7 @@ export function detectPassivesFi(
       if (a.length === 0) continue;
       // finite passive: every analysis is a PERSON=4 verb
       if (isFinitePassive(a)) {
-        hits.push({ index: words[i].start, end: words[i].end, word: words[i].raw, kind: 'finite', confidence: 'high', sentenceText: s.text });
+        hits.push({ index: s.start + words[i].start, end: s.start + words[i].end, word: words[i].raw, kind: 'finite', confidence: 'high', sentenceText: s.text });
         continue;
       }
       // negated passive: "ei" directly followed by a PERSON=4 negative verb
@@ -110,7 +110,7 @@ export function detectPassivesFi(
         if (next) {
           const na = analysesOf(next.clean, analyses);
           if (isNegatedPassiveShape(na)) {
-            hits.push({ index: next.start, end: next.end, word: next.raw, kind: 'negated', confidence: 'high', sentenceText: s.text });
+            hits.push({ index: s.start + next.start, end: s.start + next.end, word: next.raw, kind: 'negated', confidence: 'high', sentenceText: s.text });
           }
         }
       }
@@ -130,7 +130,7 @@ export function detectPassivesFi(
       }
       if (hitAt === -1) continue;
       const w = words[hitAt];
-      hits.push({ index: w.start, end: w.end, word: w.raw, kind: 'perfect', confidence: 'medium', sentenceText: s.text });
+      hits.push({ index: s.start + w.start, end: s.start + w.end, word: w.raw, kind: 'perfect', confidence: 'medium', sentenceText: s.text });
     }
   }
   return {

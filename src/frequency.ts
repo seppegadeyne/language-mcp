@@ -79,6 +79,14 @@ export function stripFrenchElision(word: string): string {
   return word.replace(/^(?:[cdjlmnst]|qu|jusqu|lorsqu|puisqu|quoiqu)['’](?=\p{L})/iu, '');
 }
 
+/**
+ * Finnish default for rare_word_zipf_max. The lowest value in the Finnish table is
+ * 3.05 (top 50k forms of 119 million tokens), so the default 3 of the other
+ * languages flags nothing. 3.25 flags about 3% of the known words in every genre
+ * of the evaluation corpus (215 texts, 2026-12-07; tests/eval/b1-fi-corpus.ts).
+ */
+export const RARE_ZIPF_DEFAULT_FI = 3.25;
+
 /** Zipf frequency of a Dutch word form, or null when not in the top-50k table. */
 export function getDutchZipf(word: string): number | null {
   return getZipf(word, 'nl');

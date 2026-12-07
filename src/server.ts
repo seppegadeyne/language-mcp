@@ -9,7 +9,7 @@ import { findDutchSpellingIssues } from './dutch-spelling.js';
 import { analyzeProse, wordTokens } from './prose.js';
 import { bandTarget, computeReadability, fleschDoumaBand, fleschReadingEaseBand, wiioBand } from './readability.js';
 import { findB1Hits, findNominalizations, analyzeVoice } from './b1rules.js';
-import { getZipf, frequencyTableAvailable, stripFrenchElision, type FrequencyLang } from './frequency.js';
+import { getZipf, frequencyTableAvailable, stripFrenchElision, RARE_ZIPF_DEFAULT_FI, type FrequencyLang } from './frequency.js';
 import { suggestSynonyms } from './synonyms.js';
 import { findB1HitsEn, findNominalizationsEn, analyzeAddressEn } from './b1rules-en.js';
 import { findB1HitsFr, findNominalizationsFr, findReaderRefsFr } from './b1rules-fr.js';
@@ -1271,11 +1271,7 @@ server.tool(
   }
 );
 
-/**
- * NOMINALIZATION_HIGH_FI: nominalization density above this many hits per
- * 100 words is marked high. Provisional value; the lead replaces it with the
- * 90th percentile the corpus harness measures.
- */
+// 9: the 90th percentile of 215 Finnish texts in 7 genres (9.00; tests/eval/b1-fi-corpus.ts, 2026-12-07).
 const NOMINALIZATION_HIGH_FI = 9;
 
 /** Finnish B1 proxies: jargon/wordy/hidden/filler/idiom hits with the rule basis tag. */
@@ -1299,7 +1295,7 @@ server.tool(
     max_para_words: z.number().int().positive().optional().describe('Flag paragraphs above this many words (default 150)'),
     wiio_max: z.number().min(0).max(20).optional().describe('Wiio school-year target for the B1 band (default 10). Texts at or under it are B1 or easier.'),
     voice: z.enum(['sinä', 'te', 'sina']).optional().describe('Expected address form (default sinä; sina accepted as the ASCII spelling)'),
-    rare_word_zipf_max: z.number().optional().describe('Flag known words with a Zipf frequency below this value as rare/difficult (default 3). Zipf table: top 50k Finnish forms from OpenSubtitles2018 (spoken-language bias); the table holds inflected forms and base forms come from Voikko; both absent = never flagged.'),
+    rare_word_zipf_max: z.number().optional().describe('Flag known words with a Zipf frequency below this value as rare/difficult (default 3.25; the lowest value in the Finnish table is 3.05). Zipf table: top 50k Finnish forms from OpenSubtitles2018 (spoken-language bias); the table holds inflected forms and base forms come from Voikko; both absent = never flagged.'),
     compound_parts_min: z.number().int().min(1).optional().describe('Flag compounds with at least this many parts (default 3)'),
   },
   withInput(async ({ text, context, max_sentence_words, warn_sentence_words, max_para_words, wiio_max, voice = 'sinä', rare_word_zipf_max, compound_parts_min }) => {
@@ -1313,7 +1309,7 @@ server.tool(
       const maxPara = max_para_words ?? 150;
       const wiioMax = wiio_max ?? 10;
       const partsMin = compound_parts_min ?? 3;
-      const rareMax = rare_word_zipf_max ?? 3;
+      const rareMax = rare_word_zipf_max ?? RARE_ZIPF_DEFAULT_FI;
       const voiceExpected: VoiceFi = voice === 'sina' ? 'sinä' : voice;
 
       let analyses: Map<string, VoikkoWord> | undefined;
@@ -1321,9 +1317,6 @@ server.tool(
         const unique = [...new Set(sentences.flatMap((s) => s.words.map((w) => w.clean)))];
         analyses = await voikkoWords(unique, { morphology: true });
       }
-      // The Finnish modules report word positions relative to their sentence;
-      // the voice, passive, nominalization and compound sections each run them
-      // per sentence and add the sentence offset before printing.
       const base = available ? (word: string) => baseFormOf(word, analyses!) : undefined;
       const ruleHits = available ? findB1RuleHitsFi(text, sentences, analyses!) : null;
 
@@ -1362,16 +1355,9 @@ server.tool(
       if (!available) {
         lines.push(`skipped (Voikko not found)`);
       } else {
-        const hits: Array<{ index: number; end: number; word: string; kind: string; confidence: string; sentenceText: string }> = [];
-        const withPassive = new Set<number>();
-        sentences.forEach((s, i) => {
-          for (const h of detectPassivesFi([s], analyses!).hits) {
-            hits.push({ ...h, index: h.index + s.start, end: h.end + s.start });
-            withPassive.add(i);
-          }
-        });
-        const pct = stats.sentenceCount > 0 ? Math.round((withPassive.size / stats.sentenceCount) * 100) : 0;
-        lines.push(`- Sentences with a passive: ${withPassive.size} of ${stats.sentenceCount} (${pct}%)`);
+        const { hits, sentencesWithPassive } = detectPassivesFi(sentences, analyses!);
+        const pct = stats.sentenceCount > 0 ? Math.round((sentencesWithPassive / stats.sentenceCount) * 100) : 0;
+        lines.push(`- Sentences with a passive: ${sentencesWithPassive} of ${stats.sentenceCount} (${pct}%)`);
         for (const p of hits.slice(0, 15)) {
           lines.push(`- "${p.word}" [${p.kind}, ${p.confidence}] — "${truncate(p.sentenceText, 90)}" (position ${p.index})`);
         }
@@ -1440,12 +1426,7 @@ server.tool(
       if (!available) {
         lines.push(`skipped (Voikko not found)`);
       } else {
-        const nomHits: Array<{ index: number; end: number; word: string; kind: string }> = [];
-        sentences.forEach((s) => {
-          for (const h of findNominalizationsFi([s], analyses!).hits) {
-            nomHits.push({ ...h, index: h.index + s.start, end: h.end + s.start });
-          }
-        });
+        const nomHits = findNominalizationsFi(sentences, analyses!).hits;
         const per100 = stats.wordCount > 0 ? Math.round((nomHits.length / stats.wordCount) * 1000) / 10 : 0;
         lines.push(`- ${per100} per 100 words${per100 > NOMINALIZATION_HIGH_FI ? ' (high — prefer verbs over nouns)' : ''} (-minen and derivational action suffixes, compounds excluded)`);
         const counts = new Map<string, number>();
@@ -1463,12 +1444,7 @@ server.tool(
       if (!available) {
         lines.push(`skipped (Voikko not found)`);
       } else {
-        const compoundHits: Array<{ index: number; end: number; word: string; parts: number; sentenceText: string }> = [];
-        sentences.forEach((s) => {
-          for (const h of findLongCompoundsFi([s], analyses!, partsMin).hits) {
-            compoundHits.push({ ...h, index: h.index + s.start, end: h.end + s.start });
-          }
-        });
+        const compoundHits = findLongCompoundsFi(sentences, analyses!, partsMin).hits;
         const per100 = stats.wordCount > 0 ? Math.round((compoundHits.length / stats.wordCount) * 1000) / 10 : 0;
         lines.push(`- ${compoundHits.length} (${per100} per 100 words)`);
         for (const h of compoundHits.slice(0, 10)) {
@@ -1503,17 +1479,7 @@ server.tool(
       if (!available) {
         lines.push(`skipped (Voikko not found)`);
       } else {
-        // Per-sentence calls: the module reports sentence-relative positions,
-        // so offset each hit by its sentence's start before printing.
-        const voiceHits: Array<{ index: number; end: number; word: string; form: VoiceFi; sentenceText: string }> = [];
-        let singularCount = 0;
-        let pluralCount = 0;
-        sentences.forEach((s) => {
-          const r = analyzeVoiceFi([s], analyses!, voiceExpected);
-          singularCount += r.singularCount;
-          pluralCount += r.pluralCount;
-          for (const h of r.hits) voiceHits.push({ ...h, index: h.index + s.start, end: h.end + s.start });
-        });
+        const { hits: voiceHits, singularCount, pluralCount } = analyzeVoiceFi(sentences, analyses!, voiceExpected);
         const wrong: VoiceFi = voiceExpected === 'sinä' ? 'te' : 'sinä';
         const right = voiceExpected;
         const wrongCount = wrong === 'te' ? pluralCount : singularCount;

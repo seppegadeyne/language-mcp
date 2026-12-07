@@ -90,7 +90,7 @@ export function analyzeVoiceFi(
       if (form === null) continue;
       if (form === 'sinä') singularCount++;
       else pluralCount++;
-      hits.push({ index: w.start, end: w.end, word: w.raw, form, sentenceText: s.text });
+      hits.push({ index: s.start + w.start, end: s.start + w.end, word: w.raw, form, sentenceText: s.text });
     }
   }
   const dominant: VoiceFi | null =

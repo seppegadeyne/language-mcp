@@ -311,3 +311,14 @@ test('sentence counting: same word twice in two sentences', async () => {
   assert.equal(r.hits.length, 1);
   assert.equal(r.sentencesWithPassive, 1);
 });
+
+test('positions are offsets into the original text, also after the first sentence', async () => {
+  const text = 'Opettaja kertoo. Tehdään työ. Tarkastus ja kehittäminen ovat välttämättömiä. Palvelutoimihenkilö ja linja-auto. Te voitte, saatte ja tehkää.';
+  const { sentences, analyses } = await gather(text);
+  assert.ok(sentences.length >= 5);
+  const slices = (hits: Array<{ index: number; end: number }>) => hits.map((h) => text.slice(h.index, h.end));
+  assert.deepEqual(slices(detectPassivesFi(sentences, analyses).hits), ['Tehdään']);
+  assert.deepEqual(slices(findNominalizationsFi(sentences, analyses).hits), ['Tarkastus', 'kehittäminen']);
+  assert.deepEqual(slices(findLongCompoundsFi(sentences, analyses, 3).hits), ['Palvelutoimihenkilö']);
+  assert.deepEqual(slices(analyzeVoiceFi(sentences, analyses, 'sinä').hits), ['Te', 'voitte', 'saatte', 'tehkää']);
+});

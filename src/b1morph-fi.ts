@@ -96,7 +96,7 @@ export function findNominalizationsFi(
         if (kind) break;
       }
       if (!kind) continue;
-      hits.push({ index: w.start, end: w.end, word: w.raw, kind, sentenceText: s.text });
+      hits.push({ index: s.start + w.start, end: s.start + w.end, word: w.raw, kind, sentenceText: s.text });
     }
   }
   return { hits, per100: wordCount === 0 ? 0 : (hits.length / wordCount) * 100 };
@@ -115,7 +115,7 @@ export function findLongCompoundsFi(
       const structure = a[0].STRUCTURE ?? '';
       const parts = structureParts(structure);
       if (parts < minParts) continue;
-      hits.push({ index: w.start, end: w.end, word: w.raw, parts, sentenceText: s.text });
+      hits.push({ index: s.start + w.start, end: s.start + w.end, word: w.raw, parts, sentenceText: s.text });
     }
   }
   return { hits };

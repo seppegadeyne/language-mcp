@@ -87,9 +87,9 @@ describe('check_finnish_b1_text over MCP (fake Voikko)', { timeout: 180000 }, ()
     const suorittaaAt = LONG.indexOf('suorittaa tarkastus');
     assert.match(r.text, new RegExp(`- "suorittaa tarkastus" → tarkastaa \\[source\\] \\(position ${suorittaaAt}\\)`));
 
-    // rare words: none below Zipf 3 by default
+    // rare words: none below the Finnish default
     assert.match(r.text, /Word frequency \(Zipf/);
-    assert.match(r.text, /- No rare words below Zipf 3\./);
+    assert.match(r.text, /- No rare words below Zipf 3\.25\./);
 
     // nominalization: exact position of the first kehittämistä
     assert.match(r.text, /Nominalization density:/);
