@@ -210,9 +210,10 @@ statements in [docs/finnish.md](docs/finnish.md):
   listed with positions.
 - Passive voice: Voikko morphology (finite, negated, and passive-perfect);
   review flags, not verdicts.
-- Plain language: 130 rules for jargon, wordy phrases, hidden verbs, filler,
+- Plain language: 133 rules for jargon, wordy phrases, hidden verbs, filler,
   idioms, and third-person references to the reader, each with a plain Finnish
-  alternative. 47 rules cite a source page and 83 are editorial; none has been
+  alternative. 47 rules cite a source page and 86 are editorial; three were added
+  from a native review of website copy, the other 130 have not been
   reviewed by a native speaker.
 - Word frequency: rare-word flags from the bundled Zipf table (top 50,000
   forms, OpenSubtitles2018); default 3.25 because the lowest value in the

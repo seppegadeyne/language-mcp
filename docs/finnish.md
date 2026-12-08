@@ -347,11 +347,13 @@ standard-wikipedia 22.6%, standard-yle 17.6%, webcopy 9.0%.
 
 ### Plain-language rules (`src/b1rules-fi-data.ts`)
 
-130 rules: jargon 45, wordy 24, hidden-verb 21, filler 11, idiom 21,
+133 rules: jargon 47, wordy 25, hidden-verb 21, filler 11, idiom 21,
 reader-reference 8. The report marks each hit `[source]` or `[editorial]`: 47
-rules cite a source page, 83 are editorial. All 130 were written for this
-project by a language model and checked against Voikko; none has been
-reviewed by a native speaker. Matching is on Voikko base forms (so
+rules cite a source page, 86 are editorial. 130 were written for this
+project by a language model and checked against Voikko; 127 of them have not
+been reviewed by a native speaker. Three (`fi-jargon-sopimusaika`,
+`fi-jargon-juomaraha`, `fi-wordy-arvonlisavero`) were added from a native
+review of website copy (2026-12-07; see "Native review"). Matching is on Voikko base forms (so
 `suoritetaan tarkastus` matches `suorittaa tarkastus`); the pattern syntax
 (`!`, `=`, `@case`, `loose`) is documented in the header of the data file. A
 two-word rule such as `tehdä päätös` matches within four words in either
@@ -388,7 +390,50 @@ narrowed, removed, added).
 |---|---|---|
 | `fi-noun-string` (two nominative nouns side by side) | 2026-12-06 | added: the review flagged keyword strings in machine-translated website copy, and the detector and its tests use those eight headings and their corrected forms |
 
-The 130 plain-language rules and the ten spelling rules still wait for review.
+| `fi-jargon-sopimusaika` (`sopimusaika` → `sitoutuminen`, `ei sitoutumista`) | 2026-12-07 | added (editorial): bureaucratic in marketing copy; the note says to keep the term in a contract |
+| `fi-jargon-juomaraha` (`juomaraha` → `tippi`) | 2026-12-07 | added (editorial): both are correct, `tippi` is the everyday word; the note says so |
+| `fi-wordy-arvonlisavero` (`arvonlisävero` → `alv`) | 2026-12-07 | added (editorial) and narrowed to a hint: the review called the full term correct but long. On the corpus it fires 2 times in official tax texts, 1 in web copy, 0 in easy or standard texts |
+| `fi-wordy-passive-temporal` (`noudettaessa` → `kun noudat` / `noudon yhteydessä`) | 2026-12-07 | added as a detector (`src/b1wording-fi.ts`), not a data rule: Voikko gives only MOOD=E-infinitive, so the passive is told from the active (`ottaessa`) by rebuilding the active form from the base verb. `tarvittaessa` is exempt (the review itself used it). Corpus: 4 hits in official texts, 1 each in Wikipedia and YLE, 2 in web copy, 0 in easy texts |
+| `fi-wordy-per` (`2 % per tilaus` → `2 % tilauksesta`, `tilausta kohden`) | 2026-12-07 | added as a detector, narrowed: only after an amount (number, `%`, `€`, `euroa`, `prosenttia`) and not before a Latin word. A first version without the amount cue also fired on `millimoolia per litra` in Wikipedia text. Known miss: `kulut per tilaus` without an amount |
+| Stacked `-si` and redundant `sinun` (`sinun nimesi, sinun kuvasi … asiakkaasi … tilaussivustollasi`) | 2026-12-07 | added as a proxy (report section, not a rule ID): see "Possessive suffixes" below |
+
+Not turned into rules (2026-12-07 review): term consistency across a site (`kuljetusalue`/`toimitusalue`,
+`aikaikkuna`/`aikaväli`, `provisio`/`komissio`) is the caller's glossary, not a
+language rule; translation stiffness and word order cannot be detected without
+guessing; content choices (a payment method or marketplace unknown to Finnish
+readers) are not language; `aloitusmaksu` is an ordinary word and
+`vähimmäissopimusaika` too specific.
+
+The 127 other plain-language rules and the ten spelling rules still wait for review.
+
+### Review hints: passive -ttaessa, `per`, possessive suffixes
+
+Added after a native review of website copy (2026-12-07). They live in
+`src/b1wording-fi.ts` (pure, over Voikko analyses) and need Voikko.
+
+- **Passive temporal** (`noudettaessa`, `käytettäessä`): reported under "Wordy
+  phrases" as `fi-wordy-passive-temporal`, with `kun` + verb or `-n yhteydessä`
+  as the alternative. Every Voikko analysis must be an E-infinitive and the
+  surface must end in `-ttaessa`/`-ttäessä` and differ from the active form
+  built from the base verb (`ottaessa`, `tuottaessa` are active). `tarvittaessa`
+  is exempt.
+- **`per`** (`2 % per tilaus`): reported under "Wordy phrases" as `fi-wordy-per`.
+  Decision: `per` stays an unknown word in `check_finnish_text` (Voikko's
+  dictionary does not accept it, and we do not add a spelling exception for a
+  word we want to discourage), and the B1 tool gives the hint. The hint is
+  surface-based, lowercase `per` only, after a number, `%`, `€`, `euro(a)`, or
+  `prosentti(a)`, and not before `se`, `capita`, `cent`.
+- **Possessive suffixes** (`Possessive suffixes (-si)` section, parameter
+  `possessive_stack_min`, default 3): counts words that carry a second-person
+  possessive suffix (POSSESSIVE=2s; every analysis must be that noun; a word
+  that is also a verb, such as `nimesi`, counts only directly after `sinun`).
+  It reports the number of words, the sentences with at least
+  `possessive_stack_min` of them, and `sinun` + possessive pairs (`sinun nimesi`)
+  as redundant-pronoun hints. Corpus (215 texts, 115,334 words): 15 sentences
+  at 3 or more, all in texts that address the reader as `sinä` (infofinland
+  4, official 8, webcopy 3; none in YLE, Selkosanomat, or Wikipedia) and 2 at
+  4 or more. The proxy does not separate easy from standard text (AUC 0.51),
+  so it is a hint about heavy address in web copy, not a readability score.
 
 ### Word frequency
 
@@ -503,7 +548,7 @@ changing the rules.
 - No selkokieli certification (see above).
 - No translation check for Finnish.
 - Rare-word limits: mid-frequency words only; see the word-frequency section.
-- The plain-language rules have not been reviewed by a native speaker.
+- Of the 133 plain-language rules, 127 have not been reviewed by a native speaker; the three native-review additions are editorial.
 - A case ending after a colon joins its word only after a capital letter or a
   digit and with at most four letters (`EU:ssa`, `5:een`); after a letter and
   digit code it still counts as its own word (`A4:n` is two words).

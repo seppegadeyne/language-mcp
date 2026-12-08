@@ -189,6 +189,16 @@ export const B1_RULES_FI: B1RuleFi[] = [
   { id: 'fi-jargon-haasteellinen', category: 'jargon', pattern: 'haasteellinen', plain: 'vaikea / hankala', basis: 'editorial',
     example: 'Tilanne on monelle yrittäjälle haasteellinen.' },
 
+  // Native review of website copy (2026-12-07): marketing officialese.
+  { id: 'fi-jargon-sopimusaika', category: 'jargon', pattern: 'sopimusaika', plain: 'sitoutuminen (ei sitoutumista)', basis: 'editorial',
+    note: 'Editorial; a native review of website copy confirmed it. In marketing copy "ei sopimusaikaa" is bureaucratic and "ei sitoutumista" is the usual phrase. Keep the term in a contract.',
+    example: 'Palvelussa ei ole kuukausimaksua eikä sopimusaikaa.',
+    counterExample: 'Palvelussa ei ole kuukausimaksua eikä sitoutumista.' },
+  { id: 'fi-jargon-juomaraha', category: 'jargon', pattern: 'juomaraha', plain: 'tippi', basis: 'editorial',
+    note: 'Editorial; a native review of website copy confirmed it. Both are correct: "tippi" is the everyday word in informal copy, "juomaraha" the formal one.',
+    example: 'Hinta sisältää toimitusmaksun ja juomarahan.',
+    counterExample: 'Hinta sisältää toimitusmaksun ja tipin.' },
+
   // --- wordy: phrases with a shorter form -------------------------------------------------
   { id: 'fi-wordy-siina-tapauksessa-etta', category: 'wordy', pattern: '=siinä =tapauksessa =että', plain: 'jos', basis: 'editorial',
     example: 'Palautamme maksun siinä tapauksessa, että tilaisuus perutaan.',
@@ -247,6 +257,11 @@ export const B1_RULES_FI: B1RuleFi[] = [
     example: 'Lähetämme tarpeen vaatiessa asentajan paikalle.' },
   { id: 'fi-wordy-ensi-tilassa', category: 'wordy', pattern: '=ensi =tilassa', plain: 'mahdollisimman pian / heti', basis: 'editorial',
     example: 'Korjaamme vian ensi tilassa.' },
+
+  { id: 'fi-wordy-arvonlisavero', category: 'wordy', pattern: 'arvonlisävero', plain: 'alv', basis: 'editorial',
+    note: 'Editorial; a native review of website copy confirmed it. "alv" is the established short form in price notes ("Hinnat alv 0 %"); keep the full term in legal or accounting text and at the first mention.',
+    example: 'Hinnat ilman arvonlisäveroa.',
+    counterExample: 'Hinnat alv 0 %.' },
 
   // --- hidden-verb: light verb + action noun (loose) --------------------------------------
   { id: 'fi-hidden-verb-suorittaa-tarkastus', category: 'hidden-verb', pattern: 'suorittaa tarkastus', loose: true, plain: 'tarkastaa', basis: 'source', source: KKO_SUBST,

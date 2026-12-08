@@ -57,7 +57,7 @@ describe('check_finnish_b1_text over MCP (fake Voikko)', { timeout: 180000 }, ()
     const tool = tools.find((t) => t.name === 'check_finnish_b1_text');
     assert.ok(tool, 'check_finnish_b1_text is not registered');
     const props = Object.keys((tool!.inputSchema as { properties: object }).properties).sort();
-    for (const p of ['text', 'path', 'start', 'end', 'expected_sha256', 'context', 'max_sentence_words', 'warn_sentence_words', 'max_para_words', 'wiio_max', 'voice', 'rare_word_zipf_max', 'compound_parts_min']) {
+    for (const p of ['text', 'path', 'start', 'end', 'expected_sha256', 'context', 'max_sentence_words', 'warn_sentence_words', 'max_para_words', 'wiio_max', 'voice', 'rare_word_zipf_max', 'compound_parts_min', 'possessive_stack_min']) {
       assert.ok(props.includes(p), p);
     }
     assert.equal(tool!.description?.includes('not a validated B1 verdict'), true);
@@ -171,6 +171,18 @@ describe('check_finnish_b1_text over MCP (fake Voikko)', { timeout: 180000 }, ()
     assert.doesNotMatch(sina.text, /OK \(expected sinä/);
     const te = await call('check_finnish_b1_text', { text, voice: 'te' });
     assert.match(te.text, /OK \(expected te; te-forms \d+x, sinä-forms 0x\)/);
+  });
+
+  it('reports the review hints: passive -ttaessa, per, stacked -si, redundant sinun; possessive_stack_min moves the threshold', async () => {
+    const text = 'Asiakkaasi maksavat käteisellä noudettaessa tai ovella. Näet tilaussivustollasi sinun nimesi, sinun kuvasi ja ravintolasi. Verkkomaksu maksaa 2 % per tilaus.';
+    const r = await call('check_finnish_b1_text', { text });
+    assert.equal(r.isError, false, r.text);
+    assert.match(r.text, new RegExp(`- "noudettaessa" → .*\\[editorial\\] \\(position ${text.indexOf('noudettaessa')}\\)`));
+    assert.match(r.text, new RegExp(`- "per tilaus" → .*\\(position ${text.indexOf('per tilaus')}\\)`));
+    assert.match(r.text, /Possessive suffixes \(-si\):/);
+    assert.match(r.text, /\d+ words with a second-person possessive suffix; 1 sentence\(s\) with 3 or more; 2 "sinun" \+ possessive pair\(s\)\./);
+    const strict = await call('check_finnish_b1_text', { text, possessive_stack_min: 6 });
+    assert.match(strict.text, /0 sentence\(s\) with 6 or more/);
   });
 
   it('a short sample skips the Wiio index', async () => {
@@ -290,7 +302,7 @@ describe('check_finnish_b1_text without Voikko', { timeout: 60000 }, () => {
     await missingClient.close();
     rmSync(empty, { recursive: true, force: true });
   });
-  it('prints section 1 without Wiio and skipped lines under sections 2–8', async () => {
+  it('prints section 1 without Wiio and skipped lines under sections 2–9', async () => {
     const r = await missingClient.callTool({ name: 'check_finnish_b1_text', arguments: { text: SHORT } });
     const text = (r.content as Array<{ type: string; text?: string }>).filter((i) => i.type === 'text').map((i) => i.text).join('\n');
     assert.equal(r.isError, undefined, text);
@@ -299,8 +311,8 @@ describe('check_finnish_b1_text without Voikko', { timeout: 60000 }, () => {
     assert.match(text, /- Sentences over \d+ words: \d+ \(\d+ over \d+\)/);
     assert.match(text, /- Paragraphs: 1/);
     const skipped = text.match(/skipped \(Voikko not found\)/g) ?? [];
-    assert.equal(skipped.length, 7, text);
-    for (const header of ['Passive voice', 'Jargon and officialese', 'Word frequency', 'Nominalization density', 'Long compounds', 'Reader address', 'Voice consistency']) {
+    assert.equal(skipped.length, 8, text);
+    for (const header of ['Passive voice', 'Jargon and officialese', 'Word frequency', 'Nominalization density', 'Long compounds', 'Reader address', 'Possessive suffixes', 'Voice consistency']) {
       assert.match(text, new RegExp(header));
     }
   });

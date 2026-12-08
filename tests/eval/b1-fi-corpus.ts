@@ -16,6 +16,7 @@ import { voikkoWords, voikkoStatus, type VoikkoWord } from '../../src/voikko.js'
 import { baseFormOf, baseFormsOf, writtenFormsWithoutAnalysis, findNominalizationsFi, findLongCompoundsFi } from '../../src/b1morph-fi.js';
 import { detectPassivesFi } from '../../src/passive-fi.js';
 import { findB1RuleHitsFi } from '../../src/b1rules-fi.js';
+import { findPassiveTemporalFi, findPerFi, analyzePossessiveStackFi } from '../../src/b1wording-fi.js';
 import { getZipf, RARE_ZIPF_DEFAULT_FI } from '../../src/frequency.js';
 
 const DEFAULT_DIR = path.join(os.homedir(), '.local/share/language-mcp-eval/fi');
@@ -36,7 +37,12 @@ interface DocMetrics {
   compPer100: number;
   rareShare: number | null;
   ruleRates: Record<string, number>;
+  possStackPer1000: number;
+  possRedundantPer1000: number;
 }
+
+// Debug: FI_RULE_COUNTS=1 prints hits per genre and rule; FI_RULE_COUNTS=<rule id> lists that rule's hits; FI_POSS=1 lists stacked sentences.
+const ruleCounts = new Map<string, number>();
 
 function percentile(sorted: number[], p: number): number {
   if (sorted.length === 0) return 0;
@@ -63,7 +69,10 @@ async function docMetrics(genre: string, file: string, text: string): Promise<Do
   const passives = detectPassivesFi(sentences, analyses);
   const nom = findNominalizationsFi(sentences, analyses);
   const comp = findLongCompoundsFi(sentences, analyses);
-  const hits = findB1RuleHitsFi(text, sentences, analyses);
+  const hits = [...findB1RuleHitsFi(text, sentences, analyses), ...findPassiveTemporalFi(sentences, analyses), ...findPerFi(sentences)];
+  const poss = analyzePossessiveStackFi(sentences, analyses);
+  if (process.env.FI_RULE_COUNTS) for (const h of hits) { const k = `${genre}\t${h.ruleId}`; ruleCounts.set(k, (ruleCounts.get(k) ?? 0) + 1); if (process.env.FI_RULE_COUNTS === h.ruleId) console.log(`HIT ${genre}/${file}: ${text.slice(Math.max(0, h.index - 40), h.end + 30).replace(/\s+/g, ' ')}`); }
+  if (process.env.FI_POSS) for (const st of poss.stacks) console.log(`STACK ${genre}/${file}: ${st.sentenceText.replace(/\s+/g, ' ').slice(0, 200)}`);
   const ruleRates: Record<string, number> = {};
   for (const cat of CATEGORIES) ruleRates[cat] = 0;
   for (const h of hits) if (h.category in ruleRates) ruleRates[h.category] += 1;
@@ -94,12 +103,16 @@ async function docMetrics(genre: string, file: string, text: string): Promise<Do
     compPer100: wordCount === 0 ? 0 : (comp.hits.length / wordCount) * 100,
     rareShare: known === 0 ? null : rare / known,
     ruleRates,
+    possStackPer1000: wordCount === 0 ? 0 : (poss.stacks.length / sentenceCount) * 1000,
+    possRedundantPer1000: wordCount === 0 ? 0 : (poss.redundant.length / wordCount) * 1000,
   };
 }
 
 function metricValue(d: DocMetrics, metric: string): number | null {
   if (metric.startsWith('rule:')) return d.ruleRates[metric.slice(5)];
   switch (metric) {
+    case 'poss_stack': return d.possStackPer1000;
+    case 'poss_redundant': return d.possRedundantPer1000;
     case 'wiio': return d.wiio;
     case 'words_per_sentence': return d.wordsPerSentence;
     case 'share_sent_15': return d.shareSent15;
@@ -173,6 +186,8 @@ async function main() {
     { id: 'nom_per_100', label: 'Nominalizations per 100 words', digits: 2 },
     { id: 'comp_per_100', label: 'Long compounds per 100 words', digits: 2 },
     { id: 'rare_share', label: `Rare-word share (Zipf < ${RARE_ZIPF_DEFAULT_FI})`, digits: 3 },
+    { id: 'poss_stack', label: 'Sentences with stacked -si per 1,000 sentences', digits: 2 },
+    { id: 'poss_redundant', label: 'sinun + possessive per 1,000 words', digits: 2 },
     ...CATEGORIES.map((c) => ({ id: `rule:${c}`, label: `Rule hits / 1,000 words: ${c}`, digits: 2 })),
   ];
 
@@ -208,6 +223,7 @@ async function main() {
     console.log(`  ${genre.padEnd(24)} ${((counts['easier than B1'] / n) * 100).toFixed(1).padStart(7)}% ${((counts['B1'] / n) * 100).toFixed(1).padStart(7)}% ${((counts['harder than B1'] / n) * 100).toFixed(1).padStart(7)}% ${((counts['much harder than B1'] / n) * 100).toFixed(1).padStart(10)}% ${String(counts['no Wiio']).padStart(7)}`);
   }
 
+  if (process.env.FI_RULE_COUNTS) for (const [k, v] of [...ruleCounts.entries()].sort()) console.log(`COUNT ${k}\t${v}`);
   const nomAll = docs.map((d) => d.nomPer100).sort((a, b) => a - b);
   const compAll = docs.map((d) => d.compPer100).sort((a, b) => a - b);
   const nomP90 = percentile(nomAll, 90);

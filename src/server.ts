@@ -27,6 +27,7 @@ import { detectPassivesFr } from './passive-fr.js';
 import { analyzeVoiceFr } from './voice-fr.js';
 import { detectPassivesFi } from './passive-fi.js';
 import { analyzeVoiceFi, type VoiceFi } from './voice-fi.js';
+import { findPassiveTemporalFi, findPerFi, analyzePossessiveStackFi, POSSESSIVE_STACK_DEFAULT } from './b1wording-fi.js';
 import { baseFormOf, baseFormsOf, writtenFormsWithoutAnalysis, findLongCompoundsFi, findNominalizationsFi } from './b1morph-fi.js';
 import { findB1RuleHitsFi, type B1HitFi } from './b1rules-fi.js';
 import { InputError, inputErrorResult, resolveInput, sourceSchema, type ResolvedInput, type SourceArgs } from './source.js';
@@ -35,7 +36,7 @@ import { checkTranslation, GlossaryError, parseGlossary, type GlossaryEntry } fr
 const molex = new MolexClient();
 
 const server = new McpServer(
-  { name: 'language-mcp', version: '0.15.0' },
+  { name: 'language-mcp', version: '0.16.0' },
   { capabilities: { tools: {} } }
 );
 
@@ -1312,7 +1313,7 @@ function fiHitLine(lines: string[], h: B1HitFi): void {
  */
 server.tool(
   'check_finnish_b1_text',
-  'Check Finnish text for B1-level plain-language proxies: readability (Wiio index, 1968, a long-word index on a school-year scale; long words counted on base forms from Voikko), sentence and paragraph length, passive voice (Voikko morphology; review flags, not verdicts), administrative jargon and wordy phrases with plain Finnish replacements, hidden verbs (suorittaa tarkastus → tarkastaa), filler words, idioms, third-person references to the reader, and sinä/te address-form consistency. Rare-word flags come from a Zipf frequency table (OpenSubtitles2018 top 50k, spoken-language bias); a word is known when either the form or its base form is in the table. Wiio needs a local Voikko (libvoikko and the voikko-fi dictionary, installed separately, external process). These are deterministic proxies, not a validated B1 verdict. Use together with check_finnish_text (spelling) for complete language review.',
+  'Check Finnish text for B1-level plain-language proxies: readability (Wiio index, 1968, a long-word index on a school-year scale; long words counted on base forms from Voikko), sentence and paragraph length, passive voice (Voikko morphology; review flags, not verdicts), administrative jargon and wordy phrases with plain Finnish replacements, hidden verbs (suorittaa tarkastus → tarkastaa), filler words, idioms, the passive -ttaessa form (noudettaessa), the loan preposition "per" (2 % per tilaus), third-person references to the reader, stacked second-person possessive suffixes (-si; possessive_stack_min) and redundant "sinun", and sinä/te address-form consistency. Rare-word flags come from a Zipf frequency table (OpenSubtitles2018 top 50k, spoken-language bias); a word is known when either the form or its base form is in the table. Wiio needs a local Voikko (libvoikko and the voikko-fi dictionary, installed separately, external process). These are deterministic proxies, not a validated B1 verdict. Use together with check_finnish_text (spelling) for complete language review.',
   {
     text: z.string().optional().describe('The Finnish text to check (or pass path)'),
     ...sourceSchema,
@@ -1324,8 +1325,9 @@ server.tool(
     voice: z.enum(['sinä', 'te', 'sina']).optional().describe('Expected address form (default sinä; sina accepted as the ASCII spelling)'),
     rare_word_zipf_max: z.number().optional().describe('Flag known words with a Zipf frequency below this value as rare/difficult (default 3.25; the lowest value in the Finnish table is 3.05). Zipf table: top 50k Finnish forms from OpenSubtitles2018 (spoken-language bias); the table holds inflected forms and base forms come from Voikko; both absent = never flagged.'),
     compound_parts_min: z.number().int().min(1).optional().describe('Flag compounds with at least this many parts (default 3)'),
+    possessive_stack_min: z.number().int().min(2).optional().describe(`Report a sentence with at least this many words that carry a second-person possessive suffix (-si: asiakkaasi, tilaussivustollasi) (default ${POSSESSIVE_STACK_DEFAULT}). A word with a noun and a verb reading (nimesi) counts only right after "sinun".`),
   },
-  withInput(async ({ text, context, max_sentence_words, warn_sentence_words, max_para_words, wiio_max, voice = 'sinä', rare_word_zipf_max, compound_parts_min }) => {
+  withInput(async ({ text, context, max_sentence_words, warn_sentence_words, max_para_words, wiio_max, voice = 'sinä', rare_word_zipf_max, compound_parts_min, possessive_stack_min }) => {
     try {
       const status = await voikkoStatus();
       const available = status.available;
@@ -1353,7 +1355,9 @@ server.tool(
       }
       const wiioBase = available ? (word: string) => baseFormOf(word, analyses!) ?? baseFormOf(written.get(word) ?? '', writtenAnalyses) : undefined;
       const bases = available ? (word: string) => baseFormsOf(word, analyses!) : undefined;
-      const ruleHits = available ? findB1RuleHitsFi(text, sentences, analyses!) : null;
+      const ruleHits = available
+        ? [...findB1RuleHitsFi(text, sentences, analyses!), ...findPassiveTemporalFi(sentences, analyses!), ...findPerFi(sentences)].sort((a, b) => a.index - b.index)
+        : null;
 
       const stats = computeReadability(sentences, paraWordCounts, {
         maxSentenceWords: max_sentence_words,
@@ -1506,6 +1510,25 @@ server.tool(
           const refs = [...counts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 5).map(([w, c]) => `${w} (${c}x)`).join(', ');
           lines.push(`- third-person references to the reader ${readers.length}x (first at position ${readers[0].index}): ${refs} — address the reader as "${voiceExpected}" where they are the audience.`);
         }
+      }
+
+      // 7b: possessive suffixes
+      lines.push('');
+      lines.push(`Possessive suffixes (-si):`);
+      if (!available) {
+        lines.push(`skipped (Voikko not found)`);
+      } else {
+        const poss = analyzePossessiveStackFi(sentences, analyses!, possessive_stack_min ?? POSSESSIVE_STACK_DEFAULT);
+        lines.push(`- ${poss.total} words with a second-person possessive suffix; ${poss.stacks.length} sentence(s) with ${poss.min} or more; ${poss.redundant.length} "sinun" + possessive pair(s).`);
+        for (const h of poss.stacks.slice(0, 5)) {
+          lines.push(`- ${h.count} in one sentence: ${h.words.join(', ')} (position ${h.index}) — Finnish copy often needs no -si on every noun ("asiakas" instead of "asiakkaasi").`);
+        }
+        for (const h of poss.redundant.slice(0, 5)) {
+          lines.push(`- "${h.matched}" (position ${h.index}) — the suffix already says "your"; "sinun" is redundant unless it stresses the owner.`);
+        }
+        if (poss.stacks.length > 5) lines.push(`- ...and ${poss.stacks.length - 5} more sentence(s)`);
+        if (poss.redundant.length > 5) lines.push(`- ...and ${poss.redundant.length - 5} more pair(s)`);
+        lines.push(`  Hint only: a proxy for heavy, translated-sounding address, not a verdict.`);
       }
 
       // 8: voice consistency
