@@ -389,6 +389,7 @@ narrowed, removed, added).
 | Rule | Date | Outcome |
 |---|---|---|
 | `fi-noun-string` (two nominative nouns side by side) | 2026-12-06 | added: the review flagged keyword strings in machine-translated website copy, and the detector and its tests use those eight headings and their corrected forms |
+| `fi-name-compound-hyphen` (a name left uninflected before a noun: `GloriaFood tietojen vienti`) | 2026-12-14 | added as a detector (`src/name-compound-fi.ts`): the reviewer could not understand a machine-translated title built on this pattern. Kotus writes a name and a noun with a hyphen (`GloriaFood-tietojen vienti`, `Fetch Menu -avain`) or inflects the name. A name is a protected term, a camel-case word, or a word Voikko reads only as a proper name; inflected camel-case names (`OmaVerossa`, `GloriaFoodin`) are skipped. Corpus: 0 hits in easy, standard, and official texts after that fix (2 before: `OmaVerossa`, `OmaKelassa`), 2 in web copy (`Ruka majoitus`, a true hit, and `KartoitusKäymme`, a heading glued to a sentence by text extraction) |
 
 | `fi-jargon-sopimusaika` (`sopimusaika` → `sitoutuminen`, `ei sitoutumista`) | 2026-12-07 | added (editorial): bureaucratic in marketing copy; the note says to keep the term in a contract |
 | `fi-jargon-juomaraha` (`juomaraha` → `tippi`) | 2026-12-07 | added (editorial): both are correct, `tippi` is the everyday word; the note says so |
