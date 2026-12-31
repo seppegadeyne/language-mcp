@@ -74,8 +74,8 @@ describe('source resolution', () => {
   });
 
   it('refuses ambiguous, relative, missing, binary, non-UTF-8 and out-of-range input', async () => {
-    await assert.rejects(resolveInput({}), /exactly one of text or path/);
-    await assert.rejects(resolveInput({ text: 'a', path: dutchFile }), /exactly one/);
+    await assert.rejects(resolveInput({}), /^Error: no text and no path were passed; pass one of them\.$/);
+    await assert.rejects(resolveInput({ text: 'a', path: dutchFile }), /^Error: both text and path were passed; pass exactly one\.$/);
     await assert.rejects(resolveInput({ text: 'a', start: 1 }), /only apply to path/);
     await assert.rejects(resolveInput({ path: 'tekst.md' }), /must be absolute/);
     await assert.rejects(resolveInput({ path: path.join(dir, 'nope.md') }), /not found/);

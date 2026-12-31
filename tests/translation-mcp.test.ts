@@ -110,9 +110,13 @@ describe('check_french_translation through the real MCP server', { timeout: 3000
   it('names the input that is wrong', async () => {
     const both = await call({ source_text: SOURCE, source_path: sourceFile, text: REJECTED });
     assert.ok(both.isError);
-    assert.match(both.text, /^Input error: source \(source_text or source_path\): pass exactly one of text or path/);
+    assert.match(both.text, /^Input error: source \(source_text or source_path\): both source_text and source_path were passed; pass exactly one\.$/);
     const none = await call({ source_text: SOURCE });
-    assert.match(none.text, /^Input error: translation \(text or path\): pass exactly one/);
+    assert.match(none.text, /^Input error: translation \(text or path\): no text and no path were passed; pass one of them\.$/);
+    const noSource = await call({ text: REJECTED });
+    assert.match(noSource.text, /^Input error: source \(source_text or source_path\): no source_text and no source_path were passed; pass one of them\.$/);
+    const bothTranslations = await call({ source_text: SOURCE, text: REJECTED, path: rejectedFile });
+    assert.match(bothTranslations.text, /^Input error: translation \(text or path\): both text and path were passed; pass exactly one\.$/);
     const missing = await call({ source_text: SOURCE, text: REJECTED, glossary_path: path.join(dir, 'nope.tsv') });
     assert.ok(missing.isError);
     assert.match(missing.text, /^Input error: glossary_path: file not found/);

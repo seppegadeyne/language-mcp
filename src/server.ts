@@ -35,13 +35,13 @@ import { analyzeVoiceFi, type VoiceFi } from './voice-fi.js';
 import { findPassiveTemporalFi, findPerFi, analyzePossessiveStackFi, POSSESSIVE_STACK_DEFAULT } from './b1wording-fi.js';
 import { baseFormOf, baseFormsOf, writtenFormsWithoutAnalysis, findLongCompoundsFi, findNominalizationsFi } from './b1morph-fi.js';
 import { findB1RuleHitsFi, type B1HitFi } from './b1rules-fi.js';
-import { InputError, inputErrorResult, resolveInput, sourceSchema, type ResolvedInput, type SourceArgs } from './source.js';
+import { InputError, inputErrorResult, MAX_FILE_BYTES, resolveInput, sourceSchema, type ResolvedInput, type SourceArgs } from './source.js';
 import { checkTranslation, GlossaryError, parseGlossary, type GlossaryEntry } from './translation.js';
 
 const molex = new MolexClient();
 
 const server = new McpServer(
-  { name: 'language-mcp', version: '0.19.1' },
+  { name: 'language-mcp', version: '0.19.2' },
   { capabilities: { tools: {} } }
 );
 
@@ -59,15 +59,58 @@ const READ_ONLY = {
   readOnlyHint: true,
   destructiveHint: false,
   idempotentHint: true,
-  openWorldHint: true,
+  openWorldHint: false,
 } as const;
+/** The two word-detail tools that can call woordenlijst.org or fr.wiktionary.org. */
+const READ_ONLY_NETWORK = { ...READ_ONLY, openWorldHint: true } as const;
+
+const FILE_LIMIT = `${MAX_FILE_BYTES / 1024 / 1024} MiB per file. A normal page fits in one call.`;
+/** Closes the description of every check tool; agents split texts when the limit is unknown. */
+const FILE_LIMITS = ` Limit: ${FILE_LIMIT}`;
+const SPELL_LIMITS = ` Limits: ${MAX_SPELL_WORDS.toLocaleString('en-US')} words per call, ${FILE_LIMIT}`;
+
+/** The names come from the caller: no control or format characters, and a bound on length and count. */
+function ignoredParametersLine(names: string[]): string {
+  const shown = names.slice(0, 10).map((name) => {
+    const clean = [...name.replace(/[\p{C}\p{Zl}\p{Zp}]+/gu, ' ').trim()];
+    return (clean.length > 40 ? `${clean.slice(0, 39).join('')}…` : clean.join('')) || '(unnamed)';
+  });
+  const more = names.length > 10 ? `, and ${names.length - 10} more` : '';
+  return `Ignored parameters: ${shown.join(', ')}${more} (this tool does not have ${names.length === 1 ? 'it' : 'them'}).`;
+}
+
+/**
+ * Register a tool that names the parameters it does not have. The SDK drops unknown
+ * keys without a word; a loose object keeps them, so that the wrapper can list the
+ * names and remove the values before the handler runs.
+ */
+function tool<S extends z.ZodRawShape>(
+  name: string,
+  description: string,
+  shape: S,
+  handler: (args: z.infer<z.ZodObject<S>>) => Promise<CheckResult>,
+  annotations: typeof READ_ONLY | typeof READ_ONLY_NETWORK = READ_ONLY,
+): void {
+  // The meta entry keeps `additionalProperties: {}` out of the published schema: some clients reject it.
+  const inputSchema: z.ZodType<Record<string, unknown>> = z.looseObject(shape).meta({ additionalProperties: undefined });
+  server.registerTool(name, { description, inputSchema, annotations }, async (args) => {
+    const ignored = Object.keys(args).filter((key) => !Object.hasOwn(shape, key));
+    for (const key of ignored) delete args[key];
+    const result = await handler(args as z.infer<z.ZodObject<S>>);
+    if (ignored.length === 0) return result;
+    const lines = result.content[0].text.split('\n');
+    lines.splice(lines[1]?.startsWith('Input: ') ? 2 : lines.length, 0, ignoredParametersLine(ignored));
+    // A new object: some handlers return a shared constant (EMPTY_WORD).
+    return { ...result, content: [{ type: 'text' as const, text: lines.join('\n') }] };
+  });
+}
 
 /**
  * check_us_english_text: spell-check + britticism scan for US English text.
  */
-server.tool(
+tool(
   'check_us_english_text',
-  'Check English text for US English compliance: typos (hunspell en_US) + British spellings/vocabulary (colour, whilst, towards, bespoke, webshop, sole trader...) with US replacements. Mark brand or product names with protected_terms. Use for EN pages, blogs, US-facing copy.',
+  'Check English text for US English compliance: typos (hunspell en_US) + British spellings/vocabulary (colour, whilst, towards, bespoke, webshop, sole trader...) with US replacements. Mark brand or product names with protected_terms. Use for EN pages, blogs, US-facing copy.' + SPELL_LIMITS,
   {
     text: z.string().optional().describe('The English text to check (or pass path)'),
     ...sourceSchema,
@@ -121,9 +164,9 @@ server.tool(
  * check_dutch_text: spell-check a Dutch text and return flagged words with
  * suggestions. Local (hunspell + OpenTaal); fast, no network.
  */
-server.tool(
+tool(
   'check_dutch_text',
-  'Spell-check Dutch text locally with OpenTaal/hunspell and selected compound, hyphen, and calendar capitalization rules (closed lists of noun pairs, roof materials, place names, and numbers such as 10-daagse). Lists possible errors first, one per line with suggestions; the other unknown words (mostly correct) follow in compact groups (names, compounds, English, other) with count and first position. Every unknown word is listed, and real errors occur in the groups too. Also returns rule findings with suggestions, original positions, rule IDs, explanations, confidence, and Team Taaladvies source links. Not a grammar checker. Mark names, brands, or titles with protected_terms when needed. Use for CVs, cover letters, blog articles, any Dutch prose.',
+  'Spell-check Dutch text locally with OpenTaal/hunspell and selected compound, hyphen, and calendar capitalization rules (closed lists of noun pairs, roof materials, place names, and numbers such as 10-daagse). Lists possible errors first, one per line with suggestions; the other unknown words (mostly correct) follow in compact groups (names, compounds, English, other) with count and first position. Every unknown word is listed, and real errors occur in the groups too. Also returns rule findings with suggestions, original positions, rule IDs, explanations, confidence, and Team Taaladvies source links. Not a grammar checker. Mark names, brands, or titles with protected_terms when needed. Use for CVs, cover letters, blog articles, any Dutch prose.' + SPELL_LIMITS,
   {
     text: z.string().optional().describe('The Dutch text to check (or pass path)'),
     ...sourceSchema,
@@ -170,9 +213,9 @@ server.tool(
  * Local hunspell morphology + rule layers; same output shape as
  * check_dutch_text (flags + suggestions + positions + counts).
  */
-server.tool(
+tool(
   'check_dutch_b1_text',
-  'Check Dutch text for B1-level simplicity proxies: readability (Flesch-Douma, ARI, LIX, Brouwer Leesindex), sentence and paragraph length, passive voice (hunspell morphology), officialese jargon with plain replacements, filler words, idioms, rare-word flags from a Zipf frequency table (OpenSubtitles2018 top 50k, spoken-language bias) and je/u address consistency. The default report is compact: the figures, the longest sentences over the limit, findings with positions in the input, up to eight rare words, and the wrong address forms; detail "full" adds ARI, LIX, Brouwer, long words, the rare words with Zipf values, and nominalization density. These are deterministic proxies, not a validated B1 verdict. Local (hunspell + OpenTaal); no network. Use together with check_dutch_text (spelling) for complete language review.',
+  'Check Dutch text for B1-level simplicity proxies: readability (Flesch-Douma, ARI, LIX, Brouwer Leesindex), sentence and paragraph length, passive voice (hunspell morphology), officialese jargon with plain replacements, filler words, idioms, rare-word flags from a Zipf frequency table (OpenSubtitles2018 top 50k, spoken-language bias) and je/u address consistency. The default report is compact: the figures, the longest sentences over the limit, findings with positions in the input, up to eight rare words, and the wrong address forms; detail "full" adds ARI, LIX, Brouwer, long words, the rare words with Zipf values, and nominalization density. These are deterministic proxies, not a validated B1 verdict. Local (hunspell + OpenTaal); no network. Use together with check_dutch_text (spelling) for complete language review.' + FILE_LIMITS,
   {
     text: z.string().optional().describe('The Dutch text to check (or pass path)'),
     ...sourceSchema,
@@ -287,9 +330,9 @@ server.tool(
  * check_us_english_b1_text: deterministic plain-language (B1) proxies for
  * US English text. Same structure and output shape as check_dutch_b1_text.
  */
-server.tool(
+tool(
   'check_us_english_b1_text',
-  'Check US English text for B1-level plain-language proxies: readability (Flesch Reading Ease, Flesch-Kincaid grade, ARI), sentence and paragraph length, passive voice (hunspell morphology + irregular participles), formal jargon and wordy phrases with plain replacements, hidden verbs (make a decision -> decide), filler words, idioms, nominalization density, and direct "you" address. These are deterministic proxies, not a validated B1 verdict. Local (hunspell en_US); no network. Use together with check_us_english_text (spelling and British forms) for complete language review.',
+  'Check US English text for B1-level plain-language proxies: readability (Flesch Reading Ease, Flesch-Kincaid grade, ARI), sentence and paragraph length, passive voice (hunspell morphology + irregular participles), formal jargon and wordy phrases with plain replacements, hidden verbs (make a decision -> decide), filler words, idioms, nominalization density, and direct "you" address. These are deterministic proxies, not a validated B1 verdict. Local (hunspell en_US); no network. Use together with check_us_english_text (spelling and British forms) for complete language review.' + FILE_LIMITS,
   {
     text: z.string().optional().describe('The English text to check (or pass path)'),
     ...sourceSchema,
@@ -462,9 +505,9 @@ async function spellTokens(text: string, protectedTerms: string[] | undefined, l
 /**
  * check_french_text: spell-check for French text (hunspell + Dicollecte).
  */
-server.tool(
+tool(
   'check_french_text',
-  'Spell-check French text locally with hunspell and the Dicollecte/Grammalecte French dictionary ("toutes variantes": both the traditional and the 1990 reform spellings are accepted), plus selected rules that a word check cannot see: missing elisions (que il, si il, je ai), hyphenated locutions (c\'est-à-dire, ci-dessus, celui-ci, eux-mêmes, rendez-vous), capitalized months and weekdays in dates, ordinal abbreviations (2e, not 2ème), etc. punctuation, the euphonic t (y a-t-il), vis-à-vis, est-ce que, quel que soit, en termes de, elisions before a mute h and wrong elisions before an aspirated h (l\'haricot), a capital À, and spacing before : ; ! ? and inside « » (by default following the text\'s own convention for each sign). Returns unknown words with suggestions and rule findings with rule IDs, explanations, confidence, positions, and sources (OQLF, Clés de la rédaction, Académie française). Elisions (l\'ancrage, d\'un, aujourd\'hui) are checked with straight and typographic apostrophes. Grammar (agreement, participles, conjugation, a/à and similar confusions) is checked only when Grammalecte is installed locally (optional external process); the report\'s Grammar line says whether it ran. Mark brand or product names with protected_terms. Use for French pages, blogs, and copy.',
+  'Spell-check French text locally with hunspell and the Dicollecte/Grammalecte French dictionary ("toutes variantes": both the traditional and the 1990 reform spellings are accepted), plus selected rules that a word check cannot see: missing elisions (que il, si il, je ai), hyphenated locutions (c\'est-à-dire, ci-dessus, celui-ci, eux-mêmes, rendez-vous), capitalized months and weekdays in dates, ordinal abbreviations (2e, not 2ème), etc. punctuation, the euphonic t (y a-t-il), vis-à-vis, est-ce que, quel que soit, en termes de, elisions before a mute h and wrong elisions before an aspirated h (l\'haricot), a capital À, and spacing before : ; ! ? and inside « » (by default following the text\'s own convention for each sign). Returns unknown words with suggestions and rule findings with rule IDs, explanations, confidence, positions, and sources (OQLF, Clés de la rédaction, Académie française). Elisions (l\'ancrage, d\'un, aujourd\'hui) are checked with straight and typographic apostrophes. Grammar (agreement, participles, conjugation, a/à and similar confusions) is checked only when Grammalecte is installed locally (optional external process); the report\'s Grammar line says whether it ran. Mark brand or product names with protected_terms. Use for French pages, blogs, and copy.' + SPELL_LIMITS,
   {
     text: z.string().optional().describe('The French text to check (or pass path)'),
     ...sourceSchema,
@@ -522,9 +565,9 @@ server.tool(
  * check_french_b1_text: deterministic plain-language (B1) proxies for French
  * text. Same structure and output shape as check_us_english_b1_text.
  */
-server.tool(
+tool(
   'check_french_b1_text',
-  'Check French text for B1-level plain-language proxies: readability (Kandel & Moles 1958, the French adaptation of Flesch Reading Ease), sentence and paragraph length, passive voice (être + past participle; precision first), administrative jargon and buzzwords and wordy phrases with plain replacements, hidden verbs (procéder à la vérification -> vérifier), filler words, idioms, rare-word flags from a Zipf frequency table (OpenSubtitles2018 top 50k, spoken-language bias), nominalization density, third-person references to the reader, and address-form consistency (voice "vous" by default: reports tu/toi/te/ton/ta/tes/tien forms, or the reverse for voice "tu"). These are deterministic proxies, not a validated B1 verdict. Local (hunspell fr); no network. Use together with check_french_text (spelling) for complete language review.',
+  'Check French text for B1-level plain-language proxies: readability (Kandel & Moles 1958, the French adaptation of Flesch Reading Ease), sentence and paragraph length, passive voice (être + past participle; precision first), administrative jargon and buzzwords and wordy phrases with plain replacements, hidden verbs (procéder à la vérification -> vérifier), filler words, idioms, rare-word flags from a Zipf frequency table (OpenSubtitles2018 top 50k, spoken-language bias), nominalization density, third-person references to the reader, and address-form consistency (voice "vous" by default: reports tu/toi/te/ton/ta/tes/tien forms, or the reverse for voice "tu"). These are deterministic proxies, not a validated B1 verdict. Local (hunspell fr); no network. Use together with check_french_text (spelling) for complete language review.' + FILE_LIMITS,
   {
     text: z.string().optional().describe('The French text to check (or pass path)'),
     ...sourceSchema,
@@ -850,9 +893,9 @@ function plainLines(
  * source. The only tool that sees both texts; it reports review prompts
  * (glossary, numbers, sentence counts) and never judges idiom.
  */
-server.tool(
+tool(
   'check_french_translation',
-  'Compare a French translation with its Dutch source, block by block (blocks are separated by blank lines, in the same order in both texts). Reports glossary terms without an agreed French rendering, wordings the glossary lists to avoid, numbers and standard codes that differ, and blocks with fewer sentences than the source. Deterministic review prompts, not verdicts: it does not judge whether the French is idiomatic. Use after translating, next to check_french_text.',
+  'Compare a French translation with its Dutch source, block by block (blocks are separated by blank lines, in the same order in both texts). Reports glossary terms without an agreed French rendering, wordings the glossary lists to avoid, numbers and standard codes that differ, and blocks with fewer sentences than the source. Deterministic review prompts, not verdicts: it does not judge whether the French is idiomatic. Use after translating, next to check_french_text.' + FILE_LIMITS,
   {
     source_text: z.string().optional().describe('The Dutch source text (or pass source_path)'),
     source_path: z.string().min(1).optional().describe('Absolute path of a local UTF-8 file with the Dutch source. Use either source_text or source_path.'),
@@ -870,7 +913,7 @@ server.tool(
     let glossaryFile: ResolvedInput | null;
     try {
       input = await labeled('translation (text or path)', resolveInput({ text, path, expected_sha256 }));
-      source = await labeled('source (source_text or source_path)', resolveInput({ text: source_text, path: source_path }));
+      source = await labeled('source (source_text or source_path)', resolveInput({ text: source_text, path: source_path }, ['source_text', 'source_path']));
       glossaryFile = glossary_path === undefined ? null : await labeled('glossary_path', resolveInput({ path: glossary_path }));
     } catch (e) {
       return inputErrorResult(e);
@@ -926,7 +969,7 @@ server.tool(
 /**
  * get_dutch_word_details: rich lemma info from woordenlijst.org (network).
  */
-server.tool(
+tool(
   'get_dutch_word_details',
   'Get official Dutch word details from woordenlijst.org: lemma, part of speech, pronunciation, syllabification/hyphenation, diminutive forms, paradigm. Slower (network); use for individual important words, not bulk.',
   {
@@ -970,13 +1013,14 @@ server.tool(
         isError: true,
       };
     }
-  }
+  },
+  READ_ONLY_NETWORK,
 );
 
 /**
  * validate_us_english_word: quick local yes/no + suggestions for one English word.
  */
-server.tool(
+tool(
   'validate_us_english_word',
   'Quickly check a single word locally for correct US English spelling, with suggestions. Also detect British spelling. A word outside the dictionary is not necessarily wrong.',
   {
@@ -1007,7 +1051,7 @@ server.tool(
 /**
  * validate_dutch_word: quick local yes/no + suggestions for one word.
  */
-server.tool(
+tool(
   'validate_dutch_word',
   'Quickly check a single Dutch word locally for correct spelling, with suggestions for spelling errors. A word outside the dictionary is not necessarily wrong.',
   {
@@ -1036,7 +1080,7 @@ server.tool(
 /**
  * get_french_word_details: bundled LeXiK lexicon, Wiktionnaire only as a fallback.
  */
-server.tool(
+tool(
   'get_french_word_details',
   'Get French word details from the bundled LeXiK 1.0 lexicon (local, CC BY-SA 4.0): lemma, part of speech, gender and number, conjugation features, auxiliary and verb group, feminine and plural forms, pronunciation (IPA), syllables, liaison consonant, h aspiré, and Zipf frequency. When the lexicon has no entry, falls back to fr.wiktionary.org (network) for pronunciation, gender, and h aspiré.',
   {
@@ -1052,13 +1096,14 @@ server.tool(
     const note = frenchLexiconAvailable() ? `No entry for "${clean}" in the bundled French lexicon (LeXiK 1.0).` : `French lexicon not available (assets/lexicon/fr-lexik.tsv.gz: ${frenchLexiconError() ?? 'not found'}).`;
     const w = await lookupWiktionaryFr(clean);
     return { content: [{ type: 'text', text: `${note}\n${formatWiktionaryFr(clean, w)}` }], isError: !w.found && !!w.error && w.error !== 'missingtitle' };
-  }
+  },
+  READ_ONLY_NETWORK,
 );
 
 /**
  * validate_french_word: quick local yes/no + suggestions for one word.
  */
-server.tool(
+tool(
   'validate_french_word',
   'Quickly check a single French word locally for correct spelling (Dicollecte "toutes variantes", straight or typographic apostrophe), with suggestions for spelling errors. A word outside the dictionary is not necessarily wrong.',
   {
@@ -1194,9 +1239,9 @@ async function finnishNameCompounds(text: string, protectedTerms?: string[]) {
 /**
  * check_finnish_text: spell-check for Finnish text (Voikko).
  */
-server.tool(
+tool(
   'check_finnish_text',
-  'Spell-check Finnish text locally with Voikko (libvoikko with the voikko-fi dictionary, installed separately and run as an external process). Returns unknown words with suggestions and exact positions. Case endings after a colon (EU:n, USA:ssa, 5:een), abbreviations with a dot (esim.), compounds with a hyphen (linja-auto, 24-vuotias), and apostrophes (vaa\'an) are handled; a hyphenated compound whose parts are all known but that Voikko does not accept as written is listed separately for review. Also reports rule findings: fixed expressions written as one word, spaces before % and units, decimal comma, clock times, calendar capitals, colon before case endings, abbreviation periods, number compounds, and comma before että/jotta/koska, with Kielitoimiston ohjepankki (Kotus) sources, keyword strings of two nouns side by side in the nominative (Pizzeria verkkotilaus; Finnish needs a genitive or a compound: Pizzerian verkkotilaus), and a name left uninflected before a noun (GloriaFood asiakaslista; Finnish needs a hyphen or an inflected name: GloriaFood-asiakaslista), reported as medium-confidence review hints. Grammar findings come from the Voikko grammar checker (a small measured set of error codes: duplicate words, negative verb mismatches, wrong infinitive forms, spacing before punctuation, and similar) and are review hints, not verdicts; the report\'s Grammar line says whether it ran. Mark brand or product names with protected_terms. If Voikko is not installed the tool returns an error that says so.',
+  'Spell-check Finnish text locally with Voikko (libvoikko with the voikko-fi dictionary, installed separately and run as an external process). Returns unknown words with suggestions and exact positions. Case endings after a colon (EU:n, USA:ssa, 5:een), abbreviations with a dot (esim.), compounds with a hyphen (linja-auto, 24-vuotias), and apostrophes (vaa\'an) are handled; a hyphenated compound whose parts are all known but that Voikko does not accept as written is listed separately for review. Also reports rule findings: fixed expressions written as one word, spaces before % and units, decimal comma, clock times, calendar capitals, colon before case endings, abbreviation periods, number compounds, and comma before että/jotta/koska, with Kielitoimiston ohjepankki (Kotus) sources, keyword strings of two nouns side by side in the nominative (Pizzeria verkkotilaus; Finnish needs a genitive or a compound: Pizzerian verkkotilaus), and a name left uninflected before a noun (GloriaFood asiakaslista; Finnish needs a hyphen or an inflected name: GloriaFood-asiakaslista), reported as medium-confidence review hints. Grammar findings come from the Voikko grammar checker (a small measured set of error codes: duplicate words, negative verb mismatches, wrong infinitive forms, spacing before punctuation, and similar) and are review hints, not verdicts; the report\'s Grammar line says whether it ran. Mark brand or product names with protected_terms. If Voikko is not installed the tool returns an error that says so.' + SPELL_LIMITS,
   {
     text: z.string().optional().describe('The Finnish text to check (or pass path)'),
     ...sourceSchema,
@@ -1269,7 +1314,7 @@ server.tool(
 /**
  * validate_finnish_word: quick local yes/no + suggestions for one word.
  */
-server.tool(
+tool(
   'validate_finnish_word',
   'Quickly check a single Finnish word locally with Voikko (installed separately, external process) for correct spelling, with suggestions for spelling errors. A word outside the dictionary is not necessarily wrong. Accepts case endings after a colon (EU:n), hyphenated compounds (linja-auto), and apostrophes (vaa\'an).',
   {
@@ -1297,7 +1342,7 @@ server.tool(
 /**
  * get_finnish_word_details: Voikko morphology, hyphenation, and Zipf frequency.
  */
-server.tool(
+tool(
   'get_finnish_word_details',
   'Get Finnish word details locally from Voikko (installed separately, external process): spelling, hyphenation, and every morphological analysis (base form, word class, case, number, person, mood, tense, participle, possessive suffix, comparison, compound parts), plus Zipf frequency from the bundled OpenSubtitles2018 top-50k table. An unknown word gets suggestions only.',
   {
@@ -1341,9 +1386,9 @@ function fiHitLine(lines: string[], h: B1HitFi): void {
  * check_finnish_b1_text: deterministic plain-language (B1) proxies for Finnish
  * text (Voikko). Same structure and output shape as check_french_b1_text.
  */
-server.tool(
+tool(
   'check_finnish_b1_text',
-  'Check Finnish text for B1-level plain-language proxies: readability (Wiio index, 1968, a long-word index on a school-year scale; long words counted on base forms from Voikko), sentence and paragraph length, passive voice (Voikko morphology; review flags, not verdicts), administrative jargon and wordy phrases with plain Finnish replacements, hidden verbs (suorittaa tarkastus → tarkastaa), filler words, idioms, the passive -ttaessa form (noudettaessa), the loan preposition "per" (2 % per tilaus), third-person references to the reader, stacked second-person possessive suffixes (-si; possessive_stack_min) and redundant "sinun", and sinä/te address-form consistency. Rare-word flags come from a Zipf frequency table (OpenSubtitles2018 top 50k, spoken-language bias); a word is known when either the form or its base form is in the table. Wiio needs a local Voikko (libvoikko and the voikko-fi dictionary, installed separately, external process). These are deterministic proxies, not a validated B1 verdict. Use together with check_finnish_text (spelling) for complete language review.',
+  'Check Finnish text for B1-level plain-language proxies: readability (Wiio index, 1968, a long-word index on a school-year scale; long words counted on base forms from Voikko), sentence and paragraph length, passive voice (Voikko morphology; review flags, not verdicts), administrative jargon and wordy phrases with plain Finnish replacements, hidden verbs (suorittaa tarkastus → tarkastaa), filler words, idioms, the passive -ttaessa form (noudettaessa), the loan preposition "per" (2 % per tilaus), third-person references to the reader, stacked second-person possessive suffixes (-si; possessive_stack_min) and redundant "sinun", and sinä/te address-form consistency. Rare-word flags come from a Zipf frequency table (OpenSubtitles2018 top 50k, spoken-language bias); a word is known when either the form or its base form is in the table. Wiio needs a local Voikko (libvoikko and the voikko-fi dictionary, installed separately, external process). These are deterministic proxies, not a validated B1 verdict. Use together with check_finnish_text (spelling) for complete language review.' + FILE_LIMITS,
   {
     text: z.string().optional().describe('The Finnish text to check (or pass path)'),
     ...sourceSchema,

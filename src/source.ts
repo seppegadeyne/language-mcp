@@ -144,10 +144,12 @@ async function readTextFile(filePath: string): Promise<{ real: string; text: str
   return { real, text, sha256: createHash('sha256').update(bytes).digest('hex') };
 }
 
-export async function resolveInput(args: SourceArgs): Promise<ResolvedInput> {
+/** Second argument: what the caller's tool calls the text and path parameters, for the messages. */
+export async function resolveInput(args: SourceArgs, [textName, pathName] = ['text', 'path']): Promise<ResolvedInput> {
   const hasText = typeof args.text === 'string';
   const hasPath = typeof args.path === 'string';
-  if (hasText === hasPath) throw new InputError('pass exactly one of text or path');
+  if (!hasText && !hasPath) throw new InputError(`no ${textName} and no ${pathName} were passed; pass one of them.`);
+  if (hasText && hasPath) throw new InputError(`both ${textName} and ${pathName} were passed; pass exactly one.`);
   if (hasText && (args.start !== undefined || args.end !== undefined)) {
     throw new InputError('start and end only apply to path');
   }
@@ -188,10 +190,12 @@ export async function resolveInput(args: SourceArgs): Promise<ResolvedInput> {
     };
   }
 
-  if (args.expected_sha256 && args.expected_sha256.toLowerCase() !== resolved.inputSha256) {
-    throw new InputError(
-      `expected_sha256 ${args.expected_sha256.toLowerCase()} does not match input_sha256 ${resolved.inputSha256}; nothing was checked`,
-    );
+  const expected = args.expected_sha256?.toLowerCase();
+  if (expected && expected !== resolved.inputSha256) {
+    const { file } = resolved;
+    throw new InputError(file && expected === file.sha256
+      ? `expected_sha256 ${expected} is the hash of the whole file, but the call asks for range [${file.start}, ${file.end}), which has input_sha256 ${resolved.inputSha256}; pass that hash, or leave out start and end; nothing was checked`
+      : `expected_sha256 ${expected} does not match input_sha256 ${resolved.inputSha256}; nothing was checked`);
   }
   return resolved;
 }

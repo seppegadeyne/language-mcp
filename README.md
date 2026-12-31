@@ -333,7 +333,13 @@ Input: file /abs/cv.md, range [0, 5401) of 5401 code points, 5401 code points ch
 |---|---|
 | `path` | Absolute path of a UTF-8 text file (max 2 MiB; binary and invalid UTF-8 are refused). |
 | `start`, `end` | Optional half-open range `[start, end)` in Unicode code points of the file. |
-| `expected_sha256` | Optional hex SHA-256 the checked text must have. On a mismatch nothing is checked and the tool returns an error. Works with `text` too. |
+| `expected_sha256` | Optional hex SHA-256 the checked text must have. On a mismatch nothing is checked and the tool returns an error with the actual hash. With a range, pass the hash of the range: the error says so when it gets the hash of the whole file. Works with `text` too. |
+
+A call without `text` and `path`, or with both, returns an `Input error:` that says
+which of the two happened. A parameter that a tool does not have is ignored, and the
+report says so: `Ignored parameters: protected_terms (this tool does not have it).`
+The line follows the `Input:` line; a word tool or an error has it at the end. It
+lists at most ten names, never the values.
 
 Hashes cover the exact UTF-8 bytes without normalization, so for a whole file
 `input_sha256` equals `sha256sum <file>`. With a range, finding positions are
@@ -345,7 +351,7 @@ variable that names no folder refuses every path.
 `check_french_translation` reads its source, translation, and glossary files under
 the same rules, without ranges.
 
-Spell checks stop after 20,000 words. When that happens the report starts with
+A normal page fits in one call. Spell checks stop after 20,000 words. When that happens the report starts with
 `INCOMPLETE:` and the tool returns an error, so a partial check never counts as
 full coverage: split the file into ranges instead.
 

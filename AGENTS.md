@@ -159,6 +159,13 @@ Guidelines for AI agents (Hermes, etc.) working in this repository.
   the checked text. Do not mix the two units.
 - `LANGUAGE_MCP_ROOTS` optionally restricts readable folders. Keep the file
   limit, binary and UTF-8 refusals; add a test for every new input rule.
+- Register every tool with `tool()` in `src/server.ts`, never with `server.tool` or
+  `server.registerTool`: the SDK drops unknown parameters without a word, and `tool()`
+  adds the `Ignored parameters:` line (names only, cleaned and capped, never values).
+  It must not mutate the handler's result, because some handlers return a constant.
+- Every tool has annotations: `READ_ONLY` by default, `READ_ONLY_NETWORK` only for a
+  tool that can use the network. Every check tool closes its description with
+  `SPELL_LIMITS` or `FILE_LIMITS`; `tests/input-contract.test.ts` checks all of this.
 
 ## French layer (since v0.10.0)
 

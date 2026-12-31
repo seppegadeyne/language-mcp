@@ -45,8 +45,8 @@ same blocks in the same order: block 3 of the source is compared with block 3 of
 translation. Put each heading, paragraph, list item, metadata field, and alt text in
 its own block. A block may span several lines; a term may continue on the next line.
 
-When the block counts differ, the tool returns an error that starts with
-`INCOMPLETE:` on the third line. It still runs the glossary and number checks on the
+When the block counts differ, the tool returns an error with an `INCOMPLETE:` line
+below the `Input:` line. It still runs the glossary and number checks on the
 whole text, but that is not block coverage. Fix the block structure and run it again.
 
 Finding positions are UTF-16 offsets into the translation. A `tr-term-avoid` finding
