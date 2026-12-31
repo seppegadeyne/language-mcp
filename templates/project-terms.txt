@@ -1,0 +1,22 @@
+# Project word list for language-mcp: pass its absolute path as terms_path to
+# check_dutch_text, check_us_english_text, check_french_text, or check_finnish_text.
+#
+# Format: UTF-8, one term per line, up to 2,000 terms of at most 200 characters.
+# Empty lines and lines that start with "#" are skipped. A term is a name, a product,
+# or a title as it is written in the text: case-sensitive, not a pattern. Give the base
+# form only: the tools cover Voltiq's, d'Voltiq, Voltiq-7B, and Finnish case endings.
+#
+# Who may add a word: a person, or a change that a person reviewed. An agent that gets
+# a report about a word may propose the word, but it never adds the word itself to make
+# the report silent. A wrong word on this list hides that error in every text. The tools
+# only read this file; they never write it.
+#
+# The terms below are invented examples; replace them with the terms of your project.
+
+# Names
+Voltiq
+Acme Solar
+
+# Product names
+AcmeFlow
+Voltiq Dakscan

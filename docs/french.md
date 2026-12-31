@@ -34,7 +34,8 @@ Dutch and US English spelling tools follow the same contract). A term is also
 covered after an elided word with a straight or typographic apostrophe (`c d j l m
 n s t qu jusqu lorsqu puisqu quoiqu`: `d'Voltiq`, `l’Voltiq`); `d'Voltqi` is still
 reported. The check does not look at the first letter of the name, so a wrong elision
-before a consonant (`d'Bax`) is not reported.
+before a consonant (`d'Bax`) is not reported. `terms_path` adds the terms of a reviewed
+file, one per line (see the README).
 
 - Words are checked with hunspell `-a`. Agreement, conjugation, and the choice between
   two valid words (a/à, ou/où, et/est) are checked only by the optional Grammalecte lane

@@ -21,7 +21,7 @@
  *   File input cannot contain lone surrogates (the decoder is fatal).
  */
 import { createHash } from 'node:crypto';
-import { promises as fs } from 'node:fs';
+import { constants, promises as fs } from 'node:fs';
 import path from 'node:path';
 import { z } from 'zod';
 
@@ -57,6 +57,7 @@ export interface ResolvedInput {
   summary: string;
   inputSha256: string;
   codePoints: number;
+  /** The path as shown in reports. */
   file?: { path: string; sha256: string; codePoints: number; start: number; end: number };
 }
 
@@ -112,34 +113,47 @@ function inside(child: string, root: string): boolean {
   return rel === '' || (rel !== '..' && !rel.startsWith('..' + path.sep) && !path.isAbsolute(rel));
 }
 
+/** A file name can hold line breaks and control characters: escaped, it cannot fake a report line. */
+const shownPath = (file: string) => file.replace(/[\p{C}\p{Zl}\p{Zp}]/gu, (c) => `\\u{${c.codePointAt(0)!.toString(16)}}`);
+
 async function readTextFile(filePath: string): Promise<{ real: string; text: string; sha256: string }> {
-  if (!path.isAbsolute(filePath)) throw new InputError(`path must be absolute: ${filePath}`);
+  if (!path.isAbsolute(filePath)) throw new InputError(`path must be absolute: ${shownPath(filePath)}`);
   let real: string;
   try {
     real = await fs.realpath(filePath);
   } catch {
-    throw new InputError(`file not found or not readable: ${filePath}`);
+    throw new InputError(`file not found or not readable: ${shownPath(filePath)}`);
   }
   const roots = allowedRoots();
-  if (roots !== null) {
-    const realRoots = await Promise.all(roots.map((r) => fs.realpath(r).catch(() => path.resolve(r))));
-    if (!realRoots.some((r) => inside(real, r))) {
-      throw new InputError(`path is outside the folders allowed by ${ROOTS_ENV}: ${filePath}`);
+  const realRoots = roots && await Promise.all(roots.map((r) => fs.realpath(r).catch(() => path.resolve(r))));
+  const checkRoots = (file: string) => {
+    if (realRoots && !realRoots.some((r) => inside(file, r))) {
+      throw new InputError(`path is outside the folders allowed by ${ROOTS_ENV}: ${shownPath(filePath)}`);
     }
-  }
+  };
+  checkRoots(real);
   const stat = await fs.stat(real);
-  if (!stat.isFile()) throw new InputError(`not a regular file: ${filePath}`);
+  if (!stat.isFile()) throw new InputError(`not a regular file: ${shownPath(filePath)}`);
   const tooLarge = `file is larger than ${MAX_FILE_BYTES} bytes; split it into smaller files or pass text`;
   if (stat.size > MAX_FILE_BYTES) throw new InputError(tooLarge);
-  const bytes = await fs.readFile(real);
+  // A link can change between the check and the read, so check the file that is open.
+  const handle = await fs.open(real, constants.O_RDONLY | constants.O_NONBLOCK);
+  let bytes: Buffer;
+  try {
+    if (realRoots) checkRoots(await fs.readlink(`/proc/self/fd/${handle.fd}`).catch(() => fs.realpath(real)));
+    if (!(await handle.stat()).isFile()) throw new InputError(`not a regular file: ${shownPath(filePath)}`);
+    bytes = await handle.readFile();
+  } finally {
+    await handle.close();
+  }
   // stat.size can lie (pseudo-files report 0, a file can grow): check what was read.
   if (bytes.length > MAX_FILE_BYTES) throw new InputError(tooLarge);
-  if (bytes.includes(0)) throw new InputError(`file looks binary (contains NUL bytes): ${filePath}`);
+  if (bytes.includes(0)) throw new InputError(`file looks binary (contains NUL bytes): ${shownPath(filePath)}`);
   let text: string;
   try {
     text = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes);
   } catch {
-    throw new InputError(`file is not valid UTF-8: ${filePath}`);
+    throw new InputError(`file is not valid UTF-8: ${shownPath(filePath)}`);
   }
   return { real, text, sha256: createHash('sha256').update(bytes).digest('hex') };
 }
@@ -183,8 +197,8 @@ export async function resolveInput(args: SourceArgs, [textName, pathName] = ['te
       text,
       inputSha256,
       codePoints,
-      file: { path: file.real, sha256: file.sha256, codePoints: total, start, end },
-      summary: `Input: file ${file.real}, range [${start}, ${end}) of ${total} code points, `
+      file: { path: shownPath(file.real), sha256: file.sha256, codePoints: total, start, end },
+      summary: `Input: file ${shownPath(file.real)}, range [${start}, ${end}) of ${total} code points, `
         + `${codePoints} code points checked, input_sha256 ${inputSha256}, file_sha256 ${file.sha256}`
         + (start > 0 ? ' (positions below are relative to the range start)' : ''),
     };

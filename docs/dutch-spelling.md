@@ -207,6 +207,20 @@ and the dictionary check does not report the words inside an occurrence (the
 report says how many words were skipped). The same words elsewhere in the text
 are still checked, so a term is not a general whitelist.
 
+`terms_path` reads more terms (up to 2,000) from a reviewed file, one per line; they
+work in the same way (see the README for the format and for who may add a word).
+`check_dutch_text` sorts the terms of that file like the unknown words of a text. When
+one would land under `Check first`, the report says so, with at most ten terms:
+`Check these terms in the file: kapott → kapot.` It is a warning only, and the term
+still counts. Limits:
+
+- Only terms that are one plain word are judged; a term with a space, a digit, or
+  another sign is not, and a term with a capital mostly reads as a name.
+- Similar words are looked up for the first 48 unknown lowercase terms, because the
+  lookup is slow; the line says so when the file has more.
+- The line shows words from the file. An agent that can pass `terms_path` can already
+  read the same file with `path`, so `LANGUAGE_MCP_ROOTS` is the limit for both.
+
 The dictionary check also covers these forms of a term (the rule layer is
 unchanged):
 

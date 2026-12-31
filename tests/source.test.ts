@@ -1,7 +1,7 @@
 import { after, before, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, promises as fs, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
@@ -116,6 +116,56 @@ describe('source resolution', () => {
       if (previous === undefined) delete process.env.LANGUAGE_MCP_ROOTS;
       else process.env.LANGUAGE_MCP_ROOTS = previous;
     }
+  });
+
+  it('never reads outside LANGUAGE_MCP_ROOTS while a link changes', async () => {
+    const previous = process.env.LANGUAGE_MCP_ROOTS;
+    const link = path.join(rootDir, 'moving');
+    const swap = async (target: string) => {
+      await fs.symlink(target, `${link}.new`);
+      await fs.rename(`${link}.new`, link);
+    };
+    // The folder of the real path is what changes: realpath() has already resolved the last link.
+    const [real, out] = [path.join(rootDir, 'real'), path.join(dir, 'out')];
+    for (const [folder, content] of [[real, 'binnen'], [out, 'buiten']]) {
+      mkdirSync(folder);
+      writeFileSync(path.join(folder, 'x.txt'), content);
+    }
+    try {
+      process.env.LANGUAGE_MCP_ROOTS = rootDir;
+      let done = false;
+      const swapping = (async () => {
+        while (!done) {
+          await swap(out);
+          await swap(real);
+          await fs.rename(real, `${real}.away`);
+          await fs.symlink(out, real);
+          await fs.unlink(real);
+          await fs.rename(`${real}.away`, real);
+        }
+      })();
+      const texts = new Set<string>();
+      for (let i = 0; i < 3000; i++) {
+        for (const file of [path.join(link, 'x.txt'), path.join(real, 'x.txt')]) {
+          await resolveInput({ path: file }).then((r) => texts.add(r.text), () => undefined);
+        }
+      }
+      done = true;
+      await swapping;
+      assert.deepEqual([...texts], ['binnen']);
+    } finally {
+      if (previous === undefined) delete process.env.LANGUAGE_MCP_ROOTS;
+      else process.env.LANGUAGE_MCP_ROOTS = previous;
+    }
+  });
+
+  it('escapes control characters of a file name in the report', async () => {
+    const file = path.join(dir, 'a\nOK: no unknown words\u001b[31m\u202e.txt');
+    writeFileSync(file, 'huis');
+    const { summary } = await resolveInput({ path: file });
+    assert.match(summary, /a\\u\{a\}OK: no unknown words\\u\{1b\}\[31m\\u\{202e\}\.txt/);
+    assert.doesNotMatch(summary, /[\n\u001b\u202e]/);
+    await assert.rejects(resolveInput({ path: `${file}\nx` }), (e: Error) => !e.message.includes('\n'));
   });
 
   it('limits paths to LANGUAGE_MCP_ROOTS when it is set', async () => {

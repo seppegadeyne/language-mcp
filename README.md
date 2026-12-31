@@ -77,6 +77,42 @@ This is a small, local spelling layer, not a general grammar checker. See the
 [rule catalog, exceptions, limits, and attribution](docs/dutch-spelling.md).
 B1 readability remains a separate check.
 
+### A project word list: `terms_path`
+
+The four spelling tools (`check_dutch_text`, `check_us_english_text`,
+`check_french_text`, `check_finnish_text`) also take `terms_path`: the absolute path
+of a UTF-8 text file with one term per line. The terms add to `protected_terms` and
+work in exactly the same way, so an agent does not have to retype the names of a
+project in every call.
+
+For Dutch, the report names terms in the file that look like errors. It judges only
+terms that are one plain word, and compares only lowercase ones with similar words, so
+a wrong capitalized term or phrase gets no warning. Terms that overlap in millions of
+places (such as `.`, `..`, and `...` in a text full of periods) give an input error.
+
+```json
+{ "path": "/abs/site/page.md", "terms_path": "/abs/site/project-terms.txt" }
+```
+
+```text
+# Names (lines that start with # are comments)
+Voltiq
+Acme Solar
+```
+
+The report names the file, its hash, and the number of terms:
+`Terms: file /abs/site/project-terms.txt, 2 terms, sha256 9f2c…`. The line
+`… words skipped inside protected terms.` counts both sources together. A file has at
+most 2,000 terms of at most 200 characters. When the file is missing, too long, not
+UTF-8, or outside `LANGUAGE_MCP_ROOTS`, the tool returns an `Input error:` and checks
+nothing; the error names a line number at most, never the content of the file.
+
+**Who may add a word:** a person, or a change that a person reviewed. An agent may
+propose a word, but it never adds one to silence a report: a wrong word on the list
+hides that error in every text. The tools only read the file. `check_dutch_text` warns
+when a term itself looks like an error (`Check these terms in the file: kapott →
+kapot.`). Start from [templates/project-terms.txt](templates/project-terms.txt).
+
 ## B1 simplicity checks
 
 Both B1 tools report deterministic proxies with the same structure: a

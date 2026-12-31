@@ -83,7 +83,8 @@ Parameters: `text` or `path` (+ `start`/`end` code-point range,
 names or titles; horizontal whitespace may vary; up to 100; words fully inside
 an occurrence are not reported and the skipped count is shown; a protected term
 that is one part of a hyphenated compound, such as `GloriaFood-vaihtoehto`, is not
-reported either, while the other parts are still checked), and `grammar`
+reported either, while the other parts are still checked), optional `terms_path` (a
+reviewed file with more terms, one per line; see the README), and `grammar`
 (`auto` default, or `off`).
 
 The spell check also covers a term with one of these case endings: genitive,

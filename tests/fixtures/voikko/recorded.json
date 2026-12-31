@@ -256,6 +256,11 @@
         ]
       ]
     },
+    "Fetch": {
+      "c": false,
+      "s": [],
+      "a": []
+    },
     "Finna": {
       "c": false,
       "s": [
@@ -956,6 +961,21 @@
           "SIJAMUOTO=nimento",
           "STRUCTURE==pp",
           "WORDBASES=+me(me)"
+        ]
+      ]
+    },
+    "Menu": {
+      "c": true,
+      "s": [],
+      "a": [
+        [
+          "BASEFORM=menu",
+          "CLASS=nimisana",
+          "FSTOUTPUT=[Ln][Xp]menu[X]menu[Sn][Ny]",
+          "NUMBER=singular",
+          "SIJAMUOTO=nimento",
+          "STRUCTURE==pppp",
+          "WORDBASES=+menu(menu)"
         ]
       ]
     },
@@ -1801,6 +1821,11 @@
       "a": []
     },
     "Voltiqin-asiakas.": {
+      "c": false,
+      "s": [],
+      "a": []
+    },
+    "Voltiqin.": {
       "c": false,
       "s": [],
       "a": []
@@ -3124,6 +3149,11 @@
           "WORDBASES=+avain(avain)"
         ]
       ]
+    },
+    "avain.": {
+      "c": true,
+      "s": [],
+      "a": []
     },
     "avautuu": {
       "c": true,
@@ -19059,6 +19089,13 @@
       "[code=6, level=0, descr=\"\", stpos=9, len=8, suggs={\"veikkaus\"}] (Consider changing first letter to lower case.)",
       "[code=6, level=0, descr=\"\", stpos=18, len=2, suggs={\"oy\"}] (Consider changing first letter to lower case.)",
       "[code=8, level=0, descr=\"\", stpos=27, len=11, suggs={\"kirja\"}] (Remove duplicate word.)"
+    ],
+    "Tässä on Voltiqin.            avain. Tässä on Voltqi.": [
+      "[code=2, level=0, descr=\"\", stpos=18, len=12, suggs={\" \"}] (Remove extra space.)",
+      "[code=7, level=0, descr=\"\", stpos=30, len=5, suggs={\"Avain\"}] (Change first letter to upper case.)"
+    ],
+    "Tässä on Voltiqin. Fetch Menu avain. Tässä on Voltqi.": [
+      "[code=6, level=0, descr=\"\", stpos=25, len=4, suggs={\"menu\"}] (Consider changing first letter to lower case.)"
     ],
     "Tässä on Voltiqin. Tässä on Voltiqia. Tässä on Voltiqita. Tässä on Voltiqissa. Tässä on Voltiqista. Tässä on Voltiqilla. Tässä on Voltiqilta. Tässä on Voltiqille. Tässä on Voltiqina. Tässä on Voltiqiksi. Tässä on Voltiqiin. Tässä on Acmen. Tässä on Acmea. Tässä on Acmeta. Tässä on Acmessa. Tässä on Acmesta. Tässä on Acmella. Tässä on Acmelta. Tässä on Acmelle. Tässä on Acmena. Tässä on Acmeksi. Tässä on Acmeen. Tässä on Höylän. Tässä on Höylää. Tässä on Höylätä. Tässä on Höylässä. Tässä on Höylästä. Tässä on Höylällä. Tässä on Höylältä. Tässä on Höylänä. Tässä on Voltiqinkin. Tässä on Voltiqiakaan. Tässä on Acmeakään. Tässä on Voltiqillako. Tässä on Acmessakö. Tässä on Voltiqinhan. Tässä on Höylänhän. Tässä on Acmellepa. Tässä on Höylällepä. Tässä on        Plusin. Tässä on       :in. Tässä on     :n. Tässä on Voltiqin-asiakas.": [
       "[code=6, level=0, descr=\"\", stpos=424, len=6, suggs={\"höylän\"}] (Consider changing first letter to lower case.)",

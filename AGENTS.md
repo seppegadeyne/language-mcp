@@ -137,6 +137,14 @@ Guidelines for AI agents (Hermes, etc.) working in this repository.
   hyphenated compounds with a dictionary word or digit code (Dutch and English),
   and a closed list of Finnish case endings. Rule layers do not use these forms.
   It is not a general whitelist: add a form only with a must-still-report test.
+- `terms_path` (`src/terms.ts`) is a reviewed word list from a file: `withInput` adds its
+  terms to `protected_terms`, so never give it a second meaning or a second reader
+  (`resolveInput` only). A bad file fails closed, and an error never shows its content.
+  The server never writes the file. Never add a word to a project's list to silence a
+  report: propose it to a person.
+- `scanTerms` finds all terms in one walk. `tests/terms.test.ts` compares it with the
+  old loop per term (`tests/helpers/term-loops.ts`). In the rule layers an earlier term
+  hides its text from a later one: the order of the list counts.
 - An unknown word is never called wrong (`UNKNOWN_WORDS_HEADING`, `notInDictionary`
   in `src/server.ts`; same wording in every language). Each spelling report has one
   `Not checked:` line. When a rule covers a class on it, shorten the line and move
@@ -162,7 +170,9 @@ Guidelines for AI agents (Hermes, etc.) working in this repository.
 - Ranges are Unicode code points; finding positions stay UTF-16 offsets into
   the checked text. Do not mix the two units.
 - `LANGUAGE_MCP_ROOTS` optionally restricts readable folders. Keep the file
-  limit, binary and UTF-8 refusals; add a test for every new input rule.
+  limit, binary and UTF-8 refusals; add a test for every new input rule. The roots
+  are checked again on the open file handle, because a link can change in between.
+  Show a path only through `shownPath`. `scanTerms` stops at a fixed amount of work.
 - Register every tool with `tool()` in `src/server.ts`, never with `server.tool` or
   `server.registerTool`: the SDK drops unknown parameters without a word, and `tool()`
   adds the `Ignored parameters:` line (names only, cleaned and capped, never values).

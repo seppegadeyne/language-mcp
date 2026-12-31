@@ -17,6 +17,7 @@
  */
 import { protectText } from './dutch-spelling.js';
 import type { FinnishSpellingIssue } from './finnish-spelling.js';
+import { scanTerms } from './terms.js';
 import { NAME_CLASSES, type VoikkoWord } from './voikko.js';
 
 export const NAME_COMPOUND_RULE: Pick<FinnishSpellingIssue, 'ruleId' | 'explanation' | 'confidence' | 'source'> = {
@@ -48,8 +49,8 @@ export interface NameCandidate {
 const RUN = /[\p{L}\p{M}\p{N}\u00AD'’_-]+/gu;
 const LETTERS = /^\p{L}+$/u;
 const GAP = /^[ \t\u00a0]+$/;
-const SPACE = '[ \\t\\u00a0]+';
-const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const NAME_START = /(?<![\p{L}\p{N}_-])/uy;
+const NAME_END = /(?![\p{L}\p{N}_-])/uy;
 
 /** The word at `index` begins the text, a line, or a sentence (after . ! ? or :). */
 function sentenceStart(t: string, index: number): boolean {
@@ -98,20 +99,34 @@ export function nameCandidates(text: string, protectedTerms: string[] = []): Nam
     return { noun: b.word.normalize('NFC'), nounIndex: b.index, next };
   };
   // Protected terms first: a multi-word term is one name (Fetch Menu avain).
-  for (const term of protectedTerms) {
-    const words = term.trim().split(/[ \t\u00a0]+/);
-    if (!words[0] || !/^\p{Lu}/u.test(words[0])) continue;
-    const re = new RegExp(`(?<![\\p{L}\\p{N}_-])${words.map(escapeRe).join(SPACE)}(?![\\p{L}\\p{N}_-])`, 'gu');
-    for (const m of t.matchAll(re)) {
-      const startRun = byIndex.get(m.index);
-      if (startRun === undefined) continue;
-      const lastRun = startRun + words.length - 1;
-      if (runs[lastRun]?.end !== m.index + m[0].length) continue;
-      for (let k = startRun; k <= lastRun; k++) taken.add(k);
-      const f = follow(lastRun);
-      if (f) out.push({ name: text.slice(m.index, m.index + m[0].length), nameIndex: m.index, protectedTerm: true, inflectedTerm: inflectedTerm(words[words.length - 1]), ...f });
-    }
+  const names = protectedTerms.map((term) => term.trim()).filter((term) => /^\p{Lu}/u.test(term));
+  const found: Array<{ id: number; index: number; end: number }> = [];
+  const last: number[] = [];
+  scanTerms(t, names, ' \t\u00a0', (id, index, end) => {
+    NAME_END.lastIndex = end;
+    if (index < (last[id] ?? 0) || !NAME_END.test(t)) return;
+    last[id] = end;
+    found.push({ id, index, end });
+  }, (index) => {
+    NAME_START.lastIndex = index;
+    return NAME_START.test(t);
+  });
+  for (const m of found.sort((x, y) => x.id - y.id)) {
+    const words = names[m.id].split(/[ \t\u00a0]+/);
+    const startRun = byIndex.get(m.index);
+    if (startRun === undefined) continue;
+    const lastRun = startRun + words.length - 1;
+    if (runs[lastRun]?.end !== m.end) continue;
+    for (let k = startRun; k <= lastRun; k++) taken.add(k);
+    const f = follow(lastRun);
+    if (f) out.push({ name: text.slice(m.index, m.end), nameIndex: m.index, protectedTerm: true, inflectedTerm: inflectedTerm(words[words.length - 1]), ...f });
   }
+  const terms = new Set(protectedTerms);
+  const longest = protectedTerms.reduce((n, term) => Math.max(n, term.length), 0);
+  const startsWithTerm = (word: string) => {
+    for (let n = Math.min(longest, word.length - 1); n >= 0; n--) if (terms.has(word.slice(0, n))) return true;
+    return false;
+  };
   for (let i = 0; i < runs.length; i++) {
     if (taken.has(i) || taken.has(i + 1)) continue;
     const a = runs[i];
@@ -121,7 +136,7 @@ export function nameCandidates(text: string, protectedTerms: string[] = []): Nam
     // A capital that only starts a sentence (Lataa GloriaFood asiakaslista) does not count.
     if (prev && GAP.test(t.slice(prev.end, a.index)) && /^\p{Lu}/u.test(prev.word) && !sentenceStart(t, prev.index)) continue;
     // An inflected form of a protected term (GloriaFoodin) or of a camel-case name.
-    if (protectedTerms.some((term) => a.word.length > term.length && a.word.startsWith(term))) continue;
+    if (startsWithTerm(a.word)) continue;
     if (isCamelName(a.word) && looksInflected(a.word)) continue;
     const f = follow(i);
     if (f) out.push({ name: a.word.normalize('NFC'), nameIndex: a.index, protectedTerm: false, ...f });

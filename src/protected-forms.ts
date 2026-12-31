@@ -4,6 +4,7 @@
  * case ending, hyphenated compound). The rule layers do not use this.
  */
 import { hunspellRejected } from './hunspell.js';
+import { scanTerms } from './terms.js';
 
 export type SpellLang = 'nl' | 'en_US' | 'fr' | 'fi';
 type Span = [number, number];
@@ -16,43 +17,53 @@ const FI_CLITICS = '(?:kin|kaan|kään|ko|kö|han|hän|pa|pä)?';
 const WORD_CHAR = /[\p{L}\p{M}\p{N}\u00AD'’-]/u;
 
 /** The ending that may follow this occurrence, or null when the language has none. */
-function suffixRe(term: string, lang: SpellLang): RegExp | null {
+function suffixSource(term: string, lang: SpellLang): string | null {
   const last = term.slice(-1).toLowerCase();
   if (lang === 'nl') {
     // Nora's and Sony's need the apostrophe; Voltiqs and Sydneys do not take one; Bax' has no s.
     const bare = /[sxz]$/i.test(term) ? "|['’]" : /(?:[aiou]|[^aeiou]y)$/i.test(term) ? '' : '|s';
-    return new RegExp(`(?:['’]s${bare})${END}`, 'uy');
+    return `(?:['’]s${bare})${END}`;
   }
-  if (lang === 'en_US') return new RegExp(`(?:['’]s${last === 's' ? "|['’]" : ''})${END}`, 'uy');
+  if (lang === 'en_US') return `(?:['’]s${last === 's' ? "|['’]" : ''})${END}`;
   if (lang !== 'fi') return null;
   // The illative lengthens the last vowel (Acmeen); a consonant takes a linking i (Voltiqin).
   const colon = `:(?:${FI_CASES})`;
   // Letter-by-letter acronyms need the colon (EU:n, not EUn); one read as a word may go without (IKEAn).
   const spelled = /^[\p{Lu}\p{N}]+$/u.test(term) && !(term.length >= 4 && /[AEIOUYÄÖ]/.test(term));
   const bare = /[aeiouyäöåé]/.test(last) ? `(?:${last}n|${FI_CASES})` : `i(?:in|${FI_CASES})`;
-  return new RegExp(`(?:${colon}${spelled ? '' : `|${bare}`})${FI_CLITICS}${END}`, 'uy');
+  return `(?:${colon}${spelled ? '' : `|${bare}`})${FI_CLITICS}${END}`;
 }
 
-function occurrences(text: string, terms: string[], lang: SpellLang): Span[] {
+/** Every occurrence of every term with its ending, in text order. */
+export function occurrences(text: string, terms: string[], lang: SpellLang): Span[] {
   const spans: Span[] = [];
-  for (const term of terms) {
-    const source = term.trim().split(/[ \t\u00a0\u202f]+/).map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('[ \\t\\u00a0\\u202f]+');
-    if (!source) continue;
-    const suffix = suffixRe(term.trim(), lang);
-    for (const m of text.matchAll(new RegExp(source, 'g'))) {
-      let start = m.index ?? 0;
-      let end = start + m[0].length;
-      if (suffix) {
-        suffix.lastIndex = end;
-        if (suffix.test(text)) end = suffix.lastIndex;
-      }
-      if (lang === 'fr') start -= FR_ELISION.exec(text.slice(Math.max(0, start - 9), start))?.[0].length ?? 0;
-      // A name in single quotes: the tokenizer keeps the closing quote on the word.
-      if (/(?<![\p{L}\p{N}])['‘]$/u.test(text.slice(Math.max(0, start - 2), start))
-        && /^['’](?![\p{L}\p{N}])/u.test(text.slice(end, end + 2))) end++;
-      spans.push([start, end]);
+  const last: number[] = [];
+  const suffixes: Array<RegExp | null> = [];
+  // Many terms share an ending rule, and compiling one per term costs more than the scan.
+  const compiled = new Map<string, RegExp>();
+  const suffixOf = (term: string): RegExp | null => {
+    const source = suffixSource(term, lang);
+    if (source === null) return null;
+    let re = compiled.get(source);
+    if (!re) compiled.set(source, re = new RegExp(source, 'uy'));
+    return re;
+  };
+  scanTerms(text, terms, ' \t\u00a0\u202f', (id, index, stop) => {
+    if (index < (last[id] ?? 0)) return; // one term never overlaps itself
+    last[id] = stop;
+    let start = index;
+    let end = stop;
+    const suffix = suffixes[id] ??= suffixOf(terms[id].trim());
+    if (suffix) {
+      suffix.lastIndex = end;
+      if (suffix.test(text)) end = suffix.lastIndex;
     }
-  }
+    if (lang === 'fr') start -= FR_ELISION.exec(text.slice(Math.max(0, start - 9), start))?.[0].length ?? 0;
+    // A name in single quotes: the tokenizer keeps the closing quote on the word.
+    if (/(?<![\p{L}\p{N}])['‘]$/u.test(text.slice(Math.max(0, start - 2), start))
+      && /^['’](?![\p{L}\p{N}])/u.test(text.slice(end, end + 2))) end++;
+    spans.push([start, end]);
+  });
   return spans.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
 }
 
@@ -113,7 +124,7 @@ export async function protectedForms(text: string, terms: string[], lang: SpellL
 }
 
 /** True when [start, end) lies fully inside one of the sorted spans. */
-function covers(spans: Span[]): (start: number, end: number) => boolean {
+export function covers(spans: Span[]): (start: number, end: number) => boolean {
   // reach[i]: the furthest end among the spans that start at or before span i.
   const reach: number[] = [];
   for (const [, end] of spans) reach.push(Math.max(end, reach[reach.length - 1] ?? 0));

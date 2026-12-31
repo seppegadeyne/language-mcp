@@ -6,10 +6,10 @@ import { MolexClient } from './molex.js';
 import { extractWords, scanWords, MAX_SPELL_WORDS, type Token } from './tokenize.js';
 import { findBritticisms, isCentreInName } from './britticisms.js';
 import { acceptedEnglish } from './english-words.js';
-import { protectedForms, type SpellLang } from './protected-forms.js';
+import { covers, protectedForms, type SpellLang } from './protected-forms.js';
 import { findDutchSpellingIssues } from './dutch-spelling.js';
 import { reviewDutchWord, reviewDutchWords } from './dutch-accept.js';
-import { lineStartWords, triageDutch, triageLines } from './dutch-triage.js';
+import { lineStartWords, termWarning, triageDutch, triageLines } from './dutch-triage.js';
 import { analyzeProse, wordTokens } from './prose.js';
 import { bandTarget, computeReadability, fleschDoumaBand, fleschReadingEaseBand, wiioBand } from './readability.js';
 import { findB1Hits, findNominalizations, analyzeVoice } from './b1rules.js';
@@ -36,12 +36,13 @@ import { findPassiveTemporalFi, findPerFi, analyzePossessiveStackFi, POSSESSIVE_
 import { baseFormOf, baseFormsOf, writtenFormsWithoutAnalysis, findLongCompoundsFi, findNominalizationsFi } from './b1morph-fi.js';
 import { findB1RuleHitsFi, type B1HitFi } from './b1rules-fi.js';
 import { InputError, inputErrorResult, MAX_FILE_BYTES, resolveInput, sourceSchema, type ResolvedInput, type SourceArgs } from './source.js';
+import { loadTerms, MAX_FILE_TERMS, MAX_TERM_LENGTH } from './terms.js';
 import { checkTranslation, GlossaryError, parseGlossary, type GlossaryEntry } from './translation.js';
 
 const molex = new MolexClient();
 
 const server = new McpServer(
-  { name: 'language-mcp', version: '0.20.0' },
+  { name: 'language-mcp', version: '0.21.0' },
   { capabilities: { tools: {} } }
 );
 
@@ -53,7 +54,10 @@ const notInDictionary = (word: string, suggestions: string[]) =>
   `"${word}" is not in the dictionary. That is not proof of an error: names, compounds, and new words are often missing. Closest known words: ${suggestions.length ? suggestions.join(', ') : '(none)'}.`;
 
 /** Shared by the four spelling tools: same contract in every language. */
-const PROTECTED_TERMS_SCHEMA = z.array(z.string().min(1).max(200)).max(100).optional();
+const PROTECTED_TERMS_SCHEMA = z.array(z.string().min(1).max(MAX_TERM_LENGTH)).max(100).optional();
+const TERMS_PATH_SCHEMA = z.string().min(1).optional().describe(
+  `Absolute path of a reviewed UTF-8 word list for the project: one term per line, "#" starts a comment line, up to ${MAX_FILE_TERMS.toLocaleString('en-US')} terms. The terms add to protected_terms and work the same way. Only a person or a reviewed change adds a word; never add one to silence a report.`,
+);
 
 const READ_ONLY = {
   readOnlyHint: true,
@@ -115,6 +119,7 @@ tool(
     text: z.string().optional().describe('The English text to check (or pass path)'),
     ...sourceSchema,
     protected_terms: PROTECTED_TERMS_SCHEMA.describe('Case-sensitive names or titles (up to 100; horizontal whitespace may vary). Words and British forms inside an occurrence are not reported, also with \'s. In a hyphenated compound with a known word or code only British forms next to the name are.'),
+    terms_path: TERMS_PATH_SCHEMA,
   },
   withInput(async ({ text, protected_terms }) => {
     const { tokens, truncatedAt, protectedSkipped, isName } = await spellTokens(text, protected_terms, 'en_US');
@@ -172,8 +177,10 @@ tool(
     ...sourceSchema,
     context: z.string().optional().describe('Optional label, e.g. "cover letter Acme"'),
     protected_terms: PROTECTED_TERMS_SCHEMA.describe('Case-sensitive names or titles (up to 100; horizontal whitespace may vary). Words inside an occurrence are not reported as unknown and the rule layer skips it. The spell check also covers possessives (\'s, -s) and hyphenated compounds with a known word or code. Other occurrences of the same words are still checked.'),
+    terms_path: TERMS_PATH_SCHEMA,
   },
-  withInput(async ({ text, protected_terms }) => {
+  withInput(async ({ text, protected_terms, file_terms }) => {
+    const warning = file_terms ? termWarning(file_terms) : null;
     const spelled = await spellTokens(text, protected_terms, 'nl');
     const { truncatedAt, protectedSkipped } = spelled;
     const { tokens, unknown } = await reviewDutchWords(text, spelled.tokens);
@@ -190,6 +197,8 @@ tool(
       'Not checked: verb endings, agreement, missing or doubled words, most separated compounds.',
     ];
     if (protectedSkipped > 0) lines.push(`${protectedSkipped} words skipped inside protected terms.`);
+    const termLine = await warning;
+    if (termLine) lines.push(termLine);
     if (flagged.length === 0) {
       lines.push(rules.length === 0
         ? 'OK: no unknown words or selected rule findings found.'
@@ -513,6 +522,7 @@ tool(
     ...sourceSchema,
     context: z.string().optional().describe('Optional label, e.g. "page À propos"'),
     protected_terms: PROTECTED_TERMS_SCHEMA.describe('Case-sensitive names or titles (up to 100; horizontal whitespace may vary). Words inside an occurrence, also after an elision (d\'Acme), are not reported as unknown; the rule layer skips the occurrence.'),
+    terms_path: TERMS_PATH_SCHEMA,
     grammar: z.enum(['auto', 'off']).optional().describe('Grammar findings from a locally installed Grammalecte (GPL-3.0, run as a separate process; found via LANGUAGE_MCP_GRAMMALECTE_DIR or ~/.local/share/grammalecte/<version>): "auto" (default; used when installed, otherwise the report says it is not available) or "off"'),
     punctuation_spacing: z.enum(['auto', 'france', 'quebec', 'off']).optional().describe('Spacing before : ; ! ? and inside « »: "auto" (default; follows the text\'s own convention and reports only glued marks, guillemets included, in a text that mostly spaces them), "france" (France/Belgium norm: a non-breaking space before all four signs), "quebec" (OQLF: only before the colon), or "off"'),
   },
@@ -715,26 +725,44 @@ const MULTI_WORD: CheckResult = {
 };
 const EMPTY_WORD: CheckResult = { content: [{ type: 'text', text: 'Input error: word is empty or has no letters; pass a single word.' }], isError: true };
 
+/** Name the parameter that an input error is about. */
+const labeled = <T>(label: string, input: Promise<T>) => input.catch((e): never => {
+  throw new InputError(`${label}: ${(e as Error).message}`);
+});
+
 /**
  * Resolve text/path (+ range, expected hash) before a check runs, then add one
  * provenance line (input_sha256, code points, file and range) after the
- * report's header line.
+ * report's header line. The terms of terms_path join protected_terms here, so
+ * every check sees one list.
  */
-function withInput<A extends SourceArgs>(
-  check: (args: A & { text: string }) => Promise<CheckResult>,
+function withInput<A extends SourceArgs & { protected_terms?: string[]; terms_path?: string }>(
+  check: (args: A & { text: string; file_terms?: string[] }) => Promise<CheckResult>,
 ): (args: A) => Promise<CheckResult> {
   return async (args: A) => {
-    let input;
+    let input: ResolvedInput;
+    let list: Awaited<ReturnType<typeof loadTerms>> | undefined;
     try {
       input = await resolveInput(args);
+      if (args.terms_path !== undefined) list = await labeled('terms_path', loadTerms(args.terms_path));
     } catch (e) {
       return inputErrorResult(e);
     }
-    const result = await check({ ...args, text: input.text });
+    let result: CheckResult;
+    try {
+      result = await check({
+        ...args,
+        text: input.text,
+        ...(list && { protected_terms: [...(args.protected_terms ?? []), ...list.terms], file_terms: list.terms }),
+      });
+    } catch (e) {
+      if (e instanceof InputError) return inputErrorResult(e); // too much work for the terms
+      throw e;
+    }
     const first = result.content[0];
     if (first && first.type === 'text' && !/^(?:B1 check failed|French dictionary not found|Finnish spell check (?:unavailable|failed))/.test(first.text)) {
       const lines = first.text.split('\n');
-      lines.splice(1, 0, input.summary);
+      lines.splice(1, 0, input.summary, ...(list ? [list.summary] : []));
       first.text = lines.join('\n');
     }
     return result;
@@ -905,9 +933,6 @@ tool(
     glossary_path: z.string().min(1).optional().describe('Absolute path of a UTF-8 TSV glossary: columns source, target, avoid, note; variants inside a cell are separated by "|"; lines starting with "#" are comments. Without it only numbers and sentence counts are compared.'),
   },
   async ({ source_text, source_path, text, path, expected_sha256, glossary_path }) => {
-    const labeled = (label: string, input: Promise<ResolvedInput>) => input.catch((e) => {
-      throw new InputError(`${label}: ${(e as Error).message}`);
-    });
     let input: ResolvedInput;
     let source: ResolvedInput;
     let glossaryFile: ResolvedInput | null;
@@ -1151,7 +1176,7 @@ export function plannedSuggestions(forms: string[]) {
 
 /** Unknown words and hyphenated compounds to review, from Voikko's answers for the tokens. */
 async function finnishFindings(tokens: Token[], text: string, covered: Array<[number, number]> = []) {
-  const inCovered = (start: number, end: number) => covered.some(([a, b]) => start >= a && end <= b);
+  const inCovered = covers([...covered].sort((a, b) => a[0] - b[0]));
   // Voikko accepts `esim.` and rejects `esim`: send the dot when the text has one right after the word.
   const sentOf = (t: Token) => t.clean + (text[t.index + t.word.length] === '.' && t.word === t.clean ? '.' : '');
   const results = await voikkoWords(tokens.map(sentOf), { suggestions: false });
@@ -1247,6 +1272,7 @@ tool(
     ...sourceSchema,
     context: z.string().optional().describe('Optional label, e.g. "etusivu"'),
     protected_terms: PROTECTED_TERMS_SCHEMA.describe('Case-sensitive names or titles (up to 100; horizontal whitespace may vary). Words inside an occurrence, also with a case ending (Acmella), are not reported as unknown; grammar findings on the term are skipped.'),
+    terms_path: TERMS_PATH_SCHEMA,
     grammar: z.enum(['auto', 'off']).optional().describe('Grammar findings from the Voikko grammar checker: "auto" (default) or "off"'),
   },
   withInput(async ({ text, context, protected_terms, grammar = 'auto' }) => {

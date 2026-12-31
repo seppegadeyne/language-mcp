@@ -1,4 +1,5 @@
 import { BOUND, GEO, MATERIALS, NOUN_PAIRS, NUMBER_TAILS, materialAndGeoForms, nounPairs } from './dutch-compounds.js';
+import { scanTerms } from './terms.js';
 import { BARE_DOMAIN_RE, EMAIL_RE } from './tokenize.js';
 
 /** Selected spelling rules, not a grammar checker or an automatic rewrite. */
@@ -220,11 +221,49 @@ export function protectText(text: string, terms: string[], maskQuotes = true): s
     t = t.replace(/(?<![\p{L}\p{N}])'(?![stn][ \t\u00a0])[^'\n]+'(?![\p{L}\p{N}])/gu, mask);
   }
   t = t.replace(/(?<![\p{L}\p{N}_*])(\*{1,2}|_{1,2})(?=\S)[^\n]{0,1000}?\S\1(?![\p{L}\p{N}_*])/gu, mask);
-  for (const term of terms) {
-    const words = term.trim().split(/[ \t\u00a0]+/);
-    if (words[0]) t = t.replace(bounded(words.map(escapeRe).join(SPACE)), mask);
+  return maskTerms(t, terms);
+}
+
+const WORD_START = new RegExp(`(?<!${WORD_EDGE})`, 'uy');
+const WORD_END = new RegExp(`(?!${WORD_EDGE})`, 'uy');
+const at = (re: RegExp, t: string, index: number) => {
+  re.lastIndex = index;
+  return re.test(t);
+};
+
+/**
+ * Mask the terms at word boundaries, one after another in the caller's order: an
+ * earlier term hides its text from a later one, and its edge is a word boundary.
+ */
+function maskTerms(t: string, terms: string[]): string {
+  const hits: Array<Array<[number, number]>> = terms.map(() => []);
+  // Strictly inside a word no order of the terms can make a boundary.
+  const inWord = (i: number) => !at(WORD_START, t, i) && !at(WORD_END, t, i);
+  scanTerms(t, terms, ' \t\u00a0', (id, start, end) => {
+    if (!inWord(end)) hits[id].push([start, end]);
+  }, (start) => !inWord(start));
+  const hidden = new Uint8Array(t.length);
+  const spans: Array<[number, number]> = [];
+  for (const list of hits) {
+    let last = 0;
+    const found = list.filter(([start, end]) => {
+      if (start < last || hidden.subarray(start, end).includes(1)
+        || !(hidden[start - 1] || at(WORD_START, t, start)) || !(hidden[end] || at(WORD_END, t, end))) return false;
+      last = end;
+      return true;
+    });
+    for (const span of found) {
+      hidden.fill(1, ...span);
+      spans.push(span);
+    }
   }
-  return t;
+  let out = '';
+  let last = 0;
+  for (const [start, end] of spans.sort((a, b) => a[0] - b[0])) {
+    out += t.slice(last, start) + mask(t.slice(start, end));
+    last = end;
+  }
+  return out + t.slice(last);
 }
 
 const NOUNS = new Map(nounPairs().map(([first, second, correct]) => {

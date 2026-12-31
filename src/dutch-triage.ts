@@ -5,7 +5,9 @@
  * group. Signals and limits: docs/dutch-spelling.md.
  */
 import { getZipf } from './frequency.js';
-import { hunspellRejected } from './hunspell.js';
+import { reviewDutchWords } from './dutch-accept.js';
+import { hunspellRejected, hunspellWords } from './hunspell.js';
+import { extractWords, type Token } from './tokenize.js';
 
 export interface UnknownWord {
   word: string;
@@ -265,4 +267,42 @@ export function triageLines(groups: Triage<UnknownWord>): string[] {
     lines.push(`- ${group}: ${items.join(', ')}`);
   }
   return lines;
+}
+
+// A made-up word costs hunspell up to 70 ms of suggestions, so a list gets few of them, in parallel.
+const TERM_SUGGESTIONS = 48;
+const TERM_CHUNK = 6;
+
+/**
+ * One line that names the terms of a word list that look like errors, or null.
+ * Only terms that are one plain word are judged, so nothing else from the file
+ * is shown. Never rejects: a warning must not cost the report.
+ */
+export async function termWarning(terms: string[]): Promise<string | null> {
+  try {
+    // Each term after a filler letter: a capital at the start of a line says nothing.
+    const tokens: Token[] = [];
+    let text = '';
+    for (const term of terms) {
+      const [word, more] = extractWords(term, 2);
+      if (!word || more || word.word !== term) continue;
+      tokens.push({ ...word, index: text.length + 2 });
+      text += `x ${term}\n`;
+    }
+    const { unknown } = await reviewDutchWords(text, tokens);
+    // Suggestions only decide about lowercase words: a term with a capital reads as a name.
+    const lowercase = unknown.map((t) => t.clean).filter((w) => /^\p{Ll}/u.test(w));
+    const chunks: string[][] = [];
+    for (let i = 0; i < Math.min(lowercase.length, TERM_SUGGESTIONS); i += TERM_CHUNK) chunks.push(lowercase.slice(i, i + TERM_CHUNK));
+    const suggestions = new Map((await Promise.all(chunks.map((c) => hunspellWords(c)))).flatMap((m) => [...m]));
+    const words = unknown.map((t) => ({ word: t.clean, suggestions: suggestions.get(t.clean)?.suggestions ?? [], count: 1, first_index: t.index }));
+    const { likely } = await triageDutch(words, new Set());
+    const limit = lowercase.length > TERM_SUGGESTIONS
+      ? `Only the first ${TERM_SUGGESTIONS} of ${lowercase.length} unknown lowercase terms in the file were compared with similar words.` : null;
+    if (likely.length === 0) return limit;
+    const shown = likely.slice(0, 10).map((e) => `${e.word} → ${e.suggestions[0] ?? '(none)'}`);
+    return `Check these terms in the file: ${shown.join(', ')}${likely.length > 10 ? `, and ${likely.length - 10} more` : ''}.${limit ? ` ${limit}` : ''}`;
+  } catch (e) {
+    return `The terms in the file were not checked for errors (${e instanceof Error ? e.message : String(e)}).`;
+  }
 }
