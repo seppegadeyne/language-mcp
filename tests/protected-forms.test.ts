@@ -56,8 +56,8 @@ describe('protected names in their correct forms', { timeout: 120000 }, () => {
         '7B-Voltiq', 'Voltiq-daksysteem', 'Voltiq-7B-dak', "Voltiq's-dak", 'Acme Solar-dak', 'dak-Acme Solar', 'Bax-Voltiq', "'Voltiq-dak'", "Nora's", "Sony's", 'Sydneys', 'Acmes', 'Voltiq-EN795'],
       ['Voltqi', "d'Voltqi", 'Voltiqq', 'Voltiq-dakk', 'dakk-Voltiq', 'Voltiqdak', 'Voltiqin', 'Voltiqq-dak', 'Voltiq-dak-systeem',
         'Noras', 'Sonys', 'Voltiq-d'], 'Zie');
-    // The tokenizer splits at the digit, so both halves of an unknown compound are reported.
-    assert.deepEqual(reported(await check('check_dutch_text', 'Zie Voltiq-7B-dakk.', ['Voltiq'])).sort(), ['B-dakk', 'Voltiq']);
+    // The tokenizer splits at the digit; the Dutch check takes the digits back into the second half.
+    assert.deepEqual(reported(await check('check_dutch_text', 'Zie Voltiq-7B-dakk.', ['Voltiq'])).sort(), ['Voltiq', 'Voltiq-7B-dakk']);
     assert.notDeepEqual(reported(await check('check_dutch_text', 'Zie Voltiq-dakk7.', ['Voltiq'])), [], 'a digit does not hide a typo');
   });
 

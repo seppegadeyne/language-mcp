@@ -27,6 +27,42 @@ They do not infer new pairs from dictionary membership or apply general plural
 rules. Examples of incorrect spacing are our applications of the source rules,
 not necessarily verbatim examples published by Team Taaladvies.
 
+## Correct forms the dictionary check accepts
+
+The tokenizer drops digits, dots, and hyphens around a word, and the dictionary
+checks a hyphenated Dutch word as one unit. `src/dutch-accept.ts` therefore
+looks again at each rejected word, in its original context. An accepted word
+counts as checked. The contextual rules above do not change.
+
+| Form | Accepted when |
+| --- | --- |
+| `Eén`, `Eénmalig` | The form with the accent on the whole first vowel (`één`) is known. A capital may lack the accent: [Team Taaladvies, accents on capitals](https://www.vlaanderen.be/team-taaladvies/taaladviezen/accenten-op-hoofdletters) |
+| `excl.`, `bijv.` | The dictionary knows the word with its dot |
+| `3D-illustratie`, `4K-scherm` | Each part with a digit has at most two letters, and the rest is a known word |
+| `10-jarig`, `24-uurs`, `2-persoons` | The whole word is known, or the tail is known after `twee` or `vierentwintig` (`tweepersoons`) |
+| `annulerings- en reisverzekering` | The part forms a known word with the end of one of the next 8 words in the sentence, that end is a word of at least 4 letters, and the dictionary does not list the part as wrong |
+| `photo.jpg`, `img/foto.webp` | A file name with a listed, all-lowercase or all-uppercase extension |
+| `Oktober is nat.` | The lowercase word is known and the capital starts a sentence, line, heading, or list item. `Ijzer` stays reported (`IJzer`) |
+| `AI-agent`, `CO2-uitstoot` | An initialism (2 to 6 capitals and digits) plus a known lowercase word |
+
+A word with digits that stays unknown is reported whole (`3D-ilustratie`).
+`validate_dutch_word` sees no sentence: for `Oktober` it answers that the word
+is lowercase except at the start of a sentence.
+
+Limits:
+
+- A wrong capital in an initialism is silent: `MKB-bedrijf` passes even when the
+  house style wants `mkb-`.
+- A number with a tail is accepted even when it should be joined to the next
+  word (`2-persoons bed`).
+- Hunspell joins almost any two nouns, so a real but unlikely word before a
+  suspended hyphen is silent. A part after a leading hyphen (`-persoonskamers`)
+  gets no second look.
+- Every line start counts as a start, so a month after a hard line wrap is
+  silent here.
+- Still reported: `AI-agents` (the dictionary does not know `agents`), `HR-SaaS`,
+  and `Eénzelfde` or `Eénvormig` (no accented form in the dictionary).
+
 ## Protected text and proper names
 
 The new rule layer excludes fenced and inline code, URLs, email addresses,

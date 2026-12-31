@@ -7,6 +7,7 @@ import { extractWords, scanWords, MAX_SPELL_WORDS, type Token } from './tokenize
 import { findBritticisms } from './britticisms.js';
 import { protectedForms, type SpellLang } from './protected-forms.js';
 import { findDutchSpellingIssues } from './dutch-spelling.js';
+import { reviewDutchWord, reviewDutchWords } from './dutch-accept.js';
 import { analyzeProse, wordTokens } from './prose.js';
 import { bandTarget, computeReadability, fleschDoumaBand, fleschReadingEaseBand, wiioBand } from './readability.js';
 import { findB1Hits, findNominalizations, analyzeVoice } from './b1rules.js';
@@ -38,7 +39,7 @@ import { checkTranslation, GlossaryError, parseGlossary, type GlossaryEntry } fr
 const molex = new MolexClient();
 
 const server = new McpServer(
-  { name: 'language-mcp', version: '0.16.3' },
+  { name: 'language-mcp', version: '0.16.4' },
   { capabilities: { tools: {} } }
 );
 
@@ -116,10 +117,11 @@ server.tool(
     protected_terms: PROTECTED_TERMS_SCHEMA.describe('Case-sensitive names or titles (up to 100; horizontal whitespace may vary). Words inside an occurrence are not reported as unknown and the rule layer skips it. The spell check also covers possessives (\'s, -s) and hyphenated compounds with a known word or code. Other occurrences of the same words are still checked.'),
   },
   withInput(async ({ text, protected_terms }) => {
-    const { tokens, truncatedAt, protectedSkipped } = await spellTokens(text, protected_terms, 'nl');
-    const words = tokens.map((t) => t.clean);
-    const { results, suggestionsOmitted } = await hunspellCheck(words, 'nl');
-    const flagged = unknownWords(tokens, results);
+    const spelled = await spellTokens(text, protected_terms, 'nl');
+    const { truncatedAt, protectedSkipped } = spelled;
+    const { tokens, unknown } = await reviewDutchWords(text, spelled.tokens);
+    const { results, suggestionsOmitted } = await hunspellCheck(unknown.map((t) => t.clean), 'nl');
+    const flagged = unknownWords(unknown, results);
 
     const rules = findDutchSpellingIssues(text, { protectedTerms: protected_terms });
     const totalWords = tokens.length;
@@ -998,8 +1000,12 @@ server.tool(
     if (!r) {
       return { content: [{ type: 'text', text: `Could not check "${clean}".` }], isError: true };
     }
-    if (r.correct) {
+    const review = r.correct ? 'correct' : await reviewDutchWord(clean);
+    if (review === 'correct') {
       return { content: [{ type: 'text', text: `"${clean}" is spelled correctly.` }] };
+    }
+    if (review) {
+      return { content: [{ type: 'text', text: `"${clean}" is written with a lowercase letter: ${review.lowercase}. A capital is correct only at the start of a sentence.` }] };
     }
     const sug = r.suggestions.length ? r.suggestions.join(', ') : '(no suggestions)';
     return { content: [{ type: 'text', text: `"${clean}" is NOT correct. Suggestions: ${sug}` }] };

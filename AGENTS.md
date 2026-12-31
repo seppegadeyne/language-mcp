@@ -13,9 +13,14 @@ Guidelines for AI agents (Hermes, etc.) working in this repository.
   [ADR 001](docs/adr/001-hunspell-binary-over-nspell.md) and
   [ADR 003](docs/adr/003-voikko-external-process-for-finnish.md). Never bundle the
   Voikko dictionary (GPL).
-  The key reason: the `-a` pipe checks each part of words separated by hyphens
-  or em dashes ("data-driven", "real-time"). nspell has no equivalent, so we
-  would have to implement that splitting ourselves, risking false positives.
+  The key reason: for English, the `-a` pipe checks each part of words separated
+  by hyphens or em dashes ("data-driven", "real-time"). nspell has no equivalent,
+  so we would have to implement that splitting ourselves, risking false positives.
+  This does not hold for Dutch: `assets/nl.aff` sets `BREAK 0`, so a hyphenated
+  Dutch word is checked as one unit. `src/dutch-accept.ts` re-judges the Dutch
+  words hunspell rejects, with the text around them (abbreviation dot, digits,
+  hyphens, file names, sentence capitals); keep such rules there, not in the
+  shared tokenizer.
   The detector for British forms (`src/britticisms.ts`) is independent of
   either engine and must remain unchanged when switching engines.
   Do not switch to nspell unless a specific target cannot run C hunspell,

@@ -62,3 +62,5 @@ rejected when any part is wrong. A/B parity on the same word lists: identical re
 sets for 12,000 French, 1,714 Dutch, and 2,818 English words; suggestions come from the
 same `-a` call, so they are unchanged. `tests/hunspell-prepass.test.ts` keeps this parity
 for hyphens, em dashes, apostrophes, and accents in all three languages.
+
+Correction (v0.16.4): the per-part check of hyphenated words holds for English, not for Dutch (`assets/nl.aff` sets `BREAK 0`).

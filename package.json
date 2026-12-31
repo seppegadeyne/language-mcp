@@ -1,6 +1,6 @@
 {
   "name": "language-mcp",
-  "version": "0.16.3",
+  "version": "0.16.4",
   "description": "Local MCP server for Dutch, US English, and French spelling and plain-language checks, and Dutch and French word details.",
   "main": "dist/cli.js",
   "directories": {
