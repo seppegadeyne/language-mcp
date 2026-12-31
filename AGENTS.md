@@ -235,6 +235,10 @@ Guidelines for AI agents (Hermes, etc.) working in this repository.
 - Read CONSTRAINTS.md before writing code. Never weaken it to make a change pass; tightening is fine.
 - Always run the build, tests, and a manual MCP smoke test (for example,
   `hermes mcp test language`) before reporting a change as complete.
+- Run `npx tsx tests/eval/usage-corpus.ts` before and after a change to a spelling,
+  rule, or B1 layer and report both numbers (`docs/usage-eval.md`). The corpus is
+  private client text outside the repository: publish totals only, never a sentence,
+  name, or file name from it.
 - A change lands on `master` as one commit `type(scope): summary (vX.Y.Z)`:
   bump the version in `package.json`, `package-lock.json` (two places), and the
   server identity in `src/server.ts`, and update the test count in
