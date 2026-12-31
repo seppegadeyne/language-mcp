@@ -66,6 +66,10 @@ step 3 again. Two rounds are enough; more rounds polish without improving.
 A second read-only reviewer compares source and translation for content: completeness,
 claims, glossary, and structure. Give it the reports from step 3.
 
+Do not skip this review when step 3 reports nothing. The check stays silent on a
+dropped sentence when the French block is still as long as the Dutch one, and a number
+word with another meaning can cover a missing digit.
+
 ## 7. Feed corrections back
 
 A correction from a native reader is worth more than any check here. Turn each one

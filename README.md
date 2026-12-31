@@ -27,7 +27,7 @@ they are not supported automatically by selecting an arbitrary language.
 | `check_finnish_b1_text` | Voikko (external, user-installed) | No | B1 plain-language proxies: Wiio index, sentence/paragraph length, passive voice, jargon/wordy/hidden-verb/filler/idiom/reader-reference rules, word frequency, nominalizations, long compounds, sinä/te address form |
 | `validate_finnish_word` | Voikko (external, user-installed) | No | Check a single Finnish word for correct spelling, with suggestions |
 | `get_finnish_word_details` | Voikko (external, user-installed) | No | Morphological analysis (base form, word class, case, possessive suffix, compound parts), hyphenation, and Zipf frequency for the form and the base form |
-| `check_french_translation` | Project glossary (TSV) + deterministic comparison (local) | No | Compare a French translation with its Dutch source, block by block: glossary terms without an agreed rendering, wordings to avoid, numbers and standard codes that differ, and blocks with fewer sentences. Review prompts, not verdicts; no judgment on idiom |
+| `check_french_translation` | Project glossary (TSV) + deterministic comparison (local) | No | Compare a French translation with its Dutch source, block by block: glossary terms without an agreed rendering, wordings to avoid, numbers and standard codes that differ, and blocks with fewer sentences and fewer words. Review prompts, not verdicts; no judgment on idiom |
 | `get_french_word_details` | LeXiK 1.0 lexicon (bundled, CC BY-SA 4.0); Wiktionnaire fallback | Only for words not in the lexicon | Lemma, part of speech, gender/number, conjugation features, auxiliary and verb group, feminine and plural forms, IPA, syllables, liaison consonant, h aspiré, frequency |
 | `get_dutch_word_details` | woordenlijst.org (MolexServe) | Yes | Retrieve lemma details: part of speech, pronunciation, hyphenation, paradigm, and diminutive forms |
 
@@ -340,7 +340,7 @@ Findings (review prompts, not verdicts):
   Dutch: "Wij plaatsen ze op bedrijfsdaken in heel België, van plaatsbezoek tot afgewerkte dakrand. Een dak van 2.500 m² ligt er in 3 dagen."
   French: "Nous les posons sur des toits d'entreprise partout en Belgique, de la visite à la rive finie."
 - [tr-sentence-count] block 2 (position 44, end 137; low confidence)
-  The source block has 2 sentences and the translation has 1. Merging sentences is fine; check that nothing was dropped.
+  The source block has 2 sentences and the translation has 1, with fewer words (21 to 17). Merging sentences is fine; check that nothing was dropped.
 - [tr-term-missing] block 2 (position 44, end 137; medium confidence, glossary line 2)
   The source has "plaatsbezoek", but the translation has none of the glossary renderings: "visite sur place". A shortened or pronominal rendering can be fine; check it.
   Dutch: "Wij plaatsen ze op bedrijfsdaken in heel België, van plaatsbezoek tot afgewerkte dakrand. Een dak van 2.500 m² ligt er in 3 dagen."

@@ -15,7 +15,7 @@ The check is local and deterministic. It reports four kinds of review prompts:
 | `tr-term-missing` | medium | A glossary term occurs in a Dutch block, and the French block has none of the agreed renderings. |
 | `tr-term-avoid` | high | A wording that the glossary lists to avoid occurs in the translation, with its exact position. |
 | `tr-number-mismatch` | medium | The numbers in a Dutch block and its French block differ (amounts, years, standard codes such as `EN 13374-1`). |
-| `tr-sentence-count` | low | A Dutch block has two or more sentences and its French block has fewer. |
+| `tr-sentence-count` | low | A Dutch block has two or more sentences, and its French block has fewer sentences and fewer words. |
 
 The findings are prompts for a reviewer, not verdicts. A shortened form, a pronoun, or
 two merged sentences can be good French.
@@ -98,8 +98,29 @@ A UTF-8 text file with tab-separated columns. A starter file is in
 Thousands separators are removed (`2.500`, `2 500`, and `2 500` with a no-break,
 narrow, or thin space are equal). The comma is the only decimal sign, so `14.30 uur` and `14 h 30` give the
 same two numbers. Leading zeros and trailing decimal zeros do not count. A number
-written out in words (`une vingtaine`) is reported; the finding says that this can be
-fine.
+Two to twelve written as words (`twee` to `twaalf`, `deux` to `douze`, in any case)
+explain the same number in digits on the other side. They never cause a finding on
+their own. `één`, `un`, and `une` do not count, because they are also articles. A word
+with a hyphen (`vingt-deux`, `soixante-dix`) does not count, and `neuf` (also: new)
+counts only before a word that ends in `s` or `x`. Other numbers written as words
+(`une vingtaine`) are reported; the finding says that this can be fine.
+
+A number word with another meaning, or inside a spaced compound, can hide a missing
+digit: `deux cents` explains a missing `2`, and so does Dutch `acht` in `geef acht`
+for `8`.
+
+### Sentences and words
+
+A block is reported only when the French has fewer sentences and fewer words than the
+Dutch. Words are counted as in the B1 tools: an elision (`l'eau`) or a hyphenated word
+is one word, and digits are not words.
+
+The limit of this rule: a dropped sentence is not reported when the remaining French
+still has as many words as the Dutch, which happens because French often runs longer.
+In a removal test on 42 page pairs (2026-12-31; one French sentence removed from a
+block with at least two sentences on both sides) the prompt still appeared in
+74% of the cases, against 95% when only sentences were counted. Read the
+translation against the source as well.
 
 ## Limits
 

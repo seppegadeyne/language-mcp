@@ -43,7 +43,7 @@ import { checkTranslation, GlossaryError, parseGlossary, type GlossaryEntry } fr
 const molex = new MolexClient();
 
 const server = new McpServer(
-  { name: 'language-mcp', version: '0.22.0' },
+  { name: 'language-mcp', version: '0.22.1' },
   { capabilities: { tools: {} } }
 );
 
@@ -927,7 +927,7 @@ function plainLines(
  */
 tool(
   'check_french_translation',
-  'Compare a French translation with its Dutch source, block by block (blocks are separated by blank lines, in the same order in both texts). Reports glossary terms without an agreed French rendering, wordings the glossary lists to avoid, numbers and standard codes that differ, and blocks with fewer sentences than the source. Deterministic review prompts, not verdicts: it does not judge whether the French is idiomatic. Use after translating, next to check_french_text.' + FILE_LIMITS,
+  'Compare a French translation with its Dutch source, block by block (blocks are separated by blank lines, in the same order in both texts). Reports glossary terms without an agreed French rendering, wordings the glossary lists to avoid, numbers and standard codes that differ (two to twelve written as words count as their digits), and blocks with fewer sentences and fewer words than the source. Deterministic review prompts, not verdicts: it does not judge whether the French is idiomatic. Use after translating, next to check_french_text.' + FILE_LIMITS,
   {
     source_text: z.string().optional().describe('The Dutch source text (or pass source_path)'),
     source_path: z.string().min(1).optional().describe('Absolute path of a local UTF-8 file with the Dutch source. Use either source_text or source_path.'),

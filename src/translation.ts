@@ -174,7 +174,10 @@ function extractNumbers(text: string): string[] {
     .replace(/\.$/, ''));
 }
 
-function numberDifferences(src: string[], tgt: string[]): { missing: string[]; extra: string[] } {
+// A number word only explains a digit on the other side; it never causes a finding of its own.
+function numberDifferences(sourceText: string, targetText: string): { missing: string[]; extra: string[] } {
+  const src = extractNumbers(sourceText);
+  const tgt = extractNumbers(targetText);
   const count = (list: string[]) => {
     const counts = new Map<string, number>();
     for (const n of list) counts.set(n, (counts.get(n) ?? 0) + 1);
@@ -182,15 +185,37 @@ function numberDifferences(src: string[], tgt: string[]): { missing: string[]; e
   };
   const srcCount = count(src);
   const tgtCount = count(tgt);
+  const srcAll = count([...src, ...numberWords(sourceText, 'nl')]);
+  const tgtAll = count([...tgt, ...numberWords(targetText, 'fr')]);
+  const surplus = (digits: Map<string, number>, other: Map<string, number>, all: Map<string, number>, otherAll: Map<string, number>) =>
+    [...digits.keys()].filter((n) => digits.get(n)! > (other.get(n) ?? 0) && all.get(n)! > (otherAll.get(n) ?? 0));
   return {
-    missing: [...srcCount.keys()].filter((n) => srcCount.get(n)! > (tgtCount.get(n) ?? 0)),
-    extra: [...tgtCount.keys()].filter((n) => tgtCount.get(n)! > (srcCount.get(n) ?? 0)),
+    missing: surplus(srcCount, tgtCount, srcAll, tgtAll),
+    extra: surplus(tgtCount, srcCount, tgtAll, srcAll),
   };
 }
 
+// Two to twelve, in order. Not one: "een", "un", and "une" are also articles, so a missing 1 would become invisible.
+const NUMBER_WORDS = {
+  nl: ['twee', 'drie', 'vier', 'vijf', 'zes', 'zeven', 'acht', 'negen', 'tien', 'elf', 'twaalf'],
+  // "neuf" also means new ("un toit neuf"): it counts only before a word that ends like a plural ("neuf ans").
+  fr: ['deux', 'trois', 'quatre', 'cinq', 'six', 'sept', 'huit', 'neuf(?=\\s+\\p{L}*[sx](?!\\p{L}))', 'dix', 'onze', 'douze'],
+};
+// A hyphen is a word character, so compounds ("vingt-deux", "soixante-dix") do not count.
+// shortcut: spaced compounds ("deux cents") still explain a missing 2; parse number phrases if that hides an error.
+const NUMBER_PATTERNS = Object.fromEntries(Object.entries(NUMBER_WORDS).map(([lang, words]) => [lang,
+  words.map((w) => new RegExp(`(?<![\\p{L}\\p{N}\\p{M}_\u2010\u2011-])(?:${w})(?![\\p{L}\\p{N}\\p{M}_\u2010\u2011-])`, 'giu')),
+])) as Record<'nl' | 'fr', RegExp[]>;
+
+const numberWords = (text: string, lang: 'nl' | 'fr'): string[] =>
+  NUMBER_PATTERNS[lang].flatMap((re, i) => (text.match(re) ?? []).map(() => String(i + 2)));
+
 // analyzeProse joins soft wraps and drops code and URLs, so a hard line break inside a block is not a sentence.
-const sentenceCount = (text: string, lang: ProseLang) =>
-  analyzeProse(text, lang).sentences.filter((s) => s.words.length > 0).length;
+// Words are the prose tokens of the B1 tools: an elision ("l'eau") or hyphen compound is one word, digits are none.
+function proseSize(text: string, lang: ProseLang): { sentences: number; words: number } {
+  const sentences = analyzeProse(text, lang).sentences.filter((s) => s.words.length > 0);
+  return { sentences: sentences.length, words: sentences.reduce((sum, s) => sum + s.words.length, 0) };
+}
 
 export function checkTranslation(source: string, target: string, glossary: GlossaryEntry[]): TranslationReport {
   const sourceBlocks = splitBlocks(source);
@@ -243,7 +268,7 @@ export function checkTranslation(source: string, target: string, glossary: Gloss
       });
     }
 
-    const { missing, extra } = numberDifferences(extractNumbers(pair.source.text), extractNumbers(pair.target.text));
+    const { missing, extra } = numberDifferences(pair.source.text, pair.target.text);
     if (missing.length > 0 || extra.length > 0) {
       const parts: string[] = [];
       if (missing.length > 0) parts.push(`missing in the translation: ${missing.join(', ')}`);
@@ -259,14 +284,15 @@ export function checkTranslation(source: string, target: string, glossary: Gloss
     }
 
     if (aligned) {
-      const srcSentences = sentenceCount(pair.source.text, 'nl');
-      const tgtSentences = sentenceCount(pair.target.text, 'fr');
-      if (srcSentences >= 2 && tgtSentences < srcSentences) {
+      const src = proseSize(pair.source.text, 'nl');
+      const tgt = proseSize(pair.target.text, 'fr');
+      // French usually runs longer than Dutch: fewer sentences with as many words is a merge, not a gap.
+      if (src.sentences >= 2 && tgt.sentences < src.sentences && tgt.words < src.words) {
         findings.push({
           ruleId: 'tr-sentence-count',
           confidence: 'low',
           ...span,
-          explanation: `The source block has ${srcSentences} sentences and the translation has ${tgtSentences}. Merging sentences is fine; check that nothing was dropped.`,
+          explanation: `The source block has ${src.sentences} sentences and the translation has ${tgt.sentences}, with fewer words (${src.words} to ${tgt.words}). Merging sentences is fine; check that nothing was dropped.`,
           sourceExcerpt: excerpt(pair.source.text),
           targetExcerpt: excerpt(pair.target.text),
         });

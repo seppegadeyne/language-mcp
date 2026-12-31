@@ -133,6 +133,8 @@ export function protectAbbreviations(text: string, lang: ProseLang = 'nl'): stri
   // French "l'art. 5": after an elision only when a number follows ("l'art." can end a sentence).
   // p., art., al., no. are also words ("le pop art."): only before a number.
   if (lang === 'fr') t = t.replace(/(^|[\s(\u00a0['’])(art|al|chap|ex|p|no)\.(?=[\s\u00a0]+(?:\d|ex[.\x00]))/gi, (_m, p1: string, p2: string) => `${p1}${p2}${DOT}`);
+  // Dutch "art. 5" (artikel); "art" is also a word, so only before a number.
+  if (lang === 'nl') t = t.replace(/(^|[\s(\u00a0[])(art)\.(?=[\s\u00a0]+\d)/gi, (_m, p1: string, p2: string) => `${p1}${p2}${DOT}`);
   // Finnish n. (noin), s. (sivu), v. (vuonna): all ordinary words that can
   // end a sentence; protect them only before a digit, like the French p./art.
   if (lang === 'fi') t = t.replace(/(^|[\s(\u00a0[])(n|s|v)\.(?=[\s\u00a0]+\d)/gi, (_m, p1: string, p2: string) => `${p1}${p2}${DOT}`);
@@ -144,7 +146,7 @@ export function protectAbbreviations(text: string, lang: ProseLang = 'nl'): stri
   if (lang === 'fi') t = t.replace(/(\d)\.(?=[–—-]\d)/g, (_m, d: string) => `${d}${DOT}`);
   // Single capital initials: "J. Jansen" — letter + dot + space + capital.
   t = t.replace(/(^|[\s(\u00a0[])([A-Z])\.(?=\s+[A-Z])/g, (_m, p1: string, p2: string) => `${p1}${p2}${DOT}`);
-  // Ordinals and decimals: "3.5", "art. 5"? keep art.; decimals:
+  // Decimals ("3.5"):
   // Lookahead, not a consumed digit: "0.5.0" has two dots between digits.
   t = t.replace(/(\d)\.(?=\d)/g, `$1${DOT}`);
   return t;
