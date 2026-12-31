@@ -39,7 +39,7 @@ import { checkTranslation, GlossaryError, parseGlossary, type GlossaryEntry } fr
 const molex = new MolexClient();
 
 const server = new McpServer(
-  { name: 'language-mcp', version: '0.16.5' },
+  { name: 'language-mcp', version: '0.17.0' },
   { capabilities: { tools: {} } }
 );
 
@@ -117,7 +117,7 @@ server.tool(
  */
 server.tool(
   'check_dutch_text',
-  'Spell-check Dutch text locally with OpenTaal/hunspell and selected compound, hyphen, and calendar capitalization rules. Returns unknown words plus rule findings with suggestions, original positions, rule IDs, explanations, confidence, and Team Taaladvies source links. Not a grammar checker. Mark names, brands, or titles with protected_terms when needed. Use for CVs, cover letters, blog articles, any Dutch prose.',
+  'Spell-check Dutch text locally with OpenTaal/hunspell and selected compound, hyphen, and calendar capitalization rules (closed lists of noun pairs, roof materials, place names, and numbers such as 10-daagse). Returns unknown words plus rule findings with suggestions, original positions, rule IDs, explanations, confidence, and Team Taaladvies source links. Not a grammar checker. Mark names, brands, or titles with protected_terms when needed. Use for CVs, cover letters, blog articles, any Dutch prose.',
   {
     text: z.string().optional().describe('The Dutch text to check (or pass path)'),
     ...sourceSchema,
@@ -138,7 +138,7 @@ server.tool(
       `Dutch spell check (OpenTaal dictionary, local)`,
       `${totalWords} words checked, ${uniqueFlagged} unknown words.`,
       `${rules.length} rule findings (selected patterns; review before changing text).`,
-      'Not checked: verb endings (hij word), agreement (de bedrijf), missing or doubled words, and most separated compounds (productie hal).',
+      'Not checked: verb endings (hij word), agreement (de bedrijf), missing or doubled words, and most separated compounds (klant gegevens).',
     ];
     if (protectedSkipped > 0) lines.push(`${protectedSkipped} words skipped inside protected terms.`);
     if (flagged.length === 0) {

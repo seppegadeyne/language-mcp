@@ -22,7 +22,7 @@ const UNCHECKED: Array<[tool: string, args: Record<string, unknown>, classes: Ar
     [/agreement/, 'De bedrijf groeit.'],
     [/missing or doubled words/, 'Wij helpen graag bij kiezen van een dak.'],
     [/missing or doubled words/, 'Ons team team helpt.'],
-    [/separated compounds/, 'De productie hal is groot.'],
+    [/separated compounds/, 'Wij bewaren de klant gegevens veilig.'],
   ]],
   ['check_us_english_text', {}, [
     [/grammar/, 'He have two bikes.'],

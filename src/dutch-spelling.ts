@@ -1,3 +1,4 @@
+import { BOUND, GEO, MATERIALS, NOUN_PAIRS, NUMBER_TAILS, materialAndGeoForms, nounPairs } from './dutch-compounds.js';
 import { BARE_DOMAIN_RE, EMAIL_RE } from './tokenize.js';
 
 /** Selected spelling rules, not a grammar checker or an automatic rewrite. */
@@ -25,12 +26,16 @@ export interface DutchSpellingOptions {
 type Rule = Pick<DutchSpellingIssue, 'ruleId' | 'explanation' | 'confidence' | 'source'>;
 const BASE = 'https://www.vlaanderen.be/team-taaladvies/spellingregels/';
 
-function rule(ruleId: string, page: string, section: string, explanation: string, confidence: Rule['confidence'] = 'high'): Rule {
+function rule(ruleId: string, page: string, section: string, explanation: string, confidence: Rule['confidence'] = 'high', checked = '2026-10-06'): Rule {
   return {
     ruleId, explanation, confidence,
-    source: { name: 'Team Taaladvies', url: BASE + page, rule: section, checked: '2026-10-06' },
+    source: { name: 'Team Taaladvies', url: page.startsWith('https:') ? page : BASE + page, rule: section, checked },
   };
 }
+
+// The rules of the closed lists in src/dutch-compounds.ts: review hints, so medium.
+const listed = (base: Rule, explanation = base.explanation, section = base.source.rule, page = base.source.url): Rule =>
+  rule(base.ruleId, page, section, explanation, 'medium', '2026-12-31');
 
 const COMPOUND = rule(
   'nl-compound-spacing',
@@ -91,6 +96,28 @@ const PAIRS: Array<[string, string, Rule]> = [
   ['mp3 speler', 'mp3-speler', NUMERAL],
   ['4G abonnement', '4G-abonnement', NUMERAL],
 ];
+
+const NOUN_COMPOUND = listed(COMPOUND);
+const NOUN_VOWEL = listed(VOWEL);
+const ENGLISH = listed(COMPOUND, 'Dutch writes a compound with an English word as one word too.', 'Rule 1',
+  'engelse-woorden-aaneenschrijven/engelse-woorden-aaneenschrijven-1-hoofdregels-voor-samenstellingen');
+const ANTI = listed(COMPOUND, 'The prefix anti is not a separate word: join it to the word that follows.', 'Anti and a hyphen',
+  'https://www.vlaanderen.be/team-taaladvies/taaladviezen/anti-koppelteken');
+const OTHER_SOURCE: Record<string, Rule> = {
+  'cookie banner': ENGLISH, 'privacy statement': ENGLISH, 'safari lodge': ENGLISH, 'anti slip': ANTI, 'anti doorval': ANTI,
+};
+const MATERIAL_HINT = ' A material and a roof word usually form one compound; reading the material as a separate adjective is sometimes defensible.';
+const MATERIAL_JOINED = listed(COMPOUND, 'Write this as one word.' + MATERIAL_HINT);
+const MATERIAL_INITIALISM = listed(INITIALISM, 'Join this initialism to the roof word with a hyphen.' + MATERIAL_HINT);
+const MATERIAL_ACRONYM = listed(INITIALISM, 'Join this capitalized abbreviation to the roof word with a hyphen.' + MATERIAL_HINT, 'Rule 3.2');
+const GEO_RULE = listed(
+  rule('nl-geo-hyphen', 'aaneenschrijven/aaneenschrijven-05-combinaties-met-eigennamen', 'Rule 6', ''),
+  'A compound geographical name with a region or direction takes a hyphen. Keep an official name that is written without one in protected_terms.',
+);
+const NUMBER_DERIVED = listed(NUMERAL, 'Join a number in digits to this word with a hyphen.', 'Rule 2');
+const NUMBER_WORDS: Record<string, string> = {
+  2: 'twee', 3: 'drie', 4: 'vier', 5: 'vijf', 6: 'zes', 7: 'zeven', 8: 'acht', 9: 'negen', 10: 'tien', 11: 'elf', 12: 'twaalf', 20: 'twintig',
+};
 
 // Unicode-aware boundaries also exclude fragments of identifiers and compounds.
 export const WORD_EDGE = "[\\p{L}\\p{N}\\p{M}_'’\\-]";
@@ -200,10 +227,149 @@ export function protectText(text: string, terms: string[], maskQuotes = true): s
   return t;
 }
 
+const NOUNS = new Map(nounPairs().map(([first, second, correct]) => {
+  const wrong = `${first} ${second}`;
+  return [wrong, { first, correct, definition: OTHER_SOURCE[wrong] ?? (correct.includes('-') ? NOUN_VOWEL : NOUN_COMPOUND) }];
+}));
+
+const alternatives = (list: string) => list.split(' ').filter(Boolean).map(escapeRe).join('|');
+const NOUN_RE = bounded(Object.entries(NOUN_PAIRS)
+  .map(([first, list]) => `${escapeRe(first)}${SPACE}(?:${alternatives(list.replace(/(^| )-/g, '$1'))})`).join('|'), 'giu');
+const MATERIAL_RES = MATERIALS.map((m) => ({
+  ...m, re: bounded(`(?:${alternatives(m.first)})${SPACE}(?:${alternatives(`${m.second} ${m.guarded}`)})`, 'giu'),
+}));
+const GEO_RES = Object.entries(GEO).map(([first, list]) => bounded(`${first}${SPACE}(?:${alternatives(list)})`));
+const TAILS = alternatives(NUMBER_TAILS);
+// No match after a decimal point, a comma, or another character that ties the number to what stands before it.
+const NUMBER_RE = new RegExp(`(?<!${WORD_EDGE}|[.,/:])(\\d{1,4})${SPACE}(${TAILS})(?!${WORD_EDGE})`, 'gu');
+
+const SUGGESTED = new Set([...PAIRS.map((p) => p[1]), ...[...NOUNS.values()].map((n) => n.correct), ...materialAndGeoForms()]);
+const SUGGESTED_NUMBER_RE = new RegExp(`^\\d{1,4}-(?:${TAILS})$`, 'u');
+/** A form that a rule suggests: the word check must accept it (src/dutch-accept.ts). */
+export function isSuggestedForm(word: string): boolean {
+  return SUGGESTED.has(word) || SUGGESTED.has(word.charAt(0).toLowerCase() + word.slice(1)) || SUGGESTED_NUMBER_RE.test(word);
+}
+
+// The words around a match, on the same line. Windows keep every guard linear.
+const wordBefore = (t: string, index: number) =>
+  /(?<![\p{L}\p{M}\p{N}-])([\p{L}\p{M}\p{N}'’-]+)[ \t\u00a0]+$/u.exec(t.slice(Math.max(0, index - 60), index))?.[1] ?? '';
+const wordAfter = (t: string, end: number) =>
+  /^[ \t\u00a0]+([\p{L}\p{M}\p{N}'’-]+)/u.exec(t.slice(end, end + 60))?.[1] ?? '';
+
+/** Enumeration or repetition: "op de factuur datum en nummer", "het hotel kamer per kamer". */
+function standsAlone(t: string, end: number, second: string): boolean {
+  const after = t.slice(end, end + 60);
+  if (/^(?:,|[ \t\u00a0]+(?:en|of|noch)(?![\p{L}\p{N}-]))/u.test(after)) return true;
+  const repeated = /^[ \t\u00a0]+(?:per|na|voor|aan)[ \t\u00a0]+([\p{L}\p{M}]+)/u.exec(after);
+  return repeated?.[1].toLowerCase() === second.toLowerCase();
+}
+
+/** A match that fills a table cell, line, or list item is a search term, not prose. */
+function fillsCell(text: string, index: number, end: number): boolean {
+  const from = Math.max(0, index - 200);
+  const before = (from ? 'x' : '') + text.slice(from, index);
+  const after = /[ \t\u00a0]*(?:$|[\r\n|]|<\/(?:li|td|th)>)/y;
+  after.lastIndex = end;
+  return after.test(text)
+    && /(?:^|[\n|]|<(?:li|td|th)\b[^<>]*>)[ \t\u00a0]*(?:(?:[-*+>]|\d{1,3}[.)])[ \t]+)*(?:\[[ xX]\][ \t]+)?$/.test(before);
+}
+
+const capitalize = (word: string) => word.charAt(0).toUpperCase() + word.slice(1);
+
+/** The closed lists of src/dutch-compounds.ts, each with its guards. */
+function compoundIssues(text: string, t: string): DutchSpellingIssue[] {
+  const hits: DutchSpellingIssue[] = [];
+  const add = (definition: Rule, index: number, end: number, suggestion: string, explanation = definition.explanation) =>
+    hits.push({ ...definition, explanation, matched: text.slice(index, end), suggestion, index, end });
+
+  for (const m of t.matchAll(NOUN_RE)) {
+    const end = m.index + m[0].length;
+    const parts = m[0].split(/[ \t\u00a0]+/);
+    const pair = NOUNS.get(parts.join(' ').toLowerCase());
+    // A capital in the second part may be a name; other capitals are typography.
+    if (!pair || /\p{Lu}/u.test(parts[1]) || (parts[0] !== pair.first && parts[0] !== capitalize(pair.first))) continue;
+    // Two real words can stand next to each other in a correct sentence.
+    if (!BOUND.has(pair.first) && (standsAlone(t, end, parts[1])
+      // A number or a name after the pair, or a subject that makes the second word a verb.
+      || /^[ \t\u00a0]+(?:[\p{N}\p{Lu}]|(?:je|jij|ik|we|wij|het|er|hij|ze|zij|u)(?![\p{L}\p{N}-]))/u.test(t.slice(end, end + 12))
+      || /^(?:per|elke?|iedere?|geen|als|zo'n)$/i.test(wordBefore(t, m.index))
+      // "het risico": risico stands alone, because analyse takes "de".
+      || (pair.first === 'risico' && /^(?:het|dit|dat|ons|welk|ieder|groot)$/i.test(wordBefore(t, m.index))))) continue;
+    const own = parts.map((p) => p.toLowerCase());
+    if ([wordBefore(t, m.index), wordAfter(t, end)].some((w) => w.includes('-') && w.toLowerCase().split('-').some((p) => own.includes(p)))) continue;
+    if (fillsCell(text, m.index, end)) continue;
+    add(pair.definition, m.index, end, parts[0] === pair.first ? pair.correct : capitalize(pair.correct));
+  }
+
+  for (const material of MATERIAL_RES) {
+    const firsts = material.first.split(' ');
+    const guarded = material.guarded.split(' ');
+    for (const m of t.matchAll(material.re)) {
+      const end = m.index + m[0].length;
+      const [first, second] = m[0].split(/[ \t\u00a0]+/);
+      // Listed casing, or a capital at the start of a sentence (Asbest, Pvc).
+      if (second !== second.toLowerCase() || !firsts.some((f) => first === f || (first !== 'Pir' && first !== 'Pur' && first === capitalize(f.toLowerCase())))) continue;
+      // A plural or mass noun can be the object of the material: "waarom EPDM daken beschermt", "Maakt EPDM daken waterdicht?".
+      if (guarded.includes(second)) {
+        const previous = wordBefore(t, m.index);
+        if (/^(?:met|van|uit|in|op|door|voor|onder|over|tussen|tegen|naast|zonder|is|zijn|wordt|worden|blijft|(?:om|op|door|na|voor|zo)?dat|als|of|waarom|hoe|wanneer|terwijl|hoewel|zodra|zolang)$/i.test(previous)) continue;
+        if (/^\p{L}+t$/u.test(previous) && !/^(?:het|dit|niet|met|bent|wit)$/i.test(previous)) continue;
+      }
+      if (standsAlone(t, end, second)) continue;
+      if (fillsCell(text, m.index, end)) continue;
+      const definition = !material.join ? MATERIAL_JOINED : /^P(?:IR|UR)$/.test(first) ? MATERIAL_ACRONYM : MATERIAL_INITIALISM;
+      add(definition, m.index, end, first + material.join + second);
+    }
+  }
+
+  for (const re of GEO_RES) {
+    for (const m of t.matchAll(re)) {
+      const end = m.index + m[0].length;
+      // Another capitalized word next to the name suggests a company or an English name.
+      if (/^\p{Lu}/u.test(wordAfter(t, end))) continue;
+      const before = wordBefore(t, m.index);
+      if (/^(?:nv|bv|bvba|vzw|vof|cv)$/i.test(wordAfter(t, end)) || before === 'Papoea') continue;
+      // Also a first name or surname: "Vorig jaar bezocht Frans Polynesië."
+      if (/^(?:Frans|Wit|Klein)/.test(m[0]) && !/^(?:in|naar|op|uit|van|voor|door|over|en|of|tot|rond|bij)$/i.test(before)
+        && !/,[ \t\u00a0]*$/.test(t.slice(Math.max(0, m.index - 5), m.index))) continue;
+      if (/^\p{Lu}/u.test(before) && before !== 'Republiek') {
+        // Unless that capital only starts the sentence ("Naar Zuid Afrika").
+        const from = Math.max(0, m.index - 100);
+        const prefix = (from ? 'x' : '') + t.slice(from, m.index).replace(/[ \t\u00a0]+$/, '').slice(0, -before.length);
+        if (!/(?:^|[.!?:\n|>\0])[ \t\u00a0"'“‘„([*_#•+-]*(?:\d{1,3}[.)][ \t]*)?$/u.test(prefix)) continue;
+      }
+      add(GEO_RULE, m.index, end, m[0].replace(/[ \t\u00a0]+/, '-'));
+    }
+  }
+
+  for (const m of t.matchAll(NUMBER_RE)) {
+    const end = m.index + m[0].length;
+    const [, number, tail] = m;
+    if (number.length === 4 && +number >= 1900 && +number <= 2100) continue; // a year
+    const next = wordAfter(t, end);
+    if (tail === 'tal' && /^van$/i.test(next)) continue;
+    // "3 daags na de ingreep", "Neem 3 daags een tablet": only "een 3 daags programma" is an adjective.
+    if (tail === 'daags' && !/^een$/i.test(wordBefore(t, m.index))) continue;
+    if (tail === 'jarig' && /^de$/i.test(wordBefore(t, m.index))) continue; // "op de 14 jarig"
+    // "de 3 jarige collega's" can mean the three who have their birthday.
+    if (tail === 'jarige' && !/^een$/i.test(wordBefore(t, m.index))
+      && !/^(?:bestaan|jubileum|ervaring|garantie|overeenkomst|contract|looptijd|verjaardag)$/.test(next)) continue;
+    let explanation = NUMBER_DERIVED.explanation;
+    const word = NUMBER_WORDS[number];
+    if (word) {
+      const written = tail === 'tal' && number === '10' ? 'tiental'
+        : word + (tail === 'uurs' && word.endsWith('e') ? '-' : '') + tail;
+      explanation += ` In letters it is one word: ${written}.`;
+    }
+    add(NUMBER_DERIVED, m.index, end, `${number}-${tail}`, explanation);
+  }
+  return hits;
+}
+
 /** Return review findings without modifying the caller's source text. */
 export function findDutchSpellingIssues(text: string, options: DutchSpellingOptions = {}): DutchSpellingIssue[] {
   const t = protectText(text, options.protectedTerms ?? []);
-  const hits: DutchSpellingIssue[] = [];
+  const hits = compoundIssues(text, t);
   for (const [wrong, correct, definition] of PAIRS) {
     const re = bounded(wrong.split(' ').map(escapeRe).join(SPACE), 'giu');
     for (const m of t.matchAll(re)) {

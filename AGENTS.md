@@ -98,6 +98,9 @@ Guidelines for AI agents (Hermes, etc.) working in this repository.
 
 - `src/dutch-spelling.ts` adds selected compound, hyphen, and calendar rules
   to `check_dutch_text`; C Hunspell remains the word-check engine.
+- The reviewed lists live in `src/dutch-compounds.ts`. Every form a rule suggests
+  must pass the word check: it is derived from the lists (`isSuggestedForm`), so
+  never add a second hand-made list.
 - Use closed, source-backed patterns, not arbitrary dictionary-based joins.
   Add both incorrect examples and accepted alternatives as regression tests.
   Exclude ambiguous finite verbs (`offerte aanvraag`, `menu uitdraai`) and

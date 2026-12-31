@@ -9,7 +9,8 @@ Hunspell, check general grammar, or assess B1 readability.
 Each finding includes a stable rule ID, matched text, a suggested replacement,
 start and exclusive end offsets in the original JavaScript string (UTF-16 code
 units), an explanation, confidence, and the source page, section, and review date.
-Confidence is an editorial label, not a measured probability. Always review a
+Confidence is an editorial label (High in the table, but medium for the lists added
+in 0.17.0), not a measured probability. Always review a
 finding in context.
 
 | Rule ID | Selected examples | Confidence | Source |
@@ -19,13 +20,80 @@ finding in context.
 | `nl-initialism-hyphen` | `btw nummer` → `btw-nummer`, `pc netwerk` → `pc-netwerk`, `tv programma` → `tv-programma`, `AI tool` → `AI-tool`, `IT afdeling` → `IT-afdeling`, `kmo bedrijf` → `kmo-bedrijf` | High | [Initialisms, rule 1](https://www.vlaanderen.be/team-taaladvies/spellingregels/aaneenschrijven/aaneenschrijven-09-combinaties-met-initiaalwoorden-letterwoorden-en-verkortingen) |
 | `nl-number-letter-hyphen` | `3D printer` → `3D-printer`, `A4 formaat` → `A4-formaat`, `mp3 speler` → `mp3-speler`, `4G abonnement` → `4G-abonnement` | High | [Digits and letters, rule 1](https://www.vlaanderen.be/team-taaladvies/spellingregels/aaneenschrijven/aaneenschrijven-08-combinaties-met-cijfers-letters-en-symbolen) |
 | `nl-calendar-lowercase` | `op Maandag` → `op maandag`, `in Januari` → `in januari`, `12 Mei` → `12 mei` | Medium | [Days and months, rule 1](https://www.vlaanderen.be/team-taaladvies/spellingregels/hoofdletters/hoofdletters-09-namen-van-dagen-feestdagen-periodes-en-historische-gebeurtenissen) |
+| `nl-geo-hyphen` | `Zuid Afrika` → `Zuid-Afrika`, `West Vlaanderen` → `West-Vlaanderen` | Medium | [Proper names, rule 6](https://www.vlaanderen.be/team-taaladvies/spellingregels/aaneenschrijven/aaneenschrijven-05-combinaties-met-eigennamen) |
 
-The compound rules use a closed list of 19 forms, including selected plurals.
+The first rules use a closed list of 19 forms, including selected plurals, with
+high confidence. Since version 0.17.0, further closed lists live in
+`src/dutch-compounds.ts`. Their findings have medium confidence.
 Suggestions use the listed casing for initialisms (`ai tool` → `AI-tool`); other
 all-caps typography is left alone.
 They do not infer new pairs from dictionary membership or apply general plural
 rules. Examples of incorrect spacing are our applications of the source rules,
 not necessarily verbatim examples published by Team Taaladvies.
+
+## Closed lists and their guards
+
+No list is extended by analogy: a pair that also occurs in a correct sentence (as
+subject and object, or object and verb) is left out, such as `storm schade`,
+`website onderhoud`, `vlucht vertraging`, `safari reizen`, `dak controle`, and
+`klant gegevens`. A match never crosses a line break.
+
+**Noun pairs** (167, for example `hotel kamer`, `risico analyse`, `zonne paneel`,
+`privé zwembad`, `anti slip`; `nl-compound-spacing` or
+`nl-vowel-collision-hyphen`). English loan words follow the [rules for English
+compounds](https://www.vlaanderen.be/team-taaladvies/spellingregels/engelse-woorden-aaneenschrijven/engelse-woorden-aaneenschrijven-1-hoofdregels-voor-samenstellingen),
+`anti` follows [anti and a hyphen](https://www.vlaanderen.be/team-taaladvies/taaladviezen/anti-koppelteken).
+In a third of the pairs the first part is no word by itself (`bedrijfs`, `zonne`,
+`anti`; `BOUND` in the code). All pairs are left alone when:
+
+- the second word has a capital, or the pair is in all capitals;
+- the pair fills a table cell, line, or list item (a search term);
+- the word before or after is hyphenated and contains one of the two parts.
+
+Two real words can also stand side by side in a correct sentence, so those pairs
+are not reported either when:
+
+- a comma, `en`, `of`, or `noch` follows (`op de factuur datum en nummer`);
+- `per`, `na`, `voor`, or `aan` plus the same word follows (`het hotel kamer per kamer`);
+- a number or a capitalized word follows (`hotel kamer 12`, `de trein station Brugge`);
+- `per`, `elk`, `elke`, `ieder`, `iedere`, `geen`, `als`, or `zo'n` stands directly before;
+- `je`, `jij`, `ik`, `we`, `wij`, `het`, `er`, `hij`, `ze`, `zij`, or `u` follows;
+- for `risico`: a word for a neuter noun stands before (`dit risico`).
+
+**Material plus roof word** (`EPDM dak` → `EPDM-dak`, `pvc goot` → `pvc-goot`,
+`PIR plaat` → `PIR-plaat`, `asbest dak` → `asbestdak`, `pannen dak` →
+`pannendak`). The materials are EPDM, TPO, PVC (also in lowercase), PIR and PUR
+(capitals only), asbest, bitumen, roofing, and pannen (with `dak` only), each
+with its own list of roof words. This is usually a compound; reading the material
+as a separate adjective is sometimes defensible. A plural or mass noun (`daken`,
+`platen`, `folie`, `isolatie`, and similar) is not reported after a preposition
+(`met`, `van`, `uit`, `in`, `op`, `door`, `voor`, `onder`, `over`, `tussen`,
+`tegen`, `naast`, `zonder`), after `is`, `zijn`, `wordt`, `worden`, or `blijft`,
+after a conjunction or question word (`dat`, `omdat`, `als`, `waarom`, `hoe`, and
+similar), or after a word in `-t` that can be a verb (`Maakt EPDM daken
+waterdicht?`). No material is reported when it fills a cell or line, before a comma,
+`en`, or `of`, or before the same word repeated (`asbest plaat voor plaat`).
+
+**Number in digits** (`10 daagse` → `10-daagse`; also `daags`, `jarig`, `jarige`,
+`persoons`, `tal`, `uurs`; `nl-number-letter-hyphen`, [rule
+2](https://www.vlaanderen.be/team-taaladvies/spellingregels/aaneenschrijven/aaneenschrijven-08-combinaties-met-cijfers-letters-en-symbolen)).
+The explanation gives the written form for 2 to 12 and 20 (`tiendaagse`,
+`twintigtal`). One to four digits only; not reported for a year from 1900 to 2100
+or after a point, comma, slash, or colon; `tal` not before `van`; `daags`
+only after `een`; `jarig` not after `de`; `jarige` only after `een` or before `bestaan`, `jubileum`, `ervaring`,
+`garantie`, `overeenkomst`, `contract`, `looptijd`, or `verjaardag`.
+
+**Region plus place** (`nl-geo-hyphen`): listed names only, with both capitals.
+Not reported when a capitalized word follows, or stands before it (except a word
+that starts the sentence, and `Republiek`), because it may be a company or an
+English name, or when `nv`, `bv`, `vzw`, or a similar form follows. `Frans`, `Wit`,
+and `Klein` are also personal names: those places need a preposition, `en`, `of`, or a
+comma before them. Official names without a hyphen (`Oost Gelre`, `New York`) are not
+listed.
+
+Limits: the lists miss most separated compounds; the guards also silence some
+real errors (`wij werken met EPDM daken`, `een hotel kamer en ontbijt`); an unusual
+word order can still give a false finding (`Neem in het hotel kamer twaalf`).
 
 ## Correct forms the dictionary check accepts
 
@@ -36,6 +104,7 @@ counts as checked. The contextual rules above do not change.
 
 | Form | Accepted when |
 | --- | --- |
+| `asbestdak`, `Frans-Polynesische`, `24-uurs` | A rule suggests this form, also with a first capital |
 | `Eén`, `Eénmalig` | The form with the accent on the whole first vowel (`één`) is known. A capital may lack the accent: [Team Taaladvies, accents on capitals](https://www.vlaanderen.be/team-taaladvies/taaladviezen/accenten-op-hoofdletters) |
 | `excl.`, `bijv.` | The dictionary knows the word with its dot |
 | `3D-illustratie`, `4K-scherm` | Each part with a digit has at most two letters, and the rest is a known word |

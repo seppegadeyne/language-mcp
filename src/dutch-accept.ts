@@ -7,6 +7,7 @@
  * docs/dutch-spelling.md.
  */
 import { readFileSync } from 'node:fs';
+import { isSuggestedForm } from './dutch-spelling.js';
 import { hunspellRejected, resolveDict } from './hunspell.js';
 import { joinSoftWraps, protectAbbreviations, splitSentences, stripNonProse } from './prose.js';
 import type { Token } from './tokenize.js';
@@ -32,7 +33,8 @@ const lowerFirst = (s: string) => (s.startsWith('Ij') ? s : s.charAt(0).toLowerC
 
 /** Forms of one word that prove it correct; each form is a list of words that must all be known. */
 function wordForms(word: string): string[][] {
-  const forms: string[][] = [];
+  // A spelling rule suggests it, so no dictionary word is needed.
+  const forms: string[][] = isSuggestedForm(word) ? [[]] : [];
   // Eén: the accent belongs on the whole vowel, but a capital may go without it.
   const vowels = /^[AEIOU][aeiouáéíóú]*/.exec(word)?.[0];
   if (vowels && /[áéíóú]/.test(vowels)) {
@@ -195,7 +197,7 @@ export async function reviewDutchWord(word: string): Promise<'correct' | { lower
   const forms = wordForms(text);
   const lower = /^\p{Lu}/u.test(text) ? lowerFirst(text) : null;
   const words = [...forms.flat(), ...(lower ? [lower] : [])];
-  if (words.length === 0) return null;
+  if (forms.length === 0 && !lower) return null;
   const bad = await hunspellRejected(words, 'nl');
   if (forms.some((f) => f.every((w) => !bad.has(w)))) return 'correct';
   return lower && !bad.has(lower) ? { lowercase: lower } : null;
