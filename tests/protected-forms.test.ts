@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import path from 'node:path';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
+import { reportedWords } from './helpers/dutch-report';
 
 // Voikko answers come from tests/fixtures/voikko/recorded.json.
 const client = new Client({ name: 'protected-forms-test', version: '1.0.0' });
@@ -14,8 +15,11 @@ async function check(tool: string, text: string, protectedTerms: string[]): Prom
   return out;
 }
 
-/** Reported spelling words, from the "- word → ..." lines. */
-const reported = (out: string) => [...out.matchAll(/^- (.+?)(?: \[\d+x\])? → /gm)].map((m) => m[1]);
+/** Reported spelling words: the "- word → ..." lines, plus the groups of the Dutch report. */
+const reported = (out: string) => [
+  ...[...out.matchAll(/^- (.+?)(?: \[\d+x\])? → /gm)].map((m) => m[1]),
+  ...reportedWords(out).filter((r) => r.group !== 'likely').map((r) => r.word),
+];
 const skipped = (out: string) => Number(/(\d+) words skipped inside protected terms/.exec(out)?.[1] ?? 0);
 
 /** Each covered form is silent and counted; each flagged form is still reported. */
@@ -91,7 +95,7 @@ describe('protected names in their correct forms', { timeout: 120000 }, () => {
   it('keeps positions in a later sentence', async () => {
     const text = "Voltiq's dak is mooi. Daarna komt Voltiq-dak. Tot slot Voltiqq.";
     const out = await check('check_dutch_text', text, ['Voltiq']);
-    assert.match(out, new RegExp(`Voltiqq → .*\\(position ${text.indexOf('Voltiqq')}\\)`));
+    assert.equal(reportedWords(out).find((r) => r.word === 'Voltiqq')?.position, text.indexOf('Voltiqq'), out);
   });
 
   it('handles one very long hyphenated word', async () => {

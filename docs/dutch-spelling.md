@@ -9,7 +9,8 @@ Hunspell, check general grammar, or assess B1 readability.
 Each finding includes a stable rule ID, matched text, a suggested replacement,
 start and exclusive end offsets in the original JavaScript string (UTF-16 code
 units), an explanation, confidence, and the source page, section, and review date.
-Confidence is an editorial label (High in the table, but medium for the lists added
+A report gives the same explanation and source
+only once. Confidence is an editorial label (High in the table, but medium for the lists added
 in 0.17.0), not a measured probability. Always review a
 finding in context.
 
@@ -131,6 +132,48 @@ Limits:
   silent here.
 - Still reported: `AI-agents` (the dictionary does not know `agents`), `HR-SaaS`,
   and `Eénzelfde` or `Eénvormig` (no accented form in the dictionary).
+
+## Order of the unknown words
+
+`check_dutch_text` sorts the unknown words (`src/dutch-triage.ts`). It never
+hides one. The report has two parts:
+
+- **Check first**: possible errors, one line per word with up to three suggestions
+  and the first position, strongest signal first. The first suggestion is the form
+  that gave the signal. Most of these words are still correct: in a sample of 150,
+  10 were clear errors and 16 more had a hyphen or capital worth a look.
+- **Other unknown words**: one line per group with each word, its count, and its
+  first position (`@`): `names` (a capital, or an inner capital or digit),
+  `compounds` (splits into known parts, also with a linking `s`, `e`, `en`, or
+  `n`), `english` (lowercase and known to the en_US dictionary), and `other`
+  (with one suggestion when it is at most two edits away).
+
+**Real errors also occur in the second part**, for example a misspelled name or a
+typo that splits into two known words. Check it too.
+
+A word goes to the first part on one of these signals:
+
+| Signal | Example |
+| --- | --- |
+| A missing or wrong accent or diaeresis | `belgie`, `categorieen` |
+| `Ij` at the start | `Ijsland` |
+| A linking `s` or `n` added or dropped gives a known word that is in the frequency table or suggested (8 letters or more) | `stadcentrum` |
+| A suggestion one edit away (two from 8 letters; a swap counts as one) that is a common word | `vergaderign` |
+| A similar suggestion, when the word does not split into known parts | `werkzamheden` |
+| A capital the dictionary refuses or requires | `Oktober`, `nederland` |
+| A hyphen where the joined word is known, or after a prefix such as `anti-` before a consonant | `web-pagina`, `anti-slip` |
+| A lowercase part of a word with one hyphen that neither dictionary knows | `klanten-bestandd` |
+
+The signals based on a similar word skip English words and capitals in the
+middle of a sentence. A newer English word that en_US does not know (`linter`)
+can therefore land in the first part, and so can a correct compound close to
+another word (`huwelijkstaart`).
+
+Limits: words over 40 characters and words past 20,000 candidate forms in one
+request go to `other`. When hunspell hits its time limit, the report says
+`Not sorted` and lists every word in `other`. Above 3,000 distinct unknown words nothing is judged and
+all of them are in `other`. Suggestions exist for the first 200 unknown words
+only; the other signals still apply.
 
 ## Protected text and proper names
 

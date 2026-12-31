@@ -251,7 +251,7 @@ describe('French tools over MCP (scrubbed env, source server)', { timeout: 12000
       const nl = await call('check_dutch_text', { text: 'Het harnas van Skylotecz Pro is sterk. Een skylotecz is dat niet.', protected_terms: ['Skylotecz Pro'] });
       assert.match(nl.text, /2 words skipped inside protected terms/);
       assert.match(nl.text, /1 unknown words/);
-      assert.match(nl.text, /- skylotecz /);
+      assert.match(nl.text, /- other: skylotecz @43$/m);
       const en = await call('check_us_english_text', { text: 'We met at the Whilst Labz studio. We wait whilst it loads.', protected_terms: ['Whilst Labz'] });
       assert.match(en.text, /2 words skipped inside protected terms/);
       assert.match(en.text, /0 unknown, 1 British forms/);

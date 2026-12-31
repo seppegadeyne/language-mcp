@@ -127,7 +127,7 @@ Finnish spell check (Voikko 4.3.3, dictionary fi-x-standard, external process, l
 3 rule findings (selected patterns; review before changing text).
 Grammar: Voikko grammar checker (external process; selected error codes), 0 findings.
 Not checked: most agreement errors, missing words, word choice, and literal translations.
-Unknown words (typo, or a correct name, compound, or new word the dictionary lacks; do not rewrite a correct word for this):
+Unknown words (a typo, or a correct word the dictionary lacks; do not rewrite a correct word):
 - Kisssa → Kiassa, Kissa, Kissaa, Kisassa, Kisussa (position 49)
 Rule-based spelling findings:
 - [fi-fixed-phrase] "alunperin" → "alun perin" (position 6, end 15; medium confidence)

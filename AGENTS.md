@@ -120,6 +120,10 @@ Guidelines for AI agents (Hermes, etc.) working in this repository.
   in `src/server.ts`; same wording in every language). Each spelling report has one
   `Not checked:` line. When a rule covers a class on it, shorten the line and move
   the example in `tests/report-wording.test.ts` to a positive test.
+- `check_dutch_text` sorts unknown words (`src/dutch-triage.ts`): likely errors,
+  then names, compounds, English, and other. Sort, never hide: every unknown word
+  stays in the report (`tests/dutch-triage.test.ts` compares the sets), and a
+  word past a limit goes to `other`. The Dutch headings live in that module.
 - Calendar homographs require explicit time cues. Preserve marked titles,
   quoted text, and caller-supplied case-sensitive `protected_terms`. Do not
   claim universal proper-name recognition or general grammar checking.

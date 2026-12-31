@@ -50,6 +50,7 @@ interface Parsed {
   unknown: number;
   british: number;
   unknownWords: string[];
+  likelyWords: string[];
   rules: Array<{ id: string; matched: string; index: number; end: number }>;
   sections: Map<string, number>; // B1 report: finding lines per section heading
 }
@@ -64,6 +65,8 @@ interface Agg {
   reports: number;
   reportsWithUnknown: number;
   unknownWords: Set<string>;
+  likely: number;
+  likelyWords: Set<string>;
   ruleMatched: Set<string>;
   rules: Map<string, number>;
   sections: Map<string, number>;
@@ -112,22 +115,36 @@ function parseArgs() {
 }
 
 function parseReport(raw: string, isError: boolean): Parsed {
-  const p: Parsed = { ok: !isError, errorHead: isError ? raw.slice(0, 120) : '', chars: raw.length, words: 0, unknown: 0, british: 0, unknownWords: [], rules: [], sections: new Map() };
+  const p: Parsed = { ok: !isError, errorHead: isError ? raw.slice(0, 120) : '', chars: raw.length, words: 0, unknown: 0, british: 0, unknownWords: [], likelyWords: [], rules: [], sections: new Map() };
   let section = '';
   if (isError) return p;
   p.words = Number(raw.match(/(\d+) words checked/)?.[1] ?? 0);
   p.unknown = Number(raw.match(/(\d+) unknown/)?.[1] ?? 0);
   p.british = Number(raw.match(/(\d+) British forms/)?.[1] ?? 0);
+  // Both layouts: one heading for all unknown words (before 0.18.0, and the other
+  // languages), or likely errors followed by one line per group (Dutch).
   let inUnknown = false;
+  let inLikely = false;
+  let inGroups = false;
   for (const line of raw.split('\n')) {
-    if (/^(Potential spelling errors|Unknown words)/.test(line)) { inUnknown = true; continue; }
+    if (/^(Potential spelling errors|Unknown words|Check first|Other unknown words)/.test(line)) {
+      inUnknown = true;
+      inLikely = line.startsWith('Check first');
+      inGroups = line.startsWith('Other unknown words');
+      continue;
+    }
     if (line.startsWith('- ')) {
       if (section && line.startsWith('- "')) p.sections.set(section, (p.sections.get(section) ?? 0) + 1);
       const rm = line.match(/^- \[([^\]]+)\] "([^"]*)" .* \(position (\d+), end (\d+)/);
       if (rm) { p.rules.push({ id: rm[1], matched: rm[2], index: Number(rm[3]), end: Number(rm[4]) }); inUnknown = false; continue; }
-      if (inUnknown) {
+      const group = inUnknown && inGroups ? line.match(/^- (?:names|compounds|english|other): (.+)$/) : null;
+      if (group) p.unknownWords.push(...group[1].split(', ').map((item) => item.split(' ')[0]));
+      else if (inUnknown) {
         const uw = line.match(/^- (.+?)(?: \[\d+x\])? → /);
-        if (uw) p.unknownWords.push(uw[1]);
+        if (uw) {
+          p.unknownWords.push(uw[1]);
+          if (inLikely) p.likelyWords.push(uw[1]);
+        }
       }
       continue;
     }
@@ -195,8 +212,8 @@ function bundleUnits(words: string[], tool: string, group: string): Unit[] {
 
 // A gold/heldout word counts as reported when the tool lists it as an unknown
 // word or matches it in a rule finding, checked per bundle of that group.
-function countReported(units: Unit[], aggs: Map<string, Agg>, group: string): [number, number] {
-  let reported = 0, total = 0;
+function countReported(units: Unit[], aggs: Map<string, Agg>, group: string): [number, number, number] {
+  let reported = 0, total = 0, likely = 0;
   for (let i = 0; i < units.length; i++) {
     const u = units[i];
     if (!u.group.startsWith(`${group}:`)) continue;
@@ -205,9 +222,10 @@ function countReported(units: Unit[], aggs: Map<string, Agg>, group: string): [n
     for (const w of u.words ?? []) {
       total++;
       if (agg.unknownWords.has(w) || agg.ruleMatched.has(w)) reported++;
+      if (agg.likelyWords.has(w)) likely++;
     }
   }
-  return [reported, total];
+  return [reported, total, likely];
 }
 
 async function runUnits(units: Unit[], hitsRule: string | null): Promise<{ results: Parsed[]; hits: string[][]; server: { name?: string; version?: string } }> {
@@ -253,7 +271,7 @@ async function runUnits(units: Unit[], hitsRule: string | null): Promise<{ resul
 }
 
 function newAgg(): Agg {
-  return { chars: 0, errors: 0, errorHeads: new Map(), words: 0, unknown: 0, british: 0, reports: 0, reportsWithUnknown: 0, unknownWords: new Set(), ruleMatched: new Set(), rules: new Map(), sections: new Map() };
+  return { chars: 0, errors: 0, errorHeads: new Map(), words: 0, unknown: 0, british: 0, reports: 0, reportsWithUnknown: 0, unknownWords: new Set(), likely: 0, likelyWords: new Set(), ruleMatched: new Set(), rules: new Map(), sections: new Map() };
 }
 
 function aggregate(units: Unit[], results: Parsed[]): Map<string, Agg> {
@@ -271,6 +289,8 @@ function aggregate(units: Unit[], results: Parsed[]): Map<string, Agg> {
     if (p.unknown > 0) agg.reportsWithUnknown++;
     for (const [name, n] of p.sections) agg.sections.set(name, (agg.sections.get(name) ?? 0) + n);
     for (const w of p.unknownWords) agg.unknownWords.add(w);
+    agg.likely += p.likelyWords.length;
+    for (const w of p.likelyWords) agg.likelyWords.add(w);
     for (const r of p.rules) {
       agg.rules.set(r.id, (agg.rules.get(r.id) ?? 0) + 1);
       agg.ruleMatched.add(r.matched);
@@ -412,6 +432,7 @@ async function main() {
       if (!spell || !b1) continue;
       const ruleTotal = sortedRules(spell).map(([id, n]) => `${id} ${n}`).join(', ') || 'none';
       console.log(`${lang}: ${docs.files} files, ${spell.words} words checked, ${spell.unknown} unknown-word lines, ${spell.reportsWithUnknown}/${spell.reports} reports with unknown words, ${spell.unknownWords.size} distinct unknown words`);
+      console.log(`${lang}: ${spell.likely} likely errors`);
       console.log(`${lang}: rules: ${ruleTotal}`);
       if (lang === 'en') console.log(`${lang}: ${spell.british} British forms`);
       console.log(`${lang}: b1 finding lines: ${[...b1.sections.entries()].sort((x, y) => (x[0] < y[0] ? -1 : 1)).map(([k, n]) => `${k} ${n}`).join(', ') || 'none'}`);
@@ -424,11 +445,13 @@ async function main() {
   // Gold and held-out reporting is computed per group after the run.
   const goldReport: Record<string, Record<string, [number, number]>> = {};
   for (const { lang, kind, group } of goldWords) {
-    const [reported, total] = countReported(units, aggs, group);
+    const [reported, total, likely] = countReported(units, aggs, group);
     const bucket = (goldReport[lang] ??= {});
     const key = kind === 'word' ? 'errorWords' : 'correctWords';
     const [r0, t0] = bucket[key] ?? [0, 0];
     bucket[key] = [r0 + reported, t0 + total];
+    const [l0, lt0] = bucket[`${key}Likely`] ?? [0, 0];
+    bucket[`${key}Likely`] = [l0 + likely, lt0 + total];
   }
   for (const { lang, group } of goldFrags) {
     const agg = aggs.get(group);
@@ -445,9 +468,10 @@ async function main() {
 
   const heldoutReport: Record<string, [number, number]> = {};
   for (const { key, group } of heldout) {
-    const [reported, total] = countReported(units, aggs, group);
+    const [reported, total, likely] = countReported(units, aggs, group);
     heldoutReport[key] = [reported, total];
-    console.log(`heldout ${key}: ${reported}/${total} reported`);
+    heldoutReport[`${key}Likely`] = [likely, total];
+    console.log(`heldout ${key}: ${reported}/${total} reported, ${likely} likely errors`);
   }
 
   if (opts.hitsRule) {
@@ -473,6 +497,7 @@ async function main() {
         reports: spell.reports,
         reportsWithUnknown: spell.reportsWithUnknown,
         distinctUnknownWords: spell.unknownWords.size,
+        likelyErrorLines: spell.likely,
         rules: Object.fromEntries(sortedRules(spell)),
         britishForms: lang === 'en' ? spell.british : 0,
         b1Findings: Object.fromEntries([...b1.sections.entries()].sort((x, y) => (x[0] < y[0] ? -1 : 1))),

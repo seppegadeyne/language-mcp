@@ -8,6 +8,7 @@ import { findBritticisms } from './britticisms.js';
 import { protectedForms, type SpellLang } from './protected-forms.js';
 import { findDutchSpellingIssues } from './dutch-spelling.js';
 import { reviewDutchWord, reviewDutchWords } from './dutch-accept.js';
+import { lineStartWords, triageDutch, triageLines } from './dutch-triage.js';
 import { analyzeProse, wordTokens } from './prose.js';
 import { bandTarget, computeReadability, fleschDoumaBand, fleschReadingEaseBand, wiioBand } from './readability.js';
 import { findB1Hits, findNominalizations, analyzeVoice } from './b1rules.js';
@@ -39,14 +40,14 @@ import { checkTranslation, GlossaryError, parseGlossary, type GlossaryEntry } fr
 const molex = new MolexClient();
 
 const server = new McpServer(
-  { name: 'language-mcp', version: '0.17.0' },
+  { name: 'language-mcp', version: '0.18.0' },
   { capabilities: { tools: {} } }
 );
 
 // Agents rewrote correct words only because the dictionary lacks them, and quoted
 // "0 rule findings" as proof of correct grammar: the reports say what they prove.
 const UNKNOWN_WORDS_HEADING =
-  'Unknown words (typo, or a correct name, compound, or new word the dictionary lacks; do not rewrite a correct word for this):';
+  'Unknown words (a typo, or a correct word the dictionary lacks; do not rewrite a correct word):';
 const notInDictionary = (word: string, suggestions: string[]) =>
   `"${word}" is not in the dictionary. That is not proof of an error: names, compounds, and new words are often missing. Closest known words: ${suggestions.length ? suggestions.join(', ') : '(none)'}.`;
 
@@ -84,7 +85,7 @@ server.tool(
     const lines: string[] = [
       `US English check (hunspell en_US + britticism scan)`,
       `${tokens.length} words checked, ${flagged.length} unknown, ${britts.length} British forms.`,
-      'Not checked: grammar (He have), a/an, its/it\'s, missing words, and doubled words.',
+      'Not checked: grammar, a/an, its/it\'s, missing or doubled words.',
     ];
     if (protectedSkipped > 0) lines.push(`${protectedSkipped} words skipped inside protected terms.`);
     if (britts.length > 0) {
@@ -117,7 +118,7 @@ server.tool(
  */
 server.tool(
   'check_dutch_text',
-  'Spell-check Dutch text locally with OpenTaal/hunspell and selected compound, hyphen, and calendar capitalization rules (closed lists of noun pairs, roof materials, place names, and numbers such as 10-daagse). Returns unknown words plus rule findings with suggestions, original positions, rule IDs, explanations, confidence, and Team Taaladvies source links. Not a grammar checker. Mark names, brands, or titles with protected_terms when needed. Use for CVs, cover letters, blog articles, any Dutch prose.',
+  'Spell-check Dutch text locally with OpenTaal/hunspell and selected compound, hyphen, and calendar capitalization rules (closed lists of noun pairs, roof materials, place names, and numbers such as 10-daagse). Lists possible errors first, one per line with suggestions; the other unknown words (mostly correct) follow in compact groups (names, compounds, English, other) with count and first position. Every unknown word is listed, and real errors occur in the groups too. Also returns rule findings with suggestions, original positions, rule IDs, explanations, confidence, and Team Taaladvies source links. Not a grammar checker. Mark names, brands, or titles with protected_terms when needed. Use for CVs, cover letters, blog articles, any Dutch prose.',
   {
     text: z.string().optional().describe('The Dutch text to check (or pass path)'),
     ...sourceSchema,
@@ -138,7 +139,7 @@ server.tool(
       `Dutch spell check (OpenTaal dictionary, local)`,
       `${totalWords} words checked, ${uniqueFlagged} unknown words.`,
       `${rules.length} rule findings (selected patterns; review before changing text).`,
-      'Not checked: verb endings (hij word), agreement (de bedrijf), missing or doubled words, and most separated compounds (klant gegevens).',
+      'Not checked: verb endings, agreement, missing or doubled words, most separated compounds.',
     ];
     if (protectedSkipped > 0) lines.push(`${protectedSkipped} words skipped inside protected terms.`);
     if (flagged.length === 0) {
@@ -146,11 +147,12 @@ server.tool(
         ? 'OK: no unknown words or selected rule findings found.'
         : 'No unknown words found.');
     } else {
-      lines.push(UNKNOWN_WORDS_HEADING);
-      for (const f of flagged) {
-        const sug = f.suggestions.length ? f.suggestions.join(', ') : '(none)';
-        const cnt = f.count > 1 ? ` [${f.count}x]` : '';
-        lines.push(`- ${f.word}${cnt} → ${sug} (position ${f.first_index})`);
+      try {
+        lines.push(...triageLines(await triageDutch(flagged, lineStartWords(text, unknown))));
+      } catch (e) {
+        // Sorting must never cost the report: a hunspell time limit leaves the words unsorted.
+        lines.push(`Not sorted (${e instanceof Error ? e.message : String(e)}): read every word.`);
+        lines.push(...triageLines({ likely: [], names: [], compounds: [], english: [], other: flagged }));
       }
     }
     ruleLines(lines, rules);
@@ -496,7 +498,7 @@ server.tool(
     if (protectedSkipped > 0) lines.push(`${protectedSkipped} words skipped inside protected terms.`);
     lines.push(gram?.status === 'ok'
       ? 'Not checked: missing words, word choice, and literal translations.'
-      : 'Not checked: agreement (les maison), conjugation, a/à, missing words, word choice, and literal translations.');
+      : 'Not checked: agreement, conjugation, a/à, missing words, word choice, and literal translations.');
     if (flagged.length === 0) {
       lines.push(rules.length === 0 && grammarIssues.length === 0
         ? 'OK: no unknown words or selected rule findings found.'
@@ -809,10 +811,14 @@ const GRAMMAR_LIMIT = 100;
 function ruleLines(lines: string[], rules: Array<Omit<ReturnType<typeof findDutchSpellingIssues>[number], 'confidence'> & { confidence: string }>, header = 'Rule-based spelling findings:'): void {
   if (rules.length === 0) return;
   lines.push(header);
+  const explained = new Set<string>(); // the same explanation and source once per report
   for (const hit of rules) {
     lines.push(`- [${hit.ruleId}] "${hit.matched}" → "${hit.suggestion}" (position ${hit.index}, end ${hit.end}; ${hit.confidence} confidence)`);
-    lines.push(`  ${hit.explanation}`);
-    lines.push(`  Source: ${hit.source.url} (${hit.source.name}, ${hit.source.rule}; checked ${hit.source.checked})`);
+    for (const line of [`  ${hit.explanation}`, `  Source: ${hit.source.url} (${hit.source.name}, ${hit.source.rule}; checked ${hit.source.checked})`]) {
+      if (explained.has(line)) continue;
+      explained.add(line);
+      lines.push(line);
+    }
   }
 }
 

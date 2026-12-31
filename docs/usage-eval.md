@@ -33,6 +33,8 @@ npx tsx tests/eval/usage-corpus.ts --calls
   in an earlier file. Pages were checked many times, and repeats inflate the counts.
 - `--calls` replays old calls with their original parameters, when the call held the
   text itself or the file still exists.
+- Since 0.18.0 the output also counts the likely errors of the Dutch report, per
+  language and for each gold and held-out list (`...Likely` in the saved JSON).
 - `--dir` reads a folder of `.txt` files or a `.jsonl` file with independent text.
 - `python3 tests/eval/build-usage-gold.py` rebuilds the Dutch gold lists.
 

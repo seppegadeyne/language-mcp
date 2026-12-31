@@ -42,9 +42,10 @@ test('usage corpus: removes repeated paragraphs, counts, saves, and compares', (
     // One-letter words are not checked: 6 + 4 words in a.txt, 5 in b.txt.
     assert.equal(j.languages.nl.words, 14);
     assert.equal(j.languages.nl.unknownWordLines, 1);
+    assert.equal(j.languages.nl.likelyErrorLines, 1);
     assert.equal(j.languages.nl.rules['nl-calendar-lowercase'], 1);
     assert.equal(j.languages.nl.errors, 0);
-    assert.deepEqual(j.gold.nl, { errorWords: [1, 2], correctWords: [0, 1], errorFragments: [1, 1] });
+    assert.deepEqual(j.gold.nl, { errorWords: [1, 2], errorWordsLikely: [1, 2], correctWords: [0, 1], correctWordsLikely: [0, 1], errorFragments: [1, 1] });
     assert.match(first.stdout, /«Maandag» is er een fietz/, 'the hit points at the word');
     const second = run(data, '--lang', 'nl', '--compare', save);
     assert.match(second.stdout, /compare: no differences/);

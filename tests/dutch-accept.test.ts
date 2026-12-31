@@ -5,6 +5,7 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
 import { reviewDutchWords } from '../src/dutch-accept';
 import { extractWords } from '../src/tokenize';
+import { reportedWords } from './helpers/dutch-report';
 
 const client = new Client({ name: 'dutch-accept-test', version: '1.0.0' });
 
@@ -17,8 +18,7 @@ async function call(tool: string, args: Record<string, unknown>): Promise<string
 const check = (text: string, protected_terms?: string[]) =>
   call('check_dutch_text', { text, ...(protected_terms ? { protected_terms } : {}) });
 
-/** Reported spelling words, from the "- word → ..." lines. */
-const reported = (out: string) => [...out.matchAll(/^- (?!\[)(.+?)(?: \[\d+x\])? → /gm)].map((m) => m[1]).sort();
+const reported = (out: string) => reportedWords(out).map((r) => r.word).sort();
 
 /** Every good sentence is silent; every bad sentence reports exactly its word. */
 async function rule(good: string[], bad: Array<[sentence: string, word: string]>) {
@@ -101,7 +101,7 @@ describe('correct Dutch forms the dictionary check used to report', { timeout: 1
     const text = 'Eén fiets is genoeg. Daarna komt een 3D-ilustratie op Oktober. Tot slot een AI-agnet.';
     const out = await check(text);
     for (const word of ['3D-ilustratie', 'Oktober', 'AI-agnet']) {
-      assert.match(out, new RegExp(`- ${word} → .*\\(position ${text.indexOf(word)}\\)`), out);
+      assert.equal(reportedWords(out).find((r) => r.word === word)?.position, text.indexOf(word), out);
     }
     assert.match(out, /3 unknown words/);
     const odd = 'E\u00e9n AI-\u00adagent, excl\u00ad. btw en een 3D-il\u00adlustratie.'.normalize('NFD');

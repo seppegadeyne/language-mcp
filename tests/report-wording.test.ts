@@ -28,7 +28,7 @@ const UNCHECKED: Array<[tool: string, args: Record<string, unknown>, classes: Ar
     [/grammar/, 'He have two bikes.'],
     [/a\/an/, 'This is a apple.'],
     [/its\/it's/, 'Its a good day.'],
-    [/missing words/, 'We help you with choice of a roof.'],
+    [/missing or doubled words/, 'We help you with choice of a roof.'],
     [/doubled words/, 'The the end.'],
   ]],
   ['check_french_text', { grammar: 'off' }, [
@@ -68,9 +68,14 @@ describe('report wording', { timeout: 60000 }, () => {
     }
   });
 
-  it('gives every language the same heading above unknown words', async () => {
+  it('tells in the Dutch group heading not to rewrite a correct word', async () => {
+    const out = await call('check_dutch_text', { text: 'Wij bellen Qzxva.' });
+    assert.match(out, /^Other unknown words \(1, mostly correct; check quickly, do not rewrite a correct word; .*\):$/m);
+  });
+
+  it('gives the other languages the same heading above unknown words', async () => {
     const headings = new Set<string>();
-    for (const tool of ['check_dutch_text', 'check_us_english_text', 'check_french_text', 'check_finnish_text']) {
+    for (const tool of ['check_us_english_text', 'check_french_text', 'check_finnish_text']) {
       headings.add(/^Unknown words .*$/m.exec(await call(tool, { text: 'Qzxva.' }))?.[0] ?? tool);
     }
     assert.equal(headings.size, 1, [...headings].join('\n'));
