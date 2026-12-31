@@ -289,7 +289,7 @@ describe('Finnish tools over MCP (scrubbed env, fake Voikko)', { timeout: 120000
     it('rejects an unknown word with suggestions', async () => {
       const r = await call('validate_finnish_word', { word: 'kisssa' });
       assert.ok(!r.isError);
-      assert.match(r.text, /"kisssa" is NOT correct\. Suggestions: kissa/);
+      assert.match(r.text, /"kisssa" is not in the dictionary\. .* Closest known words: kissa/);
     });
     it('strips a soft hyphen before checking the word', async () => {
       const r = await call('validate_finnish_word', { word: 'kis\u00ADsa' });

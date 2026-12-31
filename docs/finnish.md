@@ -126,7 +126,8 @@ Finnish spell check (Voikko 4.3.3, dictionary fi-x-standard, external process, l
 9 words checked, 1 unknown words.
 3 rule findings (selected patterns; review before changing text).
 Grammar: Voikko grammar checker (external process; selected error codes), 0 findings.
-Potential spelling errors (suggestions = closest corrections):
+Not checked: most agreement errors, missing words, word choice, and literal translations.
+Unknown words (typo, or a correct name, compound, or new word the dictionary lacks; do not rewrite a correct word for this):
 - Kisssa → Kiassa, Kissa, Kissaa, Kisassa, Kisussa (position 49)
 Rule-based spelling findings:
 - [fi-fixed-phrase] "alunperin" → "alun perin" (position 6, end 15; medium confidence)
@@ -254,7 +255,7 @@ reported (code 6 gave proper names, code 17 gave titles and fragments):
 Parameters: `word`. Output with one real example:
 
 ```text
-"kisssa" is NOT correct. Suggestions: kissa, kissaa, kisassa, kisussa, Kiassa (Voikko 4.3.3, dictionary fi-x-standard)
+"kisssa" is not in the dictionary. That is not proof of an error: names, compounds, and new words are often missing. Closest known words: kissa, kissaa, kisassa, kisussa, Kiassa. (Voikko 4.3.3, dictionary fi-x-standard)
 ```
 
 Accepts case endings after a colon (`EU:n`), hyphenated compounds

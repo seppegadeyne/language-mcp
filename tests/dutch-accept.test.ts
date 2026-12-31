@@ -124,10 +124,10 @@ describe('correct Dutch forms the dictionary check used to report', { timeout: 1
     assert.equal(await validate('Oktober'), '"Oktober" is written with a lowercase letter: oktober. A capital is correct only at the start of a sentence.');
     // The Dutch second look stays out of the other languages.
     for (const word of ['Traffic', 'Eén', '3D-illustratie']) {
-      assert.match(await call('validate_french_word', { word }), /is NOT correct\. Suggestions:/, word);
+      assert.match(await call('validate_french_word', { word }), /is not in the dictionary\./, word);
     }
     for (const word of ['Ijzer', 'AI-agnet', 'excll.', 'excl', 'eén', '3D-ilustratie', 'Oktobr', 'photo.jpg']) {
-      assert.match(await validate(word), /is NOT correct\. Suggestions:/, word);
+      assert.match(await validate(word), /is not in the dictionary\./, word);
     }
   });
 

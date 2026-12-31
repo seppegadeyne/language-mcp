@@ -169,7 +169,7 @@ describe('French tools over MCP (scrubbed env, source server)', { timeout: 12000
       assert.match((await call('validate_french_word', { word: "aujourd'hui" })).text, /is spelled correctly/);
       assert.match((await call('validate_french_word', { word: 'aujourd’hui' })).text, /is spelled correctly/);
       const bad = await call('validate_french_word', { word: 'sécurté' });
-      assert.match(bad.text, /is NOT correct\. Suggestions: sécurité/);
+      assert.match(bad.text, /is not in the dictionary\. .* Closest known words: sécurité/);
     });
   });
 

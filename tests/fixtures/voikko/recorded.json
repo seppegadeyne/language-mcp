@@ -944,6 +944,21 @@
       ],
       "a": []
     },
+    "Me": {
+      "c": true,
+      "s": [],
+      "a": [
+        [
+          "BASEFORM=me",
+          "CLASS=asemosana",
+          "FSTOUTPUT=[Lr][Xp]me[X]me[Sn][Nm]",
+          "NUMBER=plural",
+          "SIJAMUOTO=nimento",
+          "STRUCTURE==pp",
+          "WORDBASES=+me(me)"
+        ]
+      ]
+    },
     "Menun": {
       "c": true,
       "s": [],
@@ -956,6 +971,39 @@
           "SIJAMUOTO=omanto",
           "STRUCTURE==ppppp",
           "WORDBASES=+menu(menu)"
+        ]
+      ]
+    },
+    "Minä": {
+      "c": true,
+      "s": [],
+      "a": [
+        [
+          "BASEFORM=mikä",
+          "CLASS=asemosana",
+          "FSTOUTPUT=[Lr][Xp]mikä[X]mi[Ses][Ny]nä",
+          "NUMBER=singular",
+          "SIJAMUOTO=olento",
+          "STRUCTURE==pppp",
+          "WORDBASES=+mikä(mikä)"
+        ],
+        [
+          "BASEFORM=minä",
+          "CLASS=asemosana",
+          "FSTOUTPUT=[Lr][Xp]minä[X]min[Sn][Ny]ä",
+          "NUMBER=singular",
+          "SIJAMUOTO=nimento",
+          "STRUCTURE==pppp",
+          "WORDBASES=+minä(minä)"
+        ],
+        [
+          "BASEFORM=minä",
+          "CLASS=nimisana",
+          "FSTOUTPUT=[Ln][Xp]minä[X]min[Sn][Ny]ä",
+          "NUMBER=singular",
+          "SIJAMUOTO=nimento",
+          "STRUCTURE==pppp",
+          "WORDBASES=+minä(minä)"
         ]
       ]
     },
@@ -1209,6 +1257,11 @@
           "WORDBASES=+presidentti(presidentti)"
         ]
       ]
+    },
+    "Qzxva.": {
+      "c": false,
+      "s": [],
+      "a": []
     },
     "Ravintolan": {
       "c": true,
@@ -5392,6 +5445,11 @@
           "WORDBASES=+katto(katto)"
         ]
       ]
+    },
+    "katon.": {
+      "c": true,
+      "s": [],
+      "a": []
     },
     "katsot": {
       "c": true,
@@ -12135,6 +12193,11 @@
       "s": [],
       "a": []
     },
+    "qzxva": {
+      "c": false,
+      "s": [],
+      "a": []
+    },
     "raaka-aineet": {
       "c": true,
       "s": [],
@@ -16692,6 +16755,24 @@
         ]
       ]
     },
+    "täällä": {
+      "c": true,
+      "s": [],
+      "a": [
+        [
+          "BASEFORM=täällä",
+          "CLASS=seikkasana",
+          "FSTOUTPUT=[Ls][Xp]täällä[X]täällä",
+          "STRUCTURE==pppppp",
+          "WORDBASES=+täällä(täällä)"
+        ]
+      ]
+    },
+    "täällä.": {
+      "c": true,
+      "s": [],
+      "a": []
+    },
     "usein": {
       "c": true,
       "s": [],
@@ -18967,6 +19048,7 @@
     "Minä tulla.": [
       "[code=17, level=0, descr=\"\", stpos=0, len=11, suggs={}] (Sentence should contain one or more main verbs.)"
     ],
+    "Qzxva.": [],
     "Tämä on on hyvä. Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!Hei!": [
       "[code=8, level=0, descr=\"\", stpos=5, len=5, suggs={\"on\"}] (Remove duplicate word.)"
     ],

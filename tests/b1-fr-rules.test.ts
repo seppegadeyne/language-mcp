@@ -172,7 +172,7 @@ describe('check_french_text grammar lane over MCP (fake Grammalecte install)', {
     assert.match(text, /Grammar findings \(Grammalecte; review hints, not verdicts\):\n- \[fr-grammar-gn\] "enfant" → "enfants" \(position 4, end 10; medium confidence\)/);
     assert.match(text, /\[fr-elision\] "que il"/);
     assert.doesNotMatch(text, /overlaps our elision rule/);
-    assert.doesNotMatch(text, /Grammar and agreement are not checked/);
+    assert.doesNotMatch(text, /Not checked: agreement/);
   });
 });
 
@@ -212,7 +212,7 @@ describe('French tools over MCP (scrubbed env, source server)', { timeout: 12000
   it('check_french_text reports that grammar was not checked when Grammalecte is off', async () => {
     const r = await call('check_french_text', { text: 'Les enfant sont partis.' });
     assert.match(r.text, /Grammar: not checked \(disabled by LANGUAGE_MCP_GRAMMALECTE=off/);
-    assert.match(r.text, /\(Grammar and agreement are not checked\.\)/);
+    assert.match(r.text, /^Not checked: agreement/m);
     const off = await call('check_french_text', { text: 'Les enfant sont partis.', grammar: 'off' });
     assert.match(off.text, /Grammar: off\./);
   });

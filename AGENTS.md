@@ -113,6 +113,10 @@ Guidelines for AI agents (Hermes, etc.) working in this repository.
   hyphenated compounds with a dictionary word or digit code (Dutch and English),
   and a closed list of Finnish case endings. Rule layers do not use these forms.
   It is not a general whitelist: add a form only with a must-still-report test.
+- An unknown word is never called wrong (`UNKNOWN_WORDS_HEADING`, `notInDictionary`
+  in `src/server.ts`; same wording in every language). Each spelling report has one
+  `Not checked:` line. When a rule covers a class on it, shorten the line and move
+  the example in `tests/report-wording.test.ts` to a positive test.
 - Calendar homographs require explicit time cues. Preserve marked titles,
   quoted text, and caller-supplied case-sensitive `protected_terms`. Do not
   claim universal proper-name recognition or general grammar checking.

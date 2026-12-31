@@ -39,11 +39,18 @@ import { checkTranslation, GlossaryError, parseGlossary, type GlossaryEntry } fr
 const molex = new MolexClient();
 
 const server = new McpServer(
-  { name: 'language-mcp', version: '0.16.4' },
+  { name: 'language-mcp', version: '0.16.5' },
   { capabilities: { tools: {} } }
 );
 
-/** Shared by the three spelling tools: same contract in every language. */
+// Agents rewrote correct words only because the dictionary lacks them, and quoted
+// "0 rule findings" as proof of correct grammar: the reports say what they prove.
+const UNKNOWN_WORDS_HEADING =
+  'Unknown words (typo, or a correct name, compound, or new word the dictionary lacks; do not rewrite a correct word for this):';
+const notInDictionary = (word: string, suggestions: string[]) =>
+  `"${word}" is not in the dictionary. That is not proof of an error: names, compounds, and new words are often missing. Closest known words: ${suggestions.length ? suggestions.join(', ') : '(none)'}.`;
+
+/** Shared by the four spelling tools: same contract in every language. */
 const PROTECTED_TERMS_SCHEMA = z.array(z.string().min(1).max(200)).max(100).optional();
 
 const READ_ONLY = {
@@ -77,6 +84,7 @@ server.tool(
     const lines: string[] = [
       `US English check (hunspell en_US + britticism scan)`,
       `${tokens.length} words checked, ${flagged.length} unknown, ${britts.length} British forms.`,
+      'Not checked: grammar (He have), a/an, its/it\'s, missing words, and doubled words.',
     ];
     if (protectedSkipped > 0) lines.push(`${protectedSkipped} words skipped inside protected terms.`);
     if (britts.length > 0) {
@@ -89,7 +97,7 @@ server.tool(
     }
     const unknownOnly = flagged.filter((f) => !britishWords.has(f.word.toLowerCase()));
     if (unknownOnly.length > 0) {
-      lines.push('Unknown words (typos or proper nouns):');
+      lines.push(UNKNOWN_WORDS_HEADING);
       for (const f of unknownOnly) {
         const sug = f.suggestions.length ? f.suggestions.join(', ') : '(none)';
         const cnt = f.count > 1 ? ` [${f.count}x]` : '';
@@ -130,6 +138,7 @@ server.tool(
       `Dutch spell check (OpenTaal dictionary, local)`,
       `${totalWords} words checked, ${uniqueFlagged} unknown words.`,
       `${rules.length} rule findings (selected patterns; review before changing text).`,
+      'Not checked: verb endings (hij word), agreement (de bedrijf), missing or doubled words, and most separated compounds (productie hal).',
     ];
     if (protectedSkipped > 0) lines.push(`${protectedSkipped} words skipped inside protected terms.`);
     if (flagged.length === 0) {
@@ -137,7 +146,7 @@ server.tool(
         ? 'OK: no unknown words or selected rule findings found.'
         : 'No unknown words found.');
     } else {
-      lines.push('Potential spelling errors (suggestions = closest corrections):');
+      lines.push(UNKNOWN_WORDS_HEADING);
       for (const f of flagged) {
         const sug = f.suggestions.length ? f.suggestions.join(', ') : '(none)';
         const cnt = f.count > 1 ? ` [${f.count}x]` : '';
@@ -485,13 +494,15 @@ server.tool(
     else if (gram.status === 'unavailable') lines.push(`Grammar: not checked (${gram.detail}${/=off/.test(gram.detail ?? '') ? '' : '; install Grammalecte under ~/.local/share/grammalecte/<version> or set LANGUAGE_MCP_GRAMMALECTE_DIR'}).`);
     else lines.push(`Grammar: not checked (Grammalecte error: ${gram.detail}).`);
     if (protectedSkipped > 0) lines.push(`${protectedSkipped} words skipped inside protected terms.`);
-    const grammarNote = gram?.status === 'ok' ? '' : ' (Grammar and agreement are not checked.)';
+    lines.push(gram?.status === 'ok'
+      ? 'Not checked: missing words, word choice, and literal translations.'
+      : 'Not checked: agreement (les maison), conjugation, a/à, missing words, word choice, and literal translations.');
     if (flagged.length === 0) {
       lines.push(rules.length === 0 && grammarIssues.length === 0
-        ? `OK: no unknown words or selected rule findings found.${grammarNote}`
-        : `No unknown words found.${grammarNote}`);
+        ? 'OK: no unknown words or selected rule findings found.'
+        : 'No unknown words found.');
     } else {
-      lines.push('Potential spelling errors (suggestions = closest corrections):');
+      lines.push(UNKNOWN_WORDS_HEADING);
       for (const f of flagged) {
         const sug = f.suggestions.length ? f.suggestions.join(', ') : '(none)';
         const cnt = f.count > 1 ? ` [${f.count}x]` : '';
@@ -955,7 +966,7 @@ server.tool(
  */
 server.tool(
   'validate_us_english_word',
-  'Quickly check a single word locally for correct US English spelling, with suggestions. Also detect British spelling.',
+  'Quickly check a single word locally for correct US English spelling, with suggestions. Also detect British spelling. A word outside the dictionary is not necessarily wrong.',
   {
     word: z.string().describe('Single English word'),
   },
@@ -971,8 +982,7 @@ server.tool(
       parts.push(`"${clean}" is British English: use "${britts[0].american}".`);
     }
     if (r && !r.correct && britts.length === 0) {
-      const sug = r.suggestions.length ? r.suggestions.join(', ') : '(no suggestions)';
-      return { content: [{ type: 'text', text: `"${clean}" is NOT correct in US English. Suggestions: ${sug}` }] };
+      return { content: [{ type: 'text', text: notInDictionary(clean, r.suggestions) }] };
     }
     if (!r) {
       return { content: [{ type: 'text', text: `Could not check "${clean}".` }], isError: true };
@@ -987,7 +997,7 @@ server.tool(
  */
 server.tool(
   'validate_dutch_word',
-  'Quickly check a single Dutch word locally for correct spelling, with suggestions for spelling errors.',
+  'Quickly check a single Dutch word locally for correct spelling, with suggestions for spelling errors. A word outside the dictionary is not necessarily wrong.',
   {
     word: z.string().describe('Single Dutch word'),
   },
@@ -1007,8 +1017,7 @@ server.tool(
     if (review) {
       return { content: [{ type: 'text', text: `"${clean}" is written with a lowercase letter: ${review.lowercase}. A capital is correct only at the start of a sentence.` }] };
     }
-    const sug = r.suggestions.length ? r.suggestions.join(', ') : '(no suggestions)';
-    return { content: [{ type: 'text', text: `"${clean}" is NOT correct. Suggestions: ${sug}` }] };
+    return { content: [{ type: 'text', text: notInDictionary(clean, r.suggestions) }] };
   }
 );
 
@@ -1039,7 +1048,7 @@ server.tool(
  */
 server.tool(
   'validate_french_word',
-  'Quickly check a single French word locally for correct spelling (Dicollecte "toutes variantes", straight or typographic apostrophe), with suggestions for spelling errors.',
+  'Quickly check a single French word locally for correct spelling (Dicollecte "toutes variantes", straight or typographic apostrophe), with suggestions for spelling errors. A word outside the dictionary is not necessarily wrong.',
   {
     word: z.string().describe('Single French word'),
   },
@@ -1056,8 +1065,7 @@ server.tool(
     if (r.correct) {
       return { content: [{ type: 'text', text: `"${clean}" is spelled correctly.` }] };
     }
-    const sug = r.suggestions.length ? r.suggestions.join(', ') : '(no suggestions)';
-    return { content: [{ type: 'text', text: `"${clean}" is NOT correct. Suggestions: ${sug}` }] };
+    return { content: [{ type: 'text', text: notInDictionary(clean, r.suggestions) }] };
   }
 );
 
@@ -1220,13 +1228,13 @@ server.tool(
     else if (gram.status === 'ok') lines.push(`Grammar: Voikko grammar checker (external process; selected error codes), ${grammarIssues.length} findings.`);
     else lines.push(`Grammar: not checked (${gram.detail}).`);
     if (protectedSkipped > 0) lines.push(`${protectedSkipped} words skipped inside protected terms.`);
-    const grammarNote = gram?.status === 'ok' ? '' : ' (Grammar is not checked.)';
+    lines.push(`Not checked: ${gram?.status === 'ok' ? 'most agreement errors' : 'grammar'}, missing words, word choice, and literal translations.`);
     if (unknown.length === 0 && rules.length === 0 && review.length === 0 && grammarIssues.length === 0) {
-      lines.push(`OK: no unknown words, rule findings, or grammar findings found.${grammarNote}`);
+      lines.push('OK: no unknown words, rule findings, or grammar findings found.');
     } else if (unknown.length === 0) {
-      lines.push(`No unknown words found.${grammarNote}`);
+      lines.push('No unknown words found.');
     } else {
-      lines.push('Potential spelling errors (suggestions = closest corrections):');
+      lines.push(UNKNOWN_WORDS_HEADING);
       for (const f of unknown) {
         const sug = f.suggestions.length ? f.suggestions.join(', ') : '(none)';
         lines.push(`- ${truncate(f.word, 80)}${f.count > 1 ? ` [${f.count}x]` : ''} → ${sug} (position ${f.first_index})`);
@@ -1251,7 +1259,7 @@ server.tool(
  */
 server.tool(
   'validate_finnish_word',
-  'Quickly check a single Finnish word locally with Voikko (installed separately, external process) for correct spelling, with suggestions for spelling errors. Accepts case endings after a colon (EU:n), hyphenated compounds (linja-auto), and apostrophes (vaa\'an).',
+  'Quickly check a single Finnish word locally with Voikko (installed separately, external process) for correct spelling, with suggestions for spelling errors. A word outside the dictionary is not necessarily wrong. Accepts case endings after a colon (EU:n), hyphenated compounds (linja-auto), and apostrophes (vaa\'an).',
   {
     word: z.string().describe('Single Finnish word'),
   },
@@ -1270,8 +1278,7 @@ server.tool(
     const via = `(Voikko ${status.version ?? 'unknown'}, dictionary ${status.dictionary})`;
     if (!r) return { content: [{ type: 'text', text: `Could not check "${clean}".` }], isError: true };
     if (r.correct) return { content: [{ type: 'text', text: `"${clean}" is spelled correctly. ${via}` }] };
-    const sug = r.suggestions.length ? r.suggestions.join(', ') : '(no suggestions)';
-    return { content: [{ type: 'text', text: `"${clean}" is NOT correct. Suggestions: ${sug} ${via}` }] };
+    return { content: [{ type: 'text', text: `${notInDictionary(clean, r.suggestions)} ${via}` }] };
   }
 );
 
