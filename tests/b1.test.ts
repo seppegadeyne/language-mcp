@@ -4,7 +4,7 @@ import { countSyllables } from '../src/syllables.js';
 import { analyzeProse, stripNonProse, protectAbbreviations, splitSentences, wordTokens } from '../src/prose.js';
 import { bandTarget, computeReadability, fleschDoumaBand } from '../src/readability.js';
 import { findB1Hits, findNominalizations, analyzeVoice } from '../src/b1rules.js';
-import { detectPassives, hunspellMorph, isPastParticiple } from '../src/passive.js';
+import { detectPassives, hunspellMorph, isPastParticiple, participleForms } from '../src/passive.js';
 
 describe('syllables', () => {
   it('counts basic Dutch words correctly', () => {
@@ -227,14 +227,16 @@ describe('b1 rules', () => {
 });
 
 describe('passive voice', () => {
-  it('hunspellMorph identifies participles via VBpe tag or bare lemma', async () => {
-    const morph = await hunspellMorph(['gemaakt', 'verstuurd', 'gemaakte', 'pizze', 'morgen', 'tijd']);
-    assert.ok(isPastParticiple('gemaakt', morph.get('gemaakt')));
-    assert.ok(isPastParticiple('verstuurd', morph.get('verstuurd')));
-    assert.ok(isPastParticiple('gemaakte', morph.get('gemaakte')));
-    assert.equal(isPastParticiple('pizze', morph.get('pizze')), false);
-    assert.equal(isPastParticiple('morgen', morph.get('morgen')), false);
-    assert.equal(isPastParticiple('tijd', morph.get('tijd')), false);
+  it('identifies bare participles via the VBpe tag of the -e form', async () => {
+    const words = ['gemaakt', 'verstuurd', 'gemaakte', 'pizze', 'morgen', 'tijd'];
+    const morph = await hunspellMorph(words.flatMap((w) => [w, ...participleForms(w)]));
+    assert.ok(isPastParticiple('gemaakt', morph));
+    assert.ok(isPastParticiple('verstuurd', morph));
+    // The inflected form is attributive ("de gemaakte fout"), never part of a passive.
+    assert.equal(isPastParticiple('gemaakte', morph), false);
+    assert.equal(isPastParticiple('pizze', morph), false);
+    assert.equal(isPastParticiple('morgen', morph), false);
+    assert.equal(isPastParticiple('tijd', morph), false);
   });
 
   it('detects wordt + participle as word-passive', async () => {

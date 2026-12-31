@@ -30,6 +30,16 @@ changes in evidence.
   extra formulas, new rules) must re-run the harness and compare against this
   baseline in their PR.
 
+## Passive voice, v0.18.1
+
+Share of sentences with a passive finding, complex versus simple side, before
+and after the Dutch passive rework (fresh runs of the harness):
+
+| Version | Complex | Simple | Separation |
+|---|---|---|---|
+| 0.18.0 | 19.85% | 5.19% | 14.7 points |
+| 0.18.1 | 22.37% | 5.42% | 17.0 points |
+
 ## Rules of engagement
 
 - The corpus is evaluation data, never runtime input: no corpus sentence may

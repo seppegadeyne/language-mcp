@@ -111,11 +111,14 @@ validated text norm. What the tool measures:
 - Sentence and paragraph length against configurable thresholds (defaults:
   warn >15, flag >20 words per sentence; 150 words per paragraph, matching
   common editorial guidelines).
-- Passive voice: `hunspell -m` morphology batch plus an auxiliary window
-  (wordt/worden/werd + past participle = high confidence; is/zijn + past
-  participle = low-confidence zijn-passive; "door" agent noted). These are
-  review flags: context-free morphology cannot tell a genuine passive from
-  a copula construction, so editors judge each hit.
+- Passive voice: `hunspell -m` morphology batch plus the words around the
+  auxiliary (wordt/worden/werd + past participle = high confidence; is/zijn +
+  past participle = low-confidence zijn-passive; "door" agent noted). The
+  participle may come first ("gebruikt wordt", "geplaatst kan worden").
+  Weak participles are checked against the dictionary, strong ones against a
+  closed list, and possessive "zijn" and fixed adjectives ("is geschikt") are
+  not reported. These are review flags: a state and a perfect tense can look
+  the same, so editors judge each hit.
 - Officialese jargon with plain alternatives (betreffende → over, thans →
   nu, in het kader van → voor...), filler words, and idioms to avoid for
   NT2 readers, each with the match position in the source text.
@@ -132,7 +135,8 @@ evaluation-only — nothing from it runs at check time) with a harness that
 measures how much more often each proxy flags the complex side of a pair
 (`tests/eval/b1-amsterdam.ts`, committed baseline in
 `tests/eval/baseline-v1.json`, protocol in `docs/b1-eval.md`). On that set,
-passive voice separates +11.8 percentage points and sentence length +10.4;
+passive voice separates +17.0 percentage points (v0.18.1; the committed
+baseline file predates it and shows +11.8) and sentence length +10.4;
 the rare-word signal separates +3.8; nominalization density and the
 long-word share barely separate, and the readability formulas have 0%
 coverage on single sentences because of the short-sample guard.

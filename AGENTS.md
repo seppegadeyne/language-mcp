@@ -48,11 +48,15 @@ Guidelines for AI agents (Hermes, etc.) working in this repository.
   jargon, filler, idioms, nominalization density, je/u voice consistency),
   NOT a validated B1 verdict. Keep that positioning in descriptions.
 - Passive detection runs a separate `hunspell -m` batch (`src/passive.ts`):
-  the `-a` ispell pipe returns no morphology. OpenTaal's nl.aff uses `ts:`/
-  `st:` fields (not `is:` fields), bare participles get no `ts:VBpe` tag
-  (only affix-derived forms do), and separable compounds analyze as compound
-  stems (`uitgevoerd` → `uit st:gevoerd`). Protocol notes are in
-  `src/passive.ts` comments.
+  the `-a` ispell pipe returns no morphology. A weak participle (-d/-t) counts
+  only when its -e form has `ts:VBpe` (inseparable verbs: `ts:VBh1`) with the
+  word as stem, so nouns (`onderhoud`, `gewicht`) drop out; inflected forms are
+  attributive. Strong participles (-n) come from the closed list in
+  `src/dutch-participles.ts`; separable prefixes are derived. Per auxiliary it
+  looks back one word (two across a modal), else forward to the end of the
+  clause (3 words for `zijn`), and skips possessive `zijn`, participles before
+  a noun, and fixed adjectives. Keep `gesloten` reported. Extend the closed
+  lists with a test for both directions.
 - Thresholds (sentence/paragraph length, Flesch-Douma minimum, voice) are
   tool parameters because sector conventions differ; do not hard-code new
   limits inside the modules.

@@ -230,6 +230,7 @@ Readability:
 - Paragraphs: 1 (0 over 150 words)
 
 Passive voice (review flags, not verdicts):
+- "wordt verwerkt" — "De betaling wordt verwerkt binnen vijf werkdagen en de levering volgt daarna." (position 65)
 - "wordt gezien" — "In het voorjaar volgt een verplichte audit van alle facturen zodat geen enkel bedrag over…" (position 318)
 
 Jargon and vague wording (plain alternatives):
