@@ -1,0 +1,86 @@
+/**
+ * Formal words and wordy phrases for the Dutch B1 tool, each with a plain
+ * alternative that a public plain-language source gives for it. Agents paste the
+ * alternative into the text, so an entry needs one that fits most sentences.
+ * Not chosen on the Amsterdam evaluation corpus (docs/b1-eval.md).
+ */
+import type { B1Rule } from './b1rules.js';
+
+const TT = 'https://www.vlaanderen.be/team-taaladvies/taaladviezen/teksten-schrijven/formulering/woordgebruik-';
+const TT_FORMAL = `${TT}formele-woorden`;
+const TT_WORDY = `${TT}omslachtige-formuleringen`;
+const OZ = 'https://onzetaal.nl/taalloket/modern-taalgebruik';
+
+// A phrase stays on one line: [^\S\n] is a space, tab, or no-break space.
+export const FORMAL_RULES: Array<B1Rule & { source: string }> = [
+  { re: /\b(?:indien)\b/gimu, plain: 'als', source: TT_FORMAL },
+  { re: /(?<!te )\b(?:dient|dienen|diende|dienden)\b(?![^\S\n]+(?:als|om|tot|ertoe)\b)(?:[^\S\n]+(?!(?:als|om|tot|ertoe)\b)(?!(?:in|op|toe|aan)[^\S\n]+(?:en|of|maar)\b)[^\s,;:.!?()]+){0,8}?[^\S\n]+te[^\S\n]+(?!allen\b)(?:\p{L}+en|zijn|doen|gaan|staan|slaan|zien)\b/gimu, plain: 'moeten', source: 'https://www.vlaanderen.be/team-taaladvies/taaladviezen/moeten-dienen-te', note: 'dient ... te -> moet; drop "te"' },
+  { re: /\b(?:middels)\b/gimu, plain: 'met, via', source: 'https://taaladvies.net/middels-of-door-middel-van-of-met/' },
+  { re: /\b(?:alsmede|alsook)\b/gimu, plain: 'en, en ook', source: TT_FORMAL },
+  { re: /\b(?:teneinde)\b/gimu, plain: 'om', source: TT_FORMAL },
+  { re: /\b(?:inzake)\b/gimu, plain: 'over', source: TT_FORMAL },
+  { re: /\bomtrent\b(?![^\S\n]+\d)/gimu, plain: 'over', source: TT_FORMAL },
+  { re: /\b(?:hieromtrent|daaromtrent|dienaangaande)\b/gimu, plain: 'hierover, daarover', source: OZ },
+  { re: /(?<!dien)\baangaande\b/gimu, plain: 'over', source: OZ },
+  { re: /\b(?:hetgeen)\b/gimu, plain: 'wat', source: TT_FORMAL },
+  { re: /\b(?:reeds)\b/gimu, plain: 'al', source: TT_FORMAL },
+  { re: /\b(?:tevens)\b/gimu, plain: 'ook', source: TT_FORMAL },
+  { re: /\b(?:doch)\b/gimu, plain: 'maar', source: TT_FORMAL },
+  { re: /\bten?[^\S\n]+allen?[^\S\n]+tijden?\b/gimu, plain: 'altijd', source: TT_FORMAL },
+  { re: /\b(?:alvorens|vooraleer)\b/gimu, plain: 'voordat', source: 'https://www.vlaanderen.be/team-taaladvies/taaladviezen/vooraleer-alvorens-voordat-voor', note: 'before "te": voordat je ...' },
+  { re: /\b(?:ten[^\S\n]+gevolge[^\S\n]+van|tengevolge[^\S\n]+van)\b/gimu, plain: 'door', source: TT_WORDY },
+  { re: /\b(?:desbetreffende|desbetreffend)\b/gimu, plain: 'betrokken; die, dat', source: 'https://www.vlaanderen.be/taaladvies/betreffende-desbetreffende', note: 'often simply die or dat' },
+  { re: /\b(?:onderhavige|onderhavig)\b/gimu, plain: 'deze, dit', source: OZ, note: 'de onderhavige X -> deze X' },
+  { re: /\b(?:bovengenoemde|bovengenoemd|eerdergenoemde|eerdergenoemd|voormelde|voormeld|vorenstaande)\b/gimu, plain: 'deze, dit', source: OZ, note: 'de bovengenoemde X -> deze X' },
+  { re: /\bdusdanig\b|(?<!als )\bzodanig\b/gimu, plain: 'zo', source: OZ },
+  { re: /\baangezien\b(?![^\S\n]+voor\b)(?![^\S\n]*[.,;!?])/gimu, plain: 'omdat', source: TT_FORMAL },
+  { re: /\b(?:vermits)\b/gimu, plain: 'omdat', source: TT_FORMAL },
+  { re: /\bingeval\b|(?<!voor )\bin[^\S\n]+het[^\S\n]+geval[^\S\n]+dat\b(?=[^\S\n]+\w)/gimu, plain: 'als', source: TT_FORMAL },
+  { re: /\b(?:alhoewel|ofschoon)\b/gimu, plain: 'hoewel', source: TT_FORMAL },
+  { re: /\b(?:opdat)\b/gimu, plain: 'zodat', source: OZ },
+  { re: /\b(?:zodoende)\b/gimu, plain: 'zo', source: OZ },
+  { re: /\b(?:dientengevolge)\b/gimu, plain: 'daardoor', source: OZ, note: 'dient ... te -> moet; drop "te"' },
+  { re: /\b(?:bijgevolg)\b/gimu, plain: 'dus, daarom', source: OZ },
+  { re: /\b(?:desondanks|desalniettemin|niettemin|desniettegenstaande)\b/gimu, plain: 'toch', source: OZ },
+  { re: /\b(?:nochtans)\b/gimu, plain: 'toch', source: OZ },
+  { re: /\b(?:eveneens)\b/gimu, plain: 'ook', source: TT_FORMAL },
+  { re: /\b(?:gaarne)\b/gimu, plain: 'graag', source: OZ },
+  { re: /\b(?:aanvankelijk)\b/gimu, plain: 'eerst, in het begin', source: TT_FORMAL },
+  { re: /\b(?:nadien)\b/gimu, plain: 'daarna', source: OZ },
+  { re: /\b(?:recentelijk)\b/gimu, plain: 'onlangs, pas', source: OZ },
+  { re: /\b(?:sedert)\b/gimu, plain: 'sinds', source: OZ },
+  { re: /\b(?:veelal)\b/gimu, plain: 'vaak', source: OZ },
+  { re: /\b(?:hoofdzakelijk)\b/gimu, plain: 'vooral', source: OZ },
+  { re: /\b(?:onverwijld|terstond|per[^\S\n]+omgaande)\b/gimu, plain: 'meteen', source: OZ },
+  { re: /\b(?:zo[^\S\n]+spoedig[^\S\n]+mogelijk)\b/gimu, plain: 'zo snel mogelijk', source: OZ },
+  { re: /\b(?:al[^\S\n]+dan[^\S\n]+niet)\b/gimu, plain: 'wel of niet', source: OZ },
+  { re: /(?<![-\w])gereed(?![-\w])/gimu, plain: 'klaar', source: OZ },
+  { re: /\b(?:omvangrijk|omvangrijke)\b/gimu, plain: 'groot', source: OZ },
+  { re: /(?<!staat )(?<!staan )(?<!stond )(?<!staat niet )\bin[^\S\n]+verband[^\S\n]+met\b/gimu, plain: 'door, over', source: TT_WORDY, note: 'door for a cause, over for a subject' },
+  { re: /\b(?:met[^\S\n]+het[^\S\n]+oog[^\S\n]+op)\b/gimu, plain: 'voor', source: TT_WORDY, note: 'before "te": om' },
+  { re: /\b(?:met[^\S\n]+behulp[^\S\n]+van)\b/gimu, plain: 'met', source: TT_WORDY },
+  { re: /\b(?:gezien[^\S\n]+het[^\S\n]+feit[^\S\n]+dat|gelet[^\S\n]+op[^\S\n]+het[^\S\n]+feit[^\S\n]+dat|vanwege[^\S\n]+het[^\S\n]+feit[^\S\n]+dat)\b/gimu, plain: 'omdat', source: TT_WORDY },
+  { re: /\b(?:door[^\S\n]+het[^\S\n]+feit[^\S\n]+dat)\b/gimu, plain: 'doordat', source: TT_WORDY },
+  { re: /\b(?:ondanks[^\S\n]+het[^\S\n]+feit[^\S\n]+dat)\b/gimu, plain: 'hoewel', source: TT_WORDY },
+  { re: /\b(?:op[^\S\n]+deze[^\S\n]+wijze|op[^\S\n]+die[^\S\n]+wijze)\b/gimu, plain: 'zo', source: OZ },
+  { re: /\b(?:op[^\S\n]+welke[^\S\n]+wijze)\b/gimu, plain: 'hoe', source: OZ },
+  { re: /\b(?:de[^\S\n]+wijze[^\S\n]+waarop)\b/gimu, plain: 'hoe; de manier waarop', source: OZ },
+  { re: /\b(?:ten[^\S\n]+tijde[^\S\n]+van)\b/gimu, plain: 'tijdens, in de tijd van', source: OZ },
+  { re: /\b(?:in[^\S\n]+de[^\S\n]+nabije[^\S\n]+toekomst)\b/gimu, plain: 'binnenkort', source: OZ },
+  { re: /\b(?:in[^\S\n]+de[^\S\n]+nabijheid[^\S\n]+van)\b/gimu, plain: 'in de buurt van, dicht bij', source: OZ },
+  { re: /\b(?:ik|wij|we)[^\S\n]+verzoek(?:en)?\b|\bverzoek(?:en)?[^\S\n]+(?:ik|wij|we)\b|\bverzoekt\b|\bverzocht(?:en)?\b|\bte[^\S\n]+verzoeken\b/gimu, plain: 'vragen', source: TT_FORMAL },
+  { re: /\b(?:tracht|trachten|trachtte|trachtten|getracht)\b/gimu, plain: 'proberen', source: TT_FORMAL },
+  { re: /\b(?:poogt|pogen|poogde|poogden|gepoogd)\b/gimu, plain: 'proberen', source: TT_FORMAL },
+  { re: /\b(?:mededelen|medegedeeld|mede[^\S\n]+te[^\S\n]+delen)\b|\bdee?l(?:t|en|de|den)\b(?:[^\S\n]+[^\s,;:.!?()]+){0,4}?[^\S\n]+mede\b(?=[^\S\n]+dat\b|[^\S\n]*[.,:])/gimu, plain: 'laten weten, meedelen', source: TT_FORMAL },
+  { re: /\b(?:doe|doet|doen|deed|deden)\b(?:[^\S\n]+[^\s,;:.!?()]+){0,6}?[^\S\n]+toekomen\b/gimu, plain: 'sturen', source: 'https://www.vlaanderen.be/team-taaladvies/taaladviezen/aankomen-toekomen' },
+  { re: /\bzorg[^\S\n]?(?:te[^\S\n]+)?(?:dragen|draagt|gedragen|droeg|droegen)\b|\b(?:draag|draagt|dragen|droeg|droegen)\b(?:[^\S\n]+[^\s,;:.!?()]+){0,3}?[^\S\n]+zorg\b(?=[^\S\n]+(?:voor|dat|ervoor)\b)/gimu, plain: 'zorgen voor', source: OZ },
+  { re: /\bbeschik(?:t|ken|te|ten)\b(?:[^\S\n]+[^\s,;:.!?()]+){0,3}?[^\S\n]+over\b|\bwaarover\b(?:[^\S\n]+[^\s,;:.!?()]+){0,3}?[^\S\n]+beschik(?:t|ken|te|ten)\b/gimu, plain: 'hebben', source: TT_FORMAL, note: 'drop "over": heeft X' },
+  { re: /\b(?:aanvangen|aanvangt|aangevangen|aan[^\S\n]+te[^\S\n]+vangen)\b|\b(?:vangt|vangen|ving|vingen)\b(?:[^\S\n]+[^\s,;:.!?()]+){0,5}?[^\S\n]+aan(?=[^\S\n]*[.,;:!?]|[^\S\n]*$)/gimu, plain: 'beginnen', source: OZ },
+  { re: /\b(?:bewerkstelligen|bewerkstelligt|bewerkstelligd|bewerkstelligde|bewerkstelligden)\b/gimu, plain: 'zorgen voor', source: OZ },
+  { re: /\b(?:aanwenden|aanwendt|aangewend|aan[^\S\n]+te[^\S\n]+wenden)\b/gimu, plain: 'gebruiken', source: OZ },
+  { re: /\b(?:geschieden|geschiedt|geschiedde|geschiedden|geschied)\b/gimu, plain: 'gebeuren', source: OZ },
+  { re: /\b(?:retourneren|retourneert|retourneerde|geretourneerd|retourzenden|retour[^\S\n]+te[^\S\n]+zenden)\b/gimu, plain: 'terugsturen', source: OZ, note: 'keep a fixed menu label' },
+  { re: /\b(?:gelieve|u[^\S\n]+gelieve)\b/gimu, plain: 'gebiedende wijs', source: TT_FORMAL, note: 'rewrite: Doe X, or Wil je X doen?' },
+  { re: /\b(?:woonachtig)\b/gimu, plain: 'wonen', source: TT_FORMAL, note: 'is woonachtig in -> woont in' },
+  { re: /(?<!goed )(?<!slecht )\b(?:bekomen|bekomt|bekwam|bekwamen)\b(?![^\S\n]+van\b)/gimu, plain: 'krijgen', source: TT_FORMAL },
+];

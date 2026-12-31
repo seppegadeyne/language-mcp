@@ -153,8 +153,8 @@ describe('readability', () => {
   });
 
   it('does not flag the adjective betreffende, and flags inflected jargon', () => {
-    const hits = findB1Hits('De betreffende medewerker. Betreffende uw vraag: een krachtige en expliciete tekst.');
-    assert.deepEqual(hits.map((h) => h.matched), ['Betreffende', 'krachtige', 'expliciete']);
+    const hits = findB1Hits('De betreffende medewerker. Betreffende uw vraag: een relevante en expliciete tekst.');
+    assert.deepEqual(hits.map((h) => h.matched), ['Betreffende', 'relevante', 'expliciete']);
   });
 
   it('gives the noun innovatie a noun as plain alternative', () => {

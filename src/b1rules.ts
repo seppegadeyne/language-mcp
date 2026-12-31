@@ -9,10 +9,12 @@
  * - CommunicatieRijk "Taalniveau B1" guideline word table (Rijksoverheid).
  * - IPLO Schrijfwijzer toepasbare regels (B1 writing tips).
  * - Editorial checklist 01-NATURAL examples for Dutch web copy: vague
- *   adjectives and container terms (essentieel, cruciaal, veelzijdig,
- *   toepassing, oplossing, functionaliteit, innovatief, krachtig).
+ *   adjectives and container terms (essentieel, cruciaal,
+ *   toepassing, oplossing, functionaliteit, innovatief).
  *   These are review hints, not a blind banned-word list.
+ * - The formal words in src/formal-words-nl.ts carry a source per entry.
  */
+import { FORMAL_RULES } from './formal-words-nl.js';
 
 export interface B1Rule {
   re: RegExp;
@@ -25,8 +27,9 @@ export interface B1Rule {
 // ---------------------------------------------------------------------------
 const JARGON_RULES: B1Rule[] = [
   // Not the adjective: "de betreffende medewerker".
-  { re: /(?<!\b(?:de|het|een|deze|dit|die|dat) )\bbetreffende\b/gi, plain: 'over, bij' },
-  { re: /\bcreë?eren\b|\bcreatie\b/gi, plain: 'maken, ontwerpen' },
+  { re: /(?<!\b(?:de|het|een|deze|dit|die|dat|uw|je|jouw|onze?|mijn|hun|zijn|haar|elke?|iedere?|alle|geen) )\bbetreffende\b/gi, plain: 'over' },
+  { re: /\bcre[eë]+r(?:en|t|de|den)\b|\bgecre[eë]+rd\b/gi, plain: 'maken' },
+  { re: /\bcreatie\b/gi, plain: 'ontwerp' },
   { re: /\bverstrekken\b|\bverstrekking\b/gi, plain: 'geven, versturen', note: 'keep "verstrekken" for official documents' },
   { re: /\bthans\b/gi, plain: 'nu' },
   { re: /\bvoornoemd\w*\b/gi, plain: 'dit, deze' },
@@ -34,10 +37,9 @@ const JARGON_RULES: B1Rule[] = [
   { re: /\bconform\b/gi, plain: 'volgens' },
   { re: /\bderhalve\b/gi, plain: 'daarom' },
   { re: /\bevenwel\b/gi, plain: 'toch' },
-  { re: /\bimmers\b/gi, plain: 'want (herschrijf de zin)' },
+  { re: /\bimmers\b/gi, plain: 'namelijk, of weglaten' },
   { re: /\bvoorts\b/gi, plain: 'verder' },
   { re: /\bnopens\b/gi, plain: 'over' },
-  { re: /\bwegens\b/gi, plain: 'vanwege' },
   { re: /\bnagenoeg\b/gi, plain: 'bijna' },
   { re: /\bgenoegzaam\b/gi, plain: 'voldoende' },
   { re: /\bvooralsnog\b/gi, plain: 'voorlopig' },
@@ -59,8 +61,10 @@ const JARGON_RULES: B1Rule[] = [
   { re: /\bter beschikking staan aan\b/gi, plain: 'beschikbaar zijn voor' },
   { re: /\bbesluitvorming\w*\b/gi, plain: 'beslissen, keuze' },
   { re: /\bplanvorming\b/gi, plain: 'plannen' },
-  { re: /\bimplementatie\b/gi, plain: 'uitvoering, uitrollen' },
-  { re: /\brealiseren\b|\brealisatie\b/gi, plain: 'bereiken, maken' },
+  { re: /\bimplementatie\b/gi, plain: 'invoering, uitvoering' },
+  { re: /\b(?:ge)?implementeer(?:t|d|de|den)\b|\bimplementeren\b/gi, plain: 'invoeren, uitvoeren' },
+  // Not "zich realiseren" (to be aware).
+  { re: /(?<!\b(?:zich|me|mij|je|ons|u) )\brealiseren\b|\brealisatie\b/gi, plain: 'bereiken, maken' },
   { re: /\binitiëren\b/gi, plain: 'beginnen, starten' },
   { re: /\bfaciliteren\b|\bfacilitering\b/gi, plain: 'mogelijk maken, helpen' },
   { re: /\bconcretiseren\b/gi, plain: 'concreet maken' },
@@ -71,15 +75,13 @@ const JARGON_RULES: B1Rule[] = [
   { re: /\bfundamenteel\b/gi, plain: 'basis-, belangrijk' },
   { re: /\binnovatief\b|\binnovatieve\b/gi, plain: 'nieuw, vernieuwend' },
   { re: /\binnovaties?\b/gi, plain: 'vernieuwing, iets nieuws' },
-  { re: /\bveelzijdig\w*\b/gi, plain: 'uiteenlopend, voor veel doeleinden' },
-  { re: /\bkrachtige?\b/gi, plain: 'sterk' },
   { re: /\btransparant\w*\b/gi, plain: 'open, duidelijk' },
   { re: /\bintegraal\b/gi, plain: 'compleet, helemaal' },
-  { re: /\bexpliciete?\b/gi, plain: 'duidelijk' },
+  { re: /\bexpliciete?\b/gi, plain: 'uitdrukkelijk', note: '"expliciete toestemming" is a fixed privacy term' },
   { re: /\bimpliciet\b/gi, plain: 'niet gezegd maar wel bedoeld' },
   { re: /\btoereikend\w*\b/gi, plain: 'genoeg' },
   { re: /\bfunctionaliteit\w*\b/gi, plain: 'functie, wat het doet' },
-  { re: /\btoegevoegde waarde\b/gi, plain: 'meerwaarde, nut' },
+  { re: /\btoegevoegde waarde\b/gi, plain: 'nut, voordeel' },
   { re: /\bsynergie\b|\bsynergetisch\b/gi, plain: 'samen sterk' },
   { re: /\bvalidatie\b|\bvalideren\b/gi, plain: 'controle, controleren' },
   { re: /\bgehandicapten\b/gi, plain: 'mensen met een handicap' },
@@ -91,7 +93,7 @@ const JARGON_RULES: B1Rule[] = [
 // ---------------------------------------------------------------------------
 const FILLER_RULES: B1Rule[] = [
   { re: /\bwellicht\b/gi, plain: 'misschien' },
-  { re: /\baldus\b/gi, plain: 'zo, volgens' },
+  { re: /\baldus\b(?! (?:de|het|een|\p{Lu}))/gu, plain: 'zo' },
   { re: /\been en ander\b/gi, plain: 'dit' },
   { re: /\bbij dezen\b/gi, plain: 'hierbij' },
   { re: /\bbij voorbaat dank\b/gi, plain: 'alvast bedankt' },
@@ -170,7 +172,7 @@ export interface NominalizationReport {
 export function findB1Hits(text: string): B1Hit[] {
   const hits: B1Hit[] = [];
   const layers: Array<{ rules: B1Rule[]; category: B1Hit['category'] }> = [
-    { rules: JARGON_RULES, category: 'jargon' },
+    { rules: [...FORMAL_RULES, ...JARGON_RULES], category: 'jargon' },
     { rules: FILLER_RULES, category: 'filler' },
     { rules: IDIOM_RULES, category: 'idiom' },
   ];
@@ -179,6 +181,8 @@ export function findB1Hits(text: string): B1Hit[] {
       const re = new RegExp(rule.re.source, rule.re.flags);
       let m: RegExpExecArray | null;
       while ((m = re.exec(text)) !== null) {
+        // Capitalized in mid-sentence is a name: "bij Reeds Lookout".
+        if (/^\p{Lu}\p{Ll}/u.test(m[0]) && /[\p{L},][^\S\n]+$/u.test(text.slice(Math.max(0, m.index - 4), m.index))) continue;
         hits.push({
           index: m.index,
           matched: m[0],
@@ -190,8 +194,9 @@ export function findB1Hits(text: string): B1Hit[] {
       }
     }
   }
-  hits.sort((a, b) => a.index - b.index);
-  return hits;
+  // The longest phrase at one position wins: "gelet op het feit dat" over "gelet op".
+  hits.sort((a, b) => a.index - b.index || b.matched.length - a.matched.length);
+  return hits.filter((h, i) => h.index !== hits[i - 1]?.index);
 }
 
 export function findNominalizations(text: string, wordCount: number): NominalizationReport {

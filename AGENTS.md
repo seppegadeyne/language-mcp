@@ -70,6 +70,10 @@ Guidelines for AI agents (Hermes, etc.) working in this repository.
   the quoted text, so quote slices of the input. No synonym hints: they were
   often wrong. `tests/eval/b1-amsterdam.ts` and `tests/eval/usage-corpus.ts`
   parse the headings; change them together.
+- Formal words live in `src/formal-words-nl.ts`. An entry needs a public source and an
+  alternative that fits when it is pasted in; add its three examples to
+  `tests/formal-words-nl.test.ts` (formal, plain, ordinary use). Never pick a word
+  because it scores on the Amsterdam corpus.
 - Thresholds (sentence/paragraph length, Flesch-Douma minimum, voice) are
   tool parameters because sector conventions differ; do not hard-code new
   limits inside the modules.

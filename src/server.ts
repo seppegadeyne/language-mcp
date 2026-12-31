@@ -41,7 +41,7 @@ import { checkTranslation, GlossaryError, parseGlossary, type GlossaryEntry } fr
 const molex = new MolexClient();
 
 const server = new McpServer(
-  { name: 'language-mcp', version: '0.19.2' },
+  { name: 'language-mcp', version: '0.20.0' },
   { capabilities: { tools: {} } }
 );
 

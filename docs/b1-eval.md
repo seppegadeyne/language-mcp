@@ -42,6 +42,21 @@ and after the Dutch passive rework (fresh runs of the harness):
 | 0.18.0 | 19.85% | 5.19% | 14.7 points |
 | 0.18.1 | 22.37% | 5.42% | 17.0 points |
 
+## Formal words, v0.20.0
+
+Share of sentences with a finding under formal wording, filler, or idioms:
+
+| Version | Complex | Simple | Separation |
+|---|---|---|---|
+| 0.19.2 | 4.89% | 1.22% | 3.7 points |
+| 0.20.0 | 10.08% | 1.37% | 8.7 points |
+
+The new entries (`src/formal-words-nl.ts`) come from public word lists by Team
+Taaladvies, Onze Taal, and the Taalunie, and were chosen without looking at this
+corpus. They hit 71 of 1,310 complex sentences and 2 of the simple ones. Left out on
+purpose: `echter` and `slechts` (no alternative fits the same position), `tijdig` and
+`momenteel` (well known), and contract terms such as `aanvang`.
+
 ## Rules of engagement
 
 - The corpus is evaluation data, never runtime input: no corpus sentence may
