@@ -64,8 +64,11 @@ non-prose spans. Pass optional `protected_terms` for exact case-sensitive names
 or unmarked titles; horizontal whitespace may vary. Words inside an occurrence
 of a protected term are also not reported as unknown (the same contract as in
 `check_us_english_text` and `check_french_text`); the same words elsewhere in
-the text are still checked. All three spelling tools take `protected_terms`
-since v0.11.0.
+the text are still checked. The spelling tools take `protected_terms`
+(since v0.11.0 for Dutch, US English, and French). Since v0.16.3 the spell check
+also covers forms of a name in the tool's language: French elisions (`d'Voltiq`),
+Dutch and English possessives, Dutch and English hyphenated compounds with a known
+word or digit code (`Voltiq-7B`), and common Finnish case endings (`Voltiqilla`).
 Accepted variants such as `rode kool` / `rodekool`, optional clarity hyphens, and
 meaning-dependent word groups are not automatically joined or rewritten.
 

@@ -59,6 +59,22 @@ and the dictionary check does not report the words inside an occurrence (the
 report says how many words were skipped). The same words elsewhere in the text
 are still checked, so a term is not a general whitelist.
 
+The dictionary check also covers these forms of a term (the rule layer is
+unchanged):
+
+- `'s` or `’s` (`Voltiq's`); an apostrophe after a name in s, x, or z (`Bax'`);
+  `-s` without an apostrophe after a consonant, `e`, or a vowel plus `y` (`Voltiqs`,
+  `Sydneys`); and the closing quote of a name in single quotes. After another vowel
+  the apostrophe is required, so `Noras` for `Nora's` is still reported.
+- A hyphenated compound on either side, when the rest is a dictionary word or a
+  code with a digit and at most two letters (`Voltiq-dak`, `dak-Voltiq`, `Voltiq-7B`). `Voltiq-dakk` is
+  still reported, and so is `Voltiqdak`. The rest is looked up as written, so
+  `Voltiq-dak-systeem` is reported because `dak-systeem` is.
+
+`check_us_english_text` covers `'s`, `’s`, an apostrophe after a final s, and the
+same hyphenated compounds. A British form in the name itself is not reported; one
+next to it (`Voltiq-bespoke`) is.
+
 The rule layer checks the supplied text, while the dictionary check stops after
 20,000 words and says so. Compound matches allow horizontal whitespace, including
 nonbreaking spaces, but do not cross line breaks. The text masking is a

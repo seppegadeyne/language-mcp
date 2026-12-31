@@ -86,6 +86,19 @@ that is one part of a hyphenated compound, such as `GloriaFood-vaihtoehto`, is n
 reported either, while the other parts are still checked), and `grammar`
 (`auto` default, or `off`).
 
+The spell check also covers a term with one of these case endings: genitive,
+partitive, illative, inessive, elative, adessive, ablative, allative, essive, and
+translative, with a linking `i` after a consonant (`Voltiqin`, `Voltiqilla`,
+`Acmen`, `Acmeen`), an optional colon, and an optional `kin`, `kaan`/`kään`,
+`ko`/`kö`, `han`/`hän`, or `pa`/`pä`. A letter-by-letter acronym is covered only
+with the colon (`EU:n`, not `EUn`); one of four or more letters with a vowel may go
+without (`IKEAn`). The list is closed: plural forms, illatives in `-hVn` or `-seen`,
+the comitative, possessive suffixes, consonant gradation, and an enclitic without a
+case ending are still reported. The limit: vowel harmony and the choice of ending are
+not checked, so `Ruokagossä` and a typo that looks like an ending (`Acmena` for
+`Acmea`) are not reported. A native speaker has not reviewed
+this list.
+
 - Unknown words (with suggestions, position, and count). Case endings after a
   colon (`EU:n`, `USA:ssa`, `5:een`), abbreviations with a dot (`esim.`),
   hyphenated compounds (`linja-auto`, `24-vuotias`), and apostrophes

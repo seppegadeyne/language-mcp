@@ -121,7 +121,7 @@ const SUGGEST_PARALLEL = 4;
  * line that holds a misspelling). Same tokenizer as `-a`: a hyphenated word is
  * one line, rejected when any part is wrong.
  */
-function hunspellRejected(words: string[], lang: HunspellLang): Promise<Set<string>> {
+export function hunspellRejected(words: string[], lang: HunspellLang): Promise<Set<string>> {
   return new Promise((resolve, reject) => {
     const proc = spawn('hunspell', ['-d', resolveDict(lang), '-L'], { stdio: ['pipe', 'pipe', 'pipe'], env: utf8SpawnEnv() });
     let out = '';

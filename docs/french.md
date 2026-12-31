@@ -30,7 +30,11 @@ the `Input:` provenance line with `input_sha256`.
 Parameters: `text` or `path` (+ `start`, `end`, `expected_sha256`), optional
 `context`, optional `protected_terms` (case-sensitive names; horizontal whitespace
 may vary; every word inside a match is skipped and the skipped count is reported; the
-Dutch and US English spelling tools follow the same contract).
+Dutch and US English spelling tools follow the same contract). A term is also
+covered after an elided word with a straight or typographic apostrophe (`c d j l m
+n s t qu jusqu lorsqu puisqu quoiqu`: `d'Voltiq`, `l’Voltiq`); `d'Voltqi` is still
+reported. The check does not look at the first letter of the name, so a wrong elision
+before a consonant (`d'Bax`) is not reported.
 
 - Words are checked with hunspell `-a`. Agreement, conjugation, and the choice between
   two valid words (a/à, ou/où, et/est) are checked only by the optional Grammalecte lane

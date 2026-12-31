@@ -21,6 +21,101 @@
         ]
       ]
     },
+    "Acme": {
+      "c": false,
+      "s": [],
+      "a": []
+    },
+    "Acmea": {
+      "c": false,
+      "s": [],
+      "a": []
+    },
+    "Acmeakään": {
+      "c": false,
+      "s": [],
+      "a": []
+    },
+    "Acmeen": {
+      "c": false,
+      "s": [],
+      "a": []
+    },
+    "Acmein": {
+      "c": false,
+      "s": [],
+      "a": []
+    },
+    "Acmein.": {
+      "c": false,
+      "s": [],
+      "a": []
+    },
+    "Acmeksi": {
+      "c": false,
+      "s": [],
+      "a": []
+    },
+    "Acmella": {
+      "c": false,
+      "s": [],
+      "a": []
+    },
+    "Acmelle": {
+      "c": false,
+      "s": [],
+      "a": []
+    },
+    "Acmellepa": {
+      "c": false,
+      "s": [],
+      "a": []
+    },
+    "Acmelta": {
+      "c": false,
+      "s": [],
+      "a": []
+    },
+    "Acmen": {
+      "c": false,
+      "s": [],
+      "a": []
+    },
+    "Acmena": {
+      "c": false,
+      "s": [],
+      "a": []
+    },
+    "Acmessa": {
+      "c": false,
+      "s": [],
+      "a": []
+    },
+    "Acmessakö": {
+      "c": false,
+      "s": [],
+      "a": []
+    },
+    "Acmesta": {
+      "c": false,
+      "s": [],
+      "a": []
+    },
+    "Acmestan": {
+      "c": false,
+      "s": [],
+      "a": []
+    },
+    "Acmestan.": {
+      "c": false,
+      "s": [],
+      "a": []
+    },
+    "Acmeta": {
+      "c": false,
+      "s": [],
+      "a": []
+    },
     "Amazon": {
       "c": true,
       "s": [],
@@ -75,6 +170,50 @@
           "WORDBASES=+EU(EU)"
         ]
       ]
+    },
+    "EUn": {
+      "c": false,
+      "s": [
+        "EU",
+        "EU:n",
+        "En",
+        "Emun",
+        "Epun"
+      ],
+      "a": []
+    },
+    "EUn.": {
+      "c": false,
+      "s": [
+        "EU.",
+        "EU:n.",
+        "En.",
+        "Emun.",
+        "Epun."
+      ],
+      "a": []
+    },
+    "EUssa": {
+      "c": false,
+      "s": [
+        "EU:ssa",
+        "Essua",
+        "Emussa",
+        "Epussa",
+        "Edussa"
+      ],
+      "a": []
+    },
+    "EUssa.": {
+      "c": false,
+      "s": [
+        "EU:ssa.",
+        "Essua.",
+        "Emussa.",
+        "Epussa.",
+        "Edussa."
+      ],
+      "a": []
     },
     "Esikuntapäällikkö": {
       "c": true,
@@ -252,6 +391,198 @@
           "WORDBASES=+hän(hän)"
         ]
       ]
+    },
+    "Höylällepä": {
+      "c": true,
+      "s": [],
+      "a": [
+        [
+          "BASEFORM=höylä",
+          "CLASS=nimisana",
+          "FSTOUTPUT=[Ln][Xp]höylä[X]höylä[Sall][Ny]llepä[Ef]",
+          "NUMBER=singular",
+          "SIJAMUOTO=ulkotulento",
+          "STRUCTURE==pppppppppp",
+          "WORDBASES=+höylä(höylä)"
+        ]
+      ]
+    },
+    "Höylällä": {
+      "c": true,
+      "s": [],
+      "a": [
+        [
+          "BASEFORM=höylä",
+          "CLASS=nimisana",
+          "FSTOUTPUT=[Ln][Xp]höylä[X]höylä[Sade][Ny]llä",
+          "NUMBER=singular",
+          "SIJAMUOTO=ulkoolento",
+          "STRUCTURE==pppppppp",
+          "WORDBASES=+höylä(höylä)"
+        ]
+      ]
+    },
+    "Höylältä": {
+      "c": true,
+      "s": [],
+      "a": [
+        [
+          "BASEFORM=höylä",
+          "CLASS=nimisana",
+          "FSTOUTPUT=[Ln][Xp]höylä[X]höylä[Sabl][Ny]ltä",
+          "NUMBER=singular",
+          "SIJAMUOTO=ulkoeronto",
+          "STRUCTURE==pppppppp",
+          "WORDBASES=+höylä(höylä)"
+        ]
+      ]
+    },
+    "Höylän": {
+      "c": true,
+      "s": [],
+      "a": [
+        [
+          "BASEFORM=höylä",
+          "CLASS=nimisana",
+          "FSTOUTPUT=[Ln][Xp]höylä[X]höyl[Sg][Ny]än",
+          "NUMBER=singular",
+          "SIJAMUOTO=omanto",
+          "STRUCTURE==pppppp",
+          "WORDBASES=+höylä(höylä)"
+        ]
+      ]
+    },
+    "Höylänhän": {
+      "c": true,
+      "s": [],
+      "a": [
+        [
+          "BASEFORM=höylä",
+          "CLASS=nimisana",
+          "FSTOUTPUT=[Ln][Xp]höylä[X]höyl[Sg][Ny]änhän[Ef]",
+          "NUMBER=singular",
+          "SIJAMUOTO=omanto",
+          "STRUCTURE==ppppppppp",
+          "WORDBASES=+höylä(höylä)"
+        ]
+      ]
+    },
+    "Höylänä": {
+      "c": true,
+      "s": [],
+      "a": [
+        [
+          "BASEFORM=höylä",
+          "CLASS=nimisana",
+          "FSTOUTPUT=[Ln][Xp]höylä[X]höyl[Ses][Ny]änä",
+          "NUMBER=singular",
+          "SIJAMUOTO=olento",
+          "STRUCTURE==ppppppp",
+          "WORDBASES=+höylä(höylä)"
+        ]
+      ]
+    },
+    "Höylässä": {
+      "c": true,
+      "s": [],
+      "a": [
+        [
+          "BASEFORM=höylä",
+          "CLASS=nimisana",
+          "FSTOUTPUT=[Ln][Xp]höylä[X]höylä[Sine][Ny]ssä",
+          "NUMBER=singular",
+          "SIJAMUOTO=sisaolento",
+          "STRUCTURE==pppppppp",
+          "WORDBASES=+höylä(höylä)"
+        ]
+      ]
+    },
+    "Höylästä": {
+      "c": true,
+      "s": [],
+      "a": [
+        [
+          "BASEFORM=höylä",
+          "CLASS=nimisana",
+          "FSTOUTPUT=[Ln][Xp]höylä[X]höylä[Sela][Ny]stä",
+          "NUMBER=singular",
+          "SIJAMUOTO=sisaeronto",
+          "STRUCTURE==pppppppp",
+          "WORDBASES=+höylä(höylä)"
+        ]
+      ]
+    },
+    "Höylätä": {
+      "c": true,
+      "s": [],
+      "a": [
+        [
+          "BASEFORM=höylätä",
+          "CLASS=teonsana",
+          "FSTOUTPUT=[Lt][Xp]höylätä[X]höylät[Tt][Ap][P4][Et]ä",
+          "MOOD=indicative",
+          "NEGATIVE=true",
+          "PERSON=4",
+          "STRUCTURE==ppppppp",
+          "TENSE=present_simple",
+          "WORDBASES=+höylätä(höylätä)"
+        ],
+        [
+          "BASEFORM=höylätä",
+          "CLASS=teonsana",
+          "FSTOUTPUT=[Lt][Xp]höylätä[X]höylät[Tn1][Eb]ä",
+          "MOOD=A-infinitive",
+          "NEGATIVE=both",
+          "STRUCTURE==ppppppp",
+          "WORDBASES=+höylätä(höylätä)"
+        ]
+      ]
+    },
+    "Höylää": {
+      "c": true,
+      "s": [],
+      "a": [
+        [
+          "BASEFORM=höylätä",
+          "CLASS=teonsana",
+          "FSTOUTPUT=[Lt][Xp]höylätä[X]höylä[Tt][Ap][P3][Ny][Eb]ä",
+          "MOOD=indicative",
+          "NEGATIVE=both",
+          "NUMBER=singular",
+          "PERSON=3",
+          "STRUCTURE==pppppp",
+          "TENSE=present_simple",
+          "WORDBASES=+höylätä(höylätä)"
+        ],
+        [
+          "BASEFORM=höylä",
+          "CLASS=nimisana",
+          "FSTOUTPUT=[Ln][Xp]höylä[X]höyl[Sp][Ny]ää",
+          "NUMBER=singular",
+          "SIJAMUOTO=osanto",
+          "STRUCTURE==pppppp",
+          "WORDBASES=+höylä(höylä)"
+        ]
+      ]
+    },
+    "IKEA": {
+      "c": false,
+      "s": [
+        "NIKEA",
+        "OIKEA"
+      ],
+      "a": []
+    },
+    "IKEAn": {
+      "c": false,
+      "s": [
+        "Ikeen",
+        "Nikean",
+        "Akein",
+        "Oikean",
+        "Ikein"
+      ],
+      "a": []
     },
     "Intialainen": {
       "c": true,
@@ -657,6 +988,16 @@
           "WORDBASES=+Napoli(Napoli)"
         ]
       ]
+    },
+    "Nescafén": {
+      "c": false,
+      "s": [],
+      "a": []
+    },
+    "Nescaféssa": {
+      "c": false,
+      "s": [],
+      "a": []
     },
     "Niinistö": {
       "c": true,
@@ -1355,6 +1696,125 @@
           "WORDBASES=+veikka(veikata)+us(+us)"
         ]
       ]
+    },
+    "Voltiq": {
+      "c": false,
+      "s": [],
+      "a": []
+    },
+    "Voltiqia": {
+      "c": false,
+      "s": [],
+      "a": []
+    },
+    "Voltiqiakaan": {
+      "c": false,
+      "s": [],
+      "a": []
+    },
+    "Voltiqiin": {
+      "c": false,
+      "s": [],
+      "a": []
+    },
+    "Voltiqiksi": {
+      "c": false,
+      "s": [],
+      "a": []
+    },
+    "Voltiqilla": {
+      "c": false,
+      "s": [],
+      "a": []
+    },
+    "Voltiqillako": {
+      "c": false,
+      "s": [],
+      "a": []
+    },
+    "Voltiqille": {
+      "c": false,
+      "s": [],
+      "a": []
+    },
+    "Voltiqilta": {
+      "c": false,
+      "s": [],
+      "a": []
+    },
+    "Voltiqin": {
+      "c": false,
+      "s": [],
+      "a": []
+    },
+    "Voltiqin-asiakas.": {
+      "c": false,
+      "s": [],
+      "a": []
+    },
+    "Voltiqina": {
+      "c": false,
+      "s": [],
+      "a": []
+    },
+    "Voltiqinhan": {
+      "c": false,
+      "s": [],
+      "a": []
+    },
+    "Voltiqinkin": {
+      "c": false,
+      "s": [],
+      "a": []
+    },
+    "Voltiqissa": {
+      "c": false,
+      "s": [],
+      "a": []
+    },
+    "Voltiqista": {
+      "c": false,
+      "s": [],
+      "a": []
+    },
+    "Voltiqita": {
+      "c": false,
+      "s": [],
+      "a": []
+    },
+    "Voltiqn": {
+      "c": false,
+      "s": [
+        "Voltin"
+      ],
+      "a": []
+    },
+    "Voltiqn.": {
+      "c": false,
+      "s": [
+        "Voltin."
+      ],
+      "a": []
+    },
+    "Voltiqq": {
+      "c": false,
+      "s": [],
+      "a": []
+    },
+    "Voltiqq.": {
+      "c": false,
+      "s": [],
+      "a": []
+    },
+    "Voltqi": {
+      "c": false,
+      "s": [],
+      "a": []
+    },
+    "Voltqi.": {
+      "c": false,
+      "s": [],
+      "a": []
     },
     "Xyzzyq": {
       "c": false,
@@ -2673,6 +3133,11 @@
           "WORDBASES=+budjetti(budjetti)"
         ]
       ]
+    },
+    "d'Voltiq.": {
+      "c": false,
+      "s": [],
+      "a": []
     },
     "edellyttää": {
       "c": true,
@@ -18513,6 +18978,54 @@
       "[code=6, level=0, descr=\"\", stpos=18, len=2, suggs={\"oy\"}] (Consider changing first letter to lower case.)",
       "[code=8, level=0, descr=\"\", stpos=27, len=11, suggs={\"kirja\"}] (Remove duplicate word.)"
     ],
+    "Tässä on Voltiqin. Tässä on Voltiqia. Tässä on Voltiqita. Tässä on Voltiqissa. Tässä on Voltiqista. Tässä on Voltiqilla. Tässä on Voltiqilta. Tässä on Voltiqille. Tässä on Voltiqina. Tässä on Voltiqiksi. Tässä on Voltiqiin. Tässä on Acmen. Tässä on Acmea. Tässä on Acmeta. Tässä on Acmessa. Tässä on Acmesta. Tässä on Acmella. Tässä on Acmelta. Tässä on Acmelle. Tässä on Acmena. Tässä on Acmeksi. Tässä on Acmeen. Tässä on Höylän. Tässä on Höylää. Tässä on Höylätä. Tässä on Höylässä. Tässä on Höylästä. Tässä on Höylällä. Tässä on Höylältä. Tässä on Höylänä. Tässä on Voltiqinkin. Tässä on Voltiqiakaan. Tässä on Acmeakään. Tässä on Voltiqillako. Tässä on Acmessakö. Tässä on Voltiqinhan. Tässä on Höylänhän. Tässä on Acmellepa. Tässä on Höylällepä. Tässä on        Plusin. Tässä on       :in. Tässä on     :n. Tässä on Voltiqin-asiakas.": [
+      "[code=6, level=0, descr=\"\", stpos=424, len=6, suggs={\"höylän\"}] (Consider changing first letter to lower case.)",
+      "[code=6, level=0, descr=\"\", stpos=441, len=6, suggs={\"höylää\"}] (Consider changing first letter to lower case.)",
+      "[code=6, level=0, descr=\"\", stpos=458, len=7, suggs={\"höylätä\"}] (Consider changing first letter to lower case.)",
+      "[code=6, level=0, descr=\"\", stpos=476, len=8, suggs={\"höylässä\"}] (Consider changing first letter to lower case.)",
+      "[code=6, level=0, descr=\"\", stpos=495, len=8, suggs={\"höylästä\"}] (Consider changing first letter to lower case.)",
+      "[code=6, level=0, descr=\"\", stpos=514, len=8, suggs={\"höylällä\"}] (Consider changing first letter to lower case.)",
+      "[code=6, level=0, descr=\"\", stpos=533, len=8, suggs={\"höylältä\"}] (Consider changing first letter to lower case.)",
+      "[code=6, level=0, descr=\"\", stpos=552, len=7, suggs={\"höylänä\"}] (Consider changing first letter to lower case.)",
+      "[code=6, level=0, descr=\"\", stpos=700, len=9, suggs={\"höylänhän\"}] (Consider changing first letter to lower case.)",
+      "[code=6, level=0, descr=\"\", stpos=740, len=10, suggs={\"höylällepä\"}] (Consider changing first letter to lower case.)",
+      "[code=2, level=0, descr=\"\", stpos=760, len=8, suggs={\" \"}] (Remove extra space.)",
+      "[code=2, level=0, descr=\"\", stpos=784, len=7, suggs={\" \"}] (Remove extra space.)",
+      "[code=2, level=0, descr=\"\", stpos=804, len=5, suggs={\" \"}] (Remove extra space.)"
+    ],
+    "Tässä on Voltiqin. Tässä on Voltiqia. Tässä on Voltiqita. Tässä on Voltiqissa. Tässä on Voltiqista. Tässä on Voltiqilla. Tässä on Voltiqilta. Tässä on Voltiqille. Tässä on Voltiqina. Tässä on Voltiqiksi. Tässä on Voltiqiin. Tässä on Acmen. Tässä on Acmea. Tässä on Acmeta. Tässä on Acmessa. Tässä on Acmesta. Tässä on Acmella. Tässä on Acmelta. Tässä on Acmelle. Tässä on Acmena. Tässä on Acmeksi. Tässä on Acmeen. Tässä on Höylän. Tässä on Höylää. Tässä on Höylätä. Tässä on Höylässä. Tässä on Höylästä. Tässä on Höylällä. Tässä on Höylältä. Tässä on Höylänä. Tässä on Voltiqinkin. Tässä on Voltiqiakaan. Tässä on Acmeakään. Tässä on Voltiqillako. Tässä on Acmessakö. Tässä on Voltiqinhan. Tässä on Höylänhän. Tässä on Acmellepa. Tässä on Höylällepä. Tässä on        Plusin. Tässä on       :in. Tässä on     :n. Tässä on Voltiqin-asiakas. Tässä on IKEAn. Tässä on     :n. Tässä on Nescafén. Tässä on Nescaféssa.": [
+      "[code=6, level=0, descr=\"\", stpos=424, len=6, suggs={\"höylän\"}] (Consider changing first letter to lower case.)",
+      "[code=6, level=0, descr=\"\", stpos=441, len=6, suggs={\"höylää\"}] (Consider changing first letter to lower case.)",
+      "[code=6, level=0, descr=\"\", stpos=458, len=7, suggs={\"höylätä\"}] (Consider changing first letter to lower case.)",
+      "[code=6, level=0, descr=\"\", stpos=476, len=8, suggs={\"höylässä\"}] (Consider changing first letter to lower case.)",
+      "[code=6, level=0, descr=\"\", stpos=495, len=8, suggs={\"höylästä\"}] (Consider changing first letter to lower case.)",
+      "[code=6, level=0, descr=\"\", stpos=514, len=8, suggs={\"höylällä\"}] (Consider changing first letter to lower case.)",
+      "[code=6, level=0, descr=\"\", stpos=533, len=8, suggs={\"höylältä\"}] (Consider changing first letter to lower case.)",
+      "[code=6, level=0, descr=\"\", stpos=552, len=7, suggs={\"höylänä\"}] (Consider changing first letter to lower case.)",
+      "[code=6, level=0, descr=\"\", stpos=700, len=9, suggs={\"höylänhän\"}] (Consider changing first letter to lower case.)",
+      "[code=6, level=0, descr=\"\", stpos=740, len=10, suggs={\"höylällepä\"}] (Consider changing first letter to lower case.)",
+      "[code=2, level=0, descr=\"\", stpos=760, len=8, suggs={\" \"}] (Remove extra space.)",
+      "[code=2, level=0, descr=\"\", stpos=784, len=7, suggs={\" \"}] (Remove extra space.)",
+      "[code=2, level=0, descr=\"\", stpos=804, len=5, suggs={\" \"}] (Remove extra space.)",
+      "[code=2, level=0, descr=\"\", stpos=864, len=5, suggs={\" \"}] (Remove extra space.)"
+    ],
+    "Tässä on Voltiqin. Tässä on Voltiqia. Tässä on Voltiqita. Tässä on Voltiqissa. Tässä on Voltiqista. Tässä on Voltiqilla. Tässä on Voltiqilta. Tässä on Voltiqille. Tässä on Voltiqina. Tässä on Voltiqiksi. Tässä on Voltiqiin. Tässä on Acmen. Tässä on Acmea. Tässä on Acmeta. Tässä on Acmessa. Tässä on Acmesta. Tässä on Acmella. Tässä on Acmelta. Tässä on Acmelle. Tässä on Acmena. Tässä on Acmeksi. Tässä on Acmeen. Tässä on Höylän. Tässä on Höylää. Tässä on Höylätä. Tässä on Höylässä. Tässä on Höylästä. Tässä on Höylällä. Tässä on Höylältä. Tässä on Höylänä. Tässä on Voltiqinkin. Tässä on Voltiqiakaan. Tässä on Acmeakään. Tässä on Voltiqillako. Tässä on Acmessakö. Tässä on Voltiqinhan. Tässä on Höylänhän. Tässä on Acmellepa. Tässä on Höylällepä. Tässä on        Plusin. Tässä on       :in. Tässä on     :n. Tässä on Voltiqin-asiakas. Tässä on IKEAn. Tässä on Nescafén. Tässä on Nescaféssa.": [
+      "[code=6, level=0, descr=\"\", stpos=424, len=6, suggs={\"höylän\"}] (Consider changing first letter to lower case.)",
+      "[code=6, level=0, descr=\"\", stpos=441, len=6, suggs={\"höylää\"}] (Consider changing first letter to lower case.)",
+      "[code=6, level=0, descr=\"\", stpos=458, len=7, suggs={\"höylätä\"}] (Consider changing first letter to lower case.)",
+      "[code=6, level=0, descr=\"\", stpos=476, len=8, suggs={\"höylässä\"}] (Consider changing first letter to lower case.)",
+      "[code=6, level=0, descr=\"\", stpos=495, len=8, suggs={\"höylästä\"}] (Consider changing first letter to lower case.)",
+      "[code=6, level=0, descr=\"\", stpos=514, len=8, suggs={\"höylällä\"}] (Consider changing first letter to lower case.)",
+      "[code=6, level=0, descr=\"\", stpos=533, len=8, suggs={\"höylältä\"}] (Consider changing first letter to lower case.)",
+      "[code=6, level=0, descr=\"\", stpos=552, len=7, suggs={\"höylänä\"}] (Consider changing first letter to lower case.)",
+      "[code=6, level=0, descr=\"\", stpos=700, len=9, suggs={\"höylänhän\"}] (Consider changing first letter to lower case.)",
+      "[code=6, level=0, descr=\"\", stpos=740, len=10, suggs={\"höylällepä\"}] (Consider changing first letter to lower case.)",
+      "[code=2, level=0, descr=\"\", stpos=760, len=8, suggs={\" \"}] (Remove extra space.)",
+      "[code=2, level=0, descr=\"\", stpos=784, len=7, suggs={\" \"}] (Remove extra space.)",
+      "[code=2, level=0, descr=\"\", stpos=804, len=5, suggs={\" \"}] (Remove extra space.)"
+    ],
+    "Tässä on Voltqi. Tässä on Voltiqq. Tässä on Voltiqn. Tässä on Acmestan. Tässä on Acmein. Tässä on d'Voltiq.": [],
+    "Tässä on Voltqi. Tässä on Voltiqq. Tässä on Voltiqn. Tässä on Acmestan. Tässä on Acmein. Tässä on d'Voltiq. Tässä on EUn. Tässä on EUssa.": [],
     "a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.": [],
     "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa Minä olen olen kotona.": [
       "[code=6, level=0, descr=\"\", stpos=8001, len=4, suggs={\"minä\"}] (Consider changing first letter to lower case.)",

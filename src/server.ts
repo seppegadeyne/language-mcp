@@ -5,6 +5,7 @@ import { dictAvailable, hunspellCheck, hunspellWords, SUGGESTION_LIMIT, type Hun
 import { MolexClient } from './molex.js';
 import { extractWords, scanWords, MAX_SPELL_WORDS, type Token } from './tokenize.js';
 import { findBritticisms } from './britticisms.js';
+import { protectedForms, type SpellLang } from './protected-forms.js';
 import { findDutchSpellingIssues } from './dutch-spelling.js';
 import { analyzeProse, wordTokens } from './prose.js';
 import { bandTarget, computeReadability, fleschDoumaBand, fleschReadingEaseBand, wiioBand } from './readability.js';
@@ -37,7 +38,7 @@ import { checkTranslation, GlossaryError, parseGlossary, type GlossaryEntry } fr
 const molex = new MolexClient();
 
 const server = new McpServer(
-  { name: 'language-mcp', version: '0.16.2' },
+  { name: 'language-mcp', version: '0.16.3' },
   { capabilities: { tools: {} } }
 );
 
@@ -60,16 +61,16 @@ server.tool(
   {
     text: z.string().optional().describe('The English text to check (or pass path)'),
     ...sourceSchema,
-    protected_terms: PROTECTED_TERMS_SCHEMA.describe('Case-sensitive names or titles (up to 100; horizontal whitespace may vary). Words and British forms inside an occurrence are not reported.'),
+    protected_terms: PROTECTED_TERMS_SCHEMA.describe('Case-sensitive names or titles (up to 100; horizontal whitespace may vary). Words and British forms inside an occurrence are not reported, also with \'s. In a hyphenated compound with a known word or code only British forms next to the name are.'),
   },
   withInput(async ({ text, protected_terms }) => {
-    const { tokens, truncatedAt, protectedSkipped, isProtected } = spellTokens(text, protected_terms, 'en_US');
+    const { tokens, truncatedAt, protectedSkipped, isName } = await spellTokens(text, protected_terms, 'en_US');
     const words = tokens.map((t) => t.clean);
     const { results, suggestionsOmitted } = await hunspellCheck(words, 'en_US');
 
     const flagged = unknownWords(tokens, results);
 
-    const britts = findBritticisms(text, isProtected);
+    const britts = findBritticisms(text, isName);
     const britishWords = new Set(britts.map((b) => b.matched.toLowerCase()));
 
     const lines: string[] = [
@@ -112,10 +113,10 @@ server.tool(
     text: z.string().optional().describe('The Dutch text to check (or pass path)'),
     ...sourceSchema,
     context: z.string().optional().describe('Optional label, e.g. "cover letter Acme"'),
-    protected_terms: PROTECTED_TERMS_SCHEMA.describe('Case-sensitive names or titles (up to 100; horizontal whitespace may vary). Words inside an occurrence are not reported as unknown and the rule layer skips it. Other occurrences of the same words are still checked.'),
+    protected_terms: PROTECTED_TERMS_SCHEMA.describe('Case-sensitive names or titles (up to 100; horizontal whitespace may vary). Words inside an occurrence are not reported as unknown and the rule layer skips it. The spell check also covers possessives (\'s, -s) and hyphenated compounds with a known word or code. Other occurrences of the same words are still checked.'),
   },
   withInput(async ({ text, protected_terms }) => {
-    const { tokens, truncatedAt, protectedSkipped } = spellTokens(text, protected_terms, 'nl');
+    const { tokens, truncatedAt, protectedSkipped } = await spellTokens(text, protected_terms, 'nl');
     const words = tokens.map((t) => t.clean);
     const { results, suggestionsOmitted } = await hunspellCheck(words, 'nl');
     const flagged = unknownWords(tokens, results);
@@ -401,19 +402,13 @@ const FRENCH_DICT_MISSING =
 /**
  * Tokens for a spell check, minus protected terms. Protected terms (brand or
  * product names, case-sensitive; horizontal whitespace may vary) are skipped
- * together with every word that lies fully inside one of their occurrences,
- * the same way in every language. French only: elided acronyms and codes
+ * together with every word that lies fully inside one of their occurrences or
+ * a form of it in that language (src/protected-forms.ts). French only: elided acronyms and codes
  * (l'ADN, d'IA, l'EN795) are not words for the dictionary.
  */
-function spellTokens(text: string, protectedTerms: string[] | undefined, lang: 'nl' | 'en_US' | 'fr' | 'fi') {
+async function spellTokens(text: string, protectedTerms: string[] | undefined, lang: SpellLang) {
   const { tokens, truncatedAt } = scanWords(text);
-  const spans: Array<[number, number]> = [];
-  for (const term of protectedTerms ?? []) {
-    const source = term.trim().split(/[ \t\u00a0\u202f]+/).map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('[ \\t\\u00a0\\u202f]+');
-    if (!source) continue;
-    for (const m of text.matchAll(new RegExp(source, 'g'))) spans.push([m.index ?? 0, (m.index ?? 0) + m[0].length]);
-  }
-  const isProtected = (start: number, end: number) => spans.some(([a, b]) => start >= a && end <= b);
+  const { spans, isProtected, isName } = await protectedForms(text, protectedTerms ?? [], lang);
   let protectedSkipped = 0;
   // Finnish: the tokenizer starts at letters, so 24-vuotias arrives as vuotias; take the digits back in.
   const source = lang === 'fi'
@@ -449,7 +444,7 @@ function spellTokens(text: string, protectedTerms: string[] | undefined, lang: '
     }
     return true;
   });
-  return { tokens: kept, truncatedAt, protectedSkipped, isProtected, protectedSpans: spans };
+  return { tokens: kept, truncatedAt, protectedSkipped, isName, protectedSpans: spans };
 }
 
 /**
@@ -462,13 +457,13 @@ server.tool(
     text: z.string().optional().describe('The French text to check (or pass path)'),
     ...sourceSchema,
     context: z.string().optional().describe('Optional label, e.g. "page À propos"'),
-    protected_terms: PROTECTED_TERMS_SCHEMA.describe('Case-sensitive names or titles (up to 100; horizontal whitespace may vary). Words inside an occurrence are not reported as unknown and the rule layer skips it.'),
+    protected_terms: PROTECTED_TERMS_SCHEMA.describe('Case-sensitive names or titles (up to 100; horizontal whitespace may vary). Words inside an occurrence, also after an elision (d\'Acme), are not reported as unknown; the rule layer skips the occurrence.'),
     grammar: z.enum(['auto', 'off']).optional().describe('Grammar findings from a locally installed Grammalecte (GPL-3.0, run as a separate process; found via LANGUAGE_MCP_GRAMMALECTE_DIR or ~/.local/share/grammalecte/<version>): "auto" (default; used when installed, otherwise the report says it is not available) or "off"'),
     punctuation_spacing: z.enum(['auto', 'france', 'quebec', 'off']).optional().describe('Spacing before : ; ! ? and inside « »: "auto" (default; follows the text\'s own convention and reports only glued marks, guillemets included, in a text that mostly spaces them), "france" (France/Belgium norm: a non-breaking space before all four signs), "quebec" (OQLF: only before the colon), or "off"'),
   },
   withInput(async ({ text, context, protected_terms, punctuation_spacing, grammar = 'auto' }) => {
     if (!dictAvailable('fr')) return { content: [{ type: 'text', text: FRENCH_DICT_MISSING }], isError: true };
-    const { tokens, truncatedAt, protectedSkipped } = spellTokens(text, protected_terms, 'fr');
+    const { tokens, truncatedAt, protectedSkipped } = await spellTokens(text, protected_terms, 'fr');
     const [{ results, suggestionsOmitted }, gram] = await Promise.all([
       hunspellCheck(tokens.map((t) => t.clean), 'fr'),
       grammar === 'off' ? null : findFrenchGrammarIssues(text, { protectedTerms: protected_terms }),
@@ -1180,13 +1175,13 @@ server.tool(
     text: z.string().optional().describe('The Finnish text to check (or pass path)'),
     ...sourceSchema,
     context: z.string().optional().describe('Optional label, e.g. "etusivu"'),
-    protected_terms: PROTECTED_TERMS_SCHEMA.describe('Case-sensitive names or titles (up to 100; horizontal whitespace may vary). Words inside an occurrence are not reported as unknown and grammar findings there are skipped.'),
+    protected_terms: PROTECTED_TERMS_SCHEMA.describe('Case-sensitive names or titles (up to 100; horizontal whitespace may vary). Words inside an occurrence, also with a case ending (Acmella), are not reported as unknown; grammar findings on the term are skipped.'),
     grammar: z.enum(['auto', 'off']).optional().describe('Grammar findings from the Voikko grammar checker: "auto" (default) or "off"'),
   },
   withInput(async ({ text, context, protected_terms, grammar = 'auto' }) => {
     const status = await voikkoStatus();
     if (!status.available) return voikkoDown(status.reason);
-    const { tokens, truncatedAt, protectedSkipped, protectedSpans } = spellTokens(text, protected_terms, 'fi');
+    const { tokens, truncatedAt, protectedSkipped, protectedSpans } = await spellTokens(text, protected_terms, 'fi');
     let rules = findFinnishSpellingIssues(text, { protectedTerms: protected_terms });
     let gram: Awaited<ReturnType<typeof findFinnishGrammarIssues>> | null;
     try {
