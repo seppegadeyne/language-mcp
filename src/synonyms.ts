@@ -1,9 +1,7 @@
 /**
- * Synonym suggestions for rare words (Dutch and French).
+ * Synonym suggestions for rare words (French).
  *
  * Data (see assets/synonyms/README.md):
- * - nl-synonyms.tsv: 31,199 lemmas, CC BY-SA 4.0, derived from Open Dutch
- *   WordNet 1.4 (cite Postma et al. 2016).
  * - fr-synonyms.tsv: LGPL-2.1-or-later, derived from the Dicollecte/LibreOffice
  *   French thesaurus thes_fr.dat 2.3 (first four synonyms per sense, single
  *   words, only pairs that the thesaurus also lists in the other direction).
@@ -59,7 +57,7 @@ export interface SynonymSuggestion {
 }
 
 /** Get frequent-enough synonyms for a word, or null when none qualify. */
-export function suggestSynonyms(word: string, max = 3, minZipfGain = 0.5, lang: FrequencyLang = 'nl'): SynonymSuggestion | null {
+export function suggestSynonyms(word: string, max = 3, minZipfGain = 0.5, lang: FrequencyLang = 'fr'): SynonymSuggestion | null {
   const key = word.toLowerCase();
   const raw = loadTable(lang).get(key);
   if (!raw || raw.length === 0) return null;

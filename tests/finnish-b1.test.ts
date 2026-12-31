@@ -218,35 +218,13 @@ const FR_TEXT = 'Le client doit recevoir les factures avant la fin du mois. Le p
 
 const DUTCH_SNAPSHOT = `Dutch B1 simplicity check (B1 proxies, not a validated B1 verdict)
 Input: inline text, 431 code points, input_sha256 25de5779aadfb68d584a36dca07779399e2388b024c4d7d5d6c4f1033180897e
-
-Readability:
-- Flesch-Douma: 62.4 (band: B1; B1 target 60-70)
-- ARI: 9.3 (grade-level indication)
-- LIX: 39.6 (Swedish scale 25/30/40/50/60; not validated for Dutch — compounds inflate it)
-- Brouwer Leesindex: 53 (second Dutch Flesch variant; sentence length weighs 2x vs Flesch-Douma's 0.93)
-- Words: 71, sentences: 5, avg 14.2 words/sentence
-- Sentences over 15 words: 1 (0 over 20)
-- Long words (>=4 syllables): 6%
-- Paragraphs: 1 (0 over 150 words)
-
-Passive voice (review flags, not verdicts):
-- "wordt verwerkt" — "De betaling wordt verwerkt binnen vijf werkdagen en de levering volgt daarna." (position 65)
-- "wordt gezien" — "In het voorjaar volgt een verplichte audit van alle facturen zodat geen enkel bedrag over…" (position 318)
-
-Jargon and vague wording (plain alternatives):
-- None found.
-
-Word frequency (Zipf, OpenSubtitles2018 — spoken-language bias, top 50k table):
-- "audit" (Zipf 2.6, 1x, position 355) — rare word, consider a plain alternative
-- "werkdagen" (Zipf 2.7, 1x, position 104) — rare word, consider a plain alternative
-- "klantenservice" (Zipf 2.9, 1x, position 288) — rare word, consider a plain alternative
-- Rare words: 3 (4% of known words; 70 in table)
-- Synonym suggestions: Open Dutch WordNet (CC BY-SA), only shown when clearly more frequent
-
-Nominalization density: 5.6 per 100 words
-  Top: administratie (1x), betaling (1x), levering (1x), ondersteuning (1x)
-
-Voice consistency: u-forms used 1x (expected je) at position 184 — consider je/jij for web copy.`;
+Flesch-Douma: 62.4 (B1; target 60-70)
+71 words, 5 sentences, avg 14.2; 1 over 15 words, 0 over 20; 0 of 1 paragraphs over 150 words (@ = position in the input)
+Passive voice (2; high = worden, low = zijn, may be a state):
+- "wordt verwerkt" [high] @65: "De betaling wordt verwerkt binnen vijf werkdagen en de levering volgt daarna."
+- "wordt gezien" [high] @318: "In het voorjaar volgt een verplichte audit van alle facturen zodat geen enkel bedrag over…"
+Rare words (3): audit @355, werkdagen @104, klantenservice @288
+Address: 1x u-form, expected je (@184)`;
 
 const FRENCH_SNAPSHOT = `French B1 plain-language check (B1 proxies, not a validated B1 verdict)
 Input: inline text, 391 code points, input_sha256 83bab8a1caee2ed85e8be91448985c3f337547eb27f5972a4467b1b2d9705788

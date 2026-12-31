@@ -25,6 +25,8 @@ changes in evidence.
 - Key metric per rule: **separation** = flag rate on complex sentences minus
   flag rate on simple sentences. A useful proxy flags complex text clearly
   more often than its simplified counterpart.
+  It calls the tool with `detail: "full"`, so the figures stay comparable with
+  reports from before the compact default (v0.19.0).
 - Baseline output: `tests/eval/baseline-v1.json` (committed), produced on the
   exact commit recorded inside the file. Future B1 changes (word frequency,
   extra formulas, new rules) must re-run the harness and compare against this

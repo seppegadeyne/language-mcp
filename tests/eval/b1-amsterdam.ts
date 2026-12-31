@@ -4,13 +4,13 @@
 //
 // Usage: npx tsx tests/eval/b1-amsterdam.ts [--out baseline.json]
 //
-// The tool output is plain text grouped by section (no machine rule IDs yet),
-// so this harness classifies flags by section:
-//   Readability:        Flesch-Douma value, words/sentences, long-word share
-//   Passive voice:      one "- \"...\"" line per detected passive
-//   Jargon/filler/idiom: one "- \"word\" → alt" line per hit
-//   Nominalization:     density per 100 words
-//   Voice consistency:  OK or issue line
+// The tool output is plain text (no machine rule IDs yet). The harness calls it
+// with detail "full" and classifies flags by section:
+//   figures lines:       Flesch-Douma value, words/sentences, sentences over the limits
+//   Passive voice:       one "- \"...\"" line per detected passive
+//   Wording/filler/idiom: one "- \"word\" → alt" line per hit
+//   Address:             OK or issue line
+//   Details:             LIX, Brouwer, long words, rare words, nominalization density
 import { readFileSync, writeFileSync } from "node:fs";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
@@ -88,42 +88,45 @@ function classify(body: string, s: SideStats): void {
   let rareHits = 0;
   for (const raw of body.split("\n")) {
     const line = raw.trimEnd();
-    if (/^Readability:\s*$/.test(line)) { section = "read"; continue; }
+    if (/^Details:$/.test(line)) { section = "read"; continue; }
     if (/^Passive voice/.test(line)) { section = "passive"; continue; }
-    if (/^Jargon and vague wording/.test(line)) { section = "jargon"; continue; }
-    if (/^Word frequency \(Zipf/.test(line)) { section = "rare"; continue; }
+    // Filler and idiom hits count as jargon, as in the baseline.
+    if (/^(?:Formal or vague wording|Filler words|Idioms) \(/.test(line)) { section = "jargon"; continue; }
+    if (/^Rare words \(/.test(line)) { section = ""; continue; }
+    let f = /^Flesch-Douma:\s*(-?\d+(?:\.\d+)?)/.exec(line);
+    if (f) { const v = parseFloat(f[1]); s.fdSum += v; s.fdCount++; if (v < 60) s.fdBelow60++; continue; }
+    f = /^(\d+) words, (\d+) sentences, avg [\d.]+; (\d+) over \d+ words, (\d+) over \d+/.exec(line);
+    if (f) {
+      s.words += parseInt(f[1], 10); s.sentences += parseInt(f[2], 10);
+      if (parseInt(f[3], 10) > 0) s.sentWarn++;
+      if (parseInt(f[4], 10) > 0) s.sentFlag++;
+      continue;
+    }
     if (/^Nominalization density:/.test(line)) {
       section = "nom";
       const m = /density:\s*(-?[\d.]+)\s+per 100/.exec(line);
       if (m) { const v = parseFloat(m[1]); s.nomDensitySum += v; if (v > 6) s.nomHigh++; }
       continue;
     }
-    if (/^Voice consistency:/.test(line)) {
+    if (/^Address:/.test(line)) {
       section = "voice";
-      if (!/OK/.test(line)) s.voiceIssues++;
+      if (!/^Address: OK/.test(line)) s.voiceIssues++;
       continue;
     }
     if (section === "read") {
-      let m = /^-\s*Flesch-Douma:\s*(-?\d+(?:\.\d+)?)/.exec(line);
-      if (m) { const v = parseFloat(m[1]); s.fdSum += v; s.fdCount++; if (v < 60) s.fdBelow60++; continue; }
+      let m: RegExpExecArray | null;
       m = /^-\s*LIX:\s*(-?\d+(?:\.\d+)?)/.exec(line);
       if (m) { s.lixCount++; s.lixSum += parseFloat(m[1]); continue; }
       m = /^-\s*Brouwer Leesindex:\s*(-?\d+(?:\.\d+)?)/.exec(line);
       if (m) { s.brouwerCount++; s.brouwerSum += parseFloat(m[1]); continue; }
-      m = /^-\s*Words:\s*(\d+),\s*sentences:\s*(\d+)/.exec(line);
-      if (m) { s.words += parseInt(m[1], 10); s.sentences += parseInt(m[2], 10); continue; }
-      m = /^-\s*Sentences over \d+ words:\s*(\d+)\s*\((\d+) over \d+\)/.exec(line);
-      if (m) { if (parseInt(m[1], 10) > 0) s.sentWarn++; if (parseInt(m[2], 10) > 0) s.sentFlag++; continue; }
       m = /^-\s*Long words \(>=4 syllables\):\s*(\d+)/.exec(line);
       if (m) { s.longWordPctSum += parseInt(m[1], 10); continue; }
+      m = /^-\s*Rare words:\s*(\d+)\s*\((\d+)% of known words;/.exec(line);
+      if (m) { section = "rare"; s.rarePctSum += parseInt(m[2], 10); if (parseInt(m[1], 10) > 0) s.rarePairs++; }
     }
     if (section === "passive" && /^-\s*"/.test(line)) passiveHits++;
     if (section === "jargon" && /^-\s*"/.test(line)) jargonHits++;
-    if (section === "rare") {
-      if (/^-\s*"/.test(line)) rareHits++;
-      const m = /^-\s*Rare words:\s*(\d+)\s*\((\d+)% of known words;/.exec(line);
-      if (m) { s.rarePctSum += parseInt(m[2], 10); if (parseInt(m[1], 10) > 0) s.rarePairs++; }
-    }
+    if (section === "rare" && /^-\s*"/.test(line)) rareHits++;
   }
   s.passiveHits += passiveHits; if (passiveHits > 0) s.passivePairs++;
   s.jargonHits += jargonHits; if (jargonHits > 0) s.jargonPairs++;
@@ -174,7 +177,7 @@ async function main() {
   try {
     for (const side of ["complex", "simple"] as const) {
       for (const p of pairs) {
-        const result = await client.callTool({ name: "check_dutch_b1_text", arguments: { text: p[side] } });
+        const result = await client.callTool({ name: "check_dutch_b1_text", arguments: { text: p[side], detail: "full" } });
         const body = (result.content as Array<{ type: string; text?: string }>)
           .filter(i => i.type === "text").map(i => i.text).join("\n");
         classify(body, sides[side]);

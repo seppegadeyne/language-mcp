@@ -114,7 +114,14 @@ function parseArgs() {
   };
 }
 
-function parseReport(raw: string, isError: boolean): Parsed {
+// Headings of the compact Dutch B1 report (0.19.0) under the names of the older
+// reports, so that saved counts stay comparable.
+const SECTION_NAMES: Record<string, string> = {
+  'Formal or vague wording': 'Jargon and vague wording',
+  'Rare words': 'Word frequency',
+};
+
+export function parseReport(raw: string, isError: boolean): Parsed {
   const p: Parsed = { ok: !isError, errorHead: isError ? raw.slice(0, 120) : '', chars: raw.length, words: 0, unknown: 0, british: 0, unknownWords: [], likelyWords: [], rules: [], sections: new Map() };
   let section = '';
   if (isError) return p;
@@ -134,7 +141,10 @@ function parseReport(raw: string, isError: boolean): Parsed {
       continue;
     }
     if (line.startsWith('- ')) {
-      if (section && line.startsWith('- "')) p.sections.set(section, (p.sections.get(section) ?? 0) + 1);
+      // Longest sentences lines are '- 25 words @0: "..."'; all other finding lines start with a quote.
+      if (section && (line.startsWith('- "') || (section === 'Longest sentences' && /^- \d+ words @/.test(line)))) {
+        p.sections.set(section, (p.sections.get(section) ?? 0) + 1);
+      }
       const rm = line.match(/^- \[([^\]]+)\] "([^"]*)" .* \(position (\d+), end (\d+)/);
       if (rm) { p.rules.push({ id: rm[1], matched: rm[2], index: Number(rm[3]), end: Number(rm[4]) }); inUnknown = false; continue; }
       const group = inUnknown && inGroups ? line.match(/^- (?:names|compounds|english|other): (.+)$/) : null;
@@ -149,7 +159,11 @@ function parseReport(raw: string, isError: boolean): Parsed {
       continue;
     }
     if (line.trim()) inUnknown = false;
-    section = line.match(/^([A-Z][^:(]*?)(?: \([^)]*\))?:/)?.[1] ?? section;
+    // The compact rare-word list is one line; its heading holds the total.
+    const rare = line.match(/^Rare words \((\d+)/);
+    if (rare) p.sections.set(SECTION_NAMES['Rare words'], (p.sections.get(SECTION_NAMES['Rare words']) ?? 0) + Number(rare[1]));
+    const heading = line.match(/^([A-Z][^:(]*?)(?: \([^)]*\))?:/)?.[1];
+    if (heading) section = SECTION_NAMES[heading] ?? heading;
   }
   return p;
 }
@@ -541,4 +555,4 @@ async function main() {
   console.log(`runtime: ${((Date.now() - t0) / 1000).toFixed(1)}s`);
 }
 
-void main().catch((e) => { console.error(e); process.exit(1); });
+if (require.main === module) void main().catch((e) => { console.error(e); process.exit(1); });

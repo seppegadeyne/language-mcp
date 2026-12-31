@@ -18,7 +18,7 @@ they are not supported automatically by selecting an arbitrary language.
 | `check_us_english_b1_text` | hunspell en_US `-m` + rule layers (local) | No | B1 plain-language proxies: readability (Flesch Reading Ease, Flesch-Kincaid, ARI), sentence/paragraph length, passive voice, jargon, wordy phrases, hidden verbs, filler, idioms, nominalization density, "you" address |
 | `validate_us_english_word` | hunspell en_US + British form detection (local) | No | Check a single English word for correct US English spelling and suggest replacements |
 | `check_dutch_text` | OpenTaal/hunspell + selected spelling rules (local) | No | Check words and selected compounds, hyphens, and calendar capitalization; list likely errors first and group the other unknown words; return suggestions, positions, rule IDs, explanations, confidence, and source links |
-| `check_dutch_b1_text` | OpenTaal/hunspell `-m` + rule layers (local) | No | B1 simplicity proxies: readability (Flesch-Douma, ARI, LIX, Brouwer Leesindex), sentence/paragraph length, passive voice, officialese jargon, filler, idioms, rare-word flags from a Zipf frequency table with plain-synonym suggestions (Open Dutch WordNet), nominalization density, je/u voice |
+| `check_dutch_b1_text` | OpenTaal/hunspell `-m` + rule layers (local) | No | B1 simplicity proxies: readability (Flesch-Douma, ARI, LIX, Brouwer Leesindex), sentence/paragraph length, passive voice, officialese jargon, filler, idioms, rare words from a Zipf frequency table, je/u address. Compact report; `detail: "full"` adds ARI, LIX, Brouwer, and nominalization density |
 | `validate_dutch_word` | OpenTaal/hunspell (local) | No | Check a single Dutch word locally for correct spelling, with suggestions |
 | `check_french_text` | hunspell fr (Dicollecte, "toutes variantes") + selected rules (local) | No | Spell-check French text: unknown words with suggestions and positions, plus rule findings for missing elisions (also before a mute h) and wrong elisions before an aspirated h, hyphenated locutions, capitalized months and weekdays in dates, ordinal abbreviations, `etc.`, a capital `À`, and punctuation spacing (auto, France, Quebec, or off), optional grammar findings from a locally installed Grammalecte, each with a rule ID, confidence, and OQLF/Académie source |
 | `check_french_b1_text` | hunspell fr `-m` + rule layers (local) | No | B1 plain-language proxies: readability (Kandel & Moles), sentence/paragraph length, passive voice (être + participle), administrative jargon, wordy phrases, hidden verbs, filler, idioms, rare-word flags from a Zipf frequency table, nominalization density, reader references, tu/vous address form (default `vous`) |
@@ -88,42 +88,76 @@ check. Thresholds are tool parameters because conventions differ by sector.
 `check_dutch_b1_text` reports deterministic B1 proxies, not a validated B1
 verdict: "B1" applied to texts is an editorial convention (Rijksoverheid
 guideline: write new material at B1, aiming for A2), not an empirically
-validated text norm. What the tool measures:
+validated text norm.
+
+The default report is compact. An example on a made-up text:
+
+```
+Dutch B1 simplicity check (B1 proxies, not a validated B1 verdict)
+Input: inline text, 727 code points, input_sha256 4533d477…
+Flesch-Douma: 74.9 (easier than B1; target 60-70)
+125 words, 11 sentences, avg 11.4; 3 over 15 words, 2 over 20; 0 of 3 paragraphs over 150 words (@ = position in the input)
+Longest sentences (2 over 20 words; split first):
+- 26 words @363: "Daarna bespreekt onze schrijnwerker met jou welke materialen het best passen bij de dakra…"
+- 24 words @56: "Thans wordt elk dak door onze ploeg gecontroleerd voordat we een voorstel voor de herstel…"
+Passive voice (2; high = worden, low = zijn, may be a state):
+- "wordt gecontroleerd" [high] @56: "Thans wordt elk dak door onze ploeg gecontroleerd voordat we een voorstel voor de herstel…"
+- "worden gepland" [high] @570: "Grotere werken worden in overleg gepland."
+Formal or vague wording (2):
+- "Thans" → nu @56
+- "Met betrekking tot" → over @291
+Filler words (1):
+- "Wellicht" → misschien @202
+Rare words (5): thans @56, werkdagen @269, bijgebouw @520, regenwater @502, offerte @246
+Address: 2x u-form, expected je (@216, @719); also 4x je-form
+```
+
+`@n` is the position in the input (in the range when you pass `start`), and
+the quoted text starts there; line breaks in a quote read as spaces. Empty
+sections are left out, and a report without findings says `No findings.`.
+
+Parameters besides `text` or `path`: `context`, `max_sentence_words` (default
+20), `warn_sentence_words` (15), `max_para_words` (150), `flesch_douma_min`
+(60), `voice` (`je` or `u`), `rare_word_zipf_max` (3), and `detail`
+(`compact`, the default, or `full`).
+
+What the tool measures:
 
 - Readability: Flesch-Douma reading ease (NL-adapted Flesch; practical B1
   band ~60-70; the band label names the text: `easier than B1`, `B1`,
-  `harder than B1`, `much harder than B1`), ARI as a second, language-neutral indication, LIX
-  (Björnsson 1968; Swedish scale, not validated for Dutch — compounds
-  inflate it), and Brouwer Leesindex A (1963 Dutch Flesch recalibration
-  that weighs sentence length twice as heavily as Flesch-Douma).
-  Formulas are suppressed below 50 words / 3 sentences (short-sample
-  guard; the guard is intentional, see the evaluation baseline).
-- Word frequency: rare-word flags from a bundled Zipf table of the top
-  50,000 Dutch word forms (derived from FrequencyWords/OpenSubtitles2018 —
-  spoken-language bias, documented in `assets/frequency/README.md`). Words
-  the table knows but scores rare (default below Zipf 3, configurable via
-  `rare_word_zipf_max`) are flagged with value, count, and position.
-  Unknown words are never flagged: Dutch compounds and proper names
-  dominate that set. When Open Dutch WordNet lists a clearly more frequent
-  single-word synonym (at least half a Zipf point), the flag includes
-  concrete suggestions ("staken → try: ophouden, stoppen"); suggestions are
-  review hints, never automatic replacements.
+  `harder than B1`, `much harder than B1`). The formula is suppressed below
+  50 words / 3 sentences (short-sample guard; the guard is intentional, see
+  the evaluation baseline).
 - Sentence and paragraph length against configurable thresholds (defaults:
   warn >15, flag >20 words per sentence; 150 words per paragraph, matching
-  common editorial guidelines).
+  common editorial guidelines). Up to five of the longest sentences over the
+  limit are quoted.
 - Passive voice: `hunspell -m` morphology batch plus the words around the
   auxiliary (wordt/worden/werd + past participle = high confidence; is/zijn +
-  past participle = low-confidence zijn-passive; "door" agent noted). The
+  past participle = low-confidence zijn-passive). The
   participle may come first ("gebruikt wordt", "geplaatst kan worden").
   Weak participles are checked against the dictionary, strong ones against a
   closed list, and possessive "zijn" and fixed adjectives ("is geschikt") are
   not reported. These are review flags: a state and a perfect tense can look
-  the same, so editors judge each hit.
+  the same, so editors judge each hit. At most 15 are listed, high first.
 - Officialese jargon with plain alternatives (betreffende → over, thans →
   nu, in het kader van → voor...), filler words, and idioms to avoid for
-  NT2 readers, each with the match position in the source text.
-- Nominalization density (-ing/-tie/-heid/-iteit words per 100 words) and
-  je/u voice consistency (default je, configurable to u).
+  NT2 readers.
+- Rare words: known words below Zipf 3 in a bundled table of the top 50,000
+  Dutch word forms (derived from FrequencyWords/OpenSubtitles2018 —
+  spoken-language bias, documented in `assets/frequency/README.md`). One line
+  with at most eight words, rarest first. A word with a capital in
+  mid-sentence counts as a name and is left out. Words that the table does not
+  know are never flagged: Dutch compounds and proper names dominate that set.
+- je/u address (default je, configurable to u), with up to ten positions of
+  the wrong form.
+
+`detail: "full"` adds a `Details:` block: ARI, LIX (Björnsson 1968; Swedish
+scale, not validated for Dutch — compounds inflate it), Brouwer Leesindex A
+(1963 Dutch Flesch recalibration that weighs sentence length twice as heavily
+as Flesch-Douma), the share of long words, the rare words with Zipf values (up
+to 20, names included), and nominalization density
+(-ing/-tie/-heid/-iteit words per 100 words).
 
 All checks are local and offline: the same bundled OpenTaal assets and
 hunspell binary as the spelling tools, plus pure TypeScript rule layers in
@@ -400,13 +434,6 @@ user installs it, and the server runs it as an external process.
   LeXiK 1.0 (CARRIERE, Maxime (2026), LeXiK — lexique phonétique et grammatical du
   français, version 1.0, Lectura, https://lectura.world, ORTOLANG). Modified
   adaptation, CC BY-SA 4.0; see `assets/lexicon/LICENSE` and `assets/lexicon/README.md`.
-- `assets/synonyms/nl-synonyms.tsv`: Dutch synonym table (31,199 lemmas),
-  derived from Open Dutch WordNet release 1.4 (VU Amsterdam, CLTL). CC BY-SA
-  4.0; see `assets/synonyms/LICENSE` and `assets/synonyms/README.md`. When
-  using this data, cite: Postma, Van Miltenburg, Segers, Schoen & Vossen
-  (2016), "Open Dutch WordNet", Proceedings of the 8th Global WordNet
-  Conference. CC BY-SA obligations apply to distributing the derived data,
-  not to texts checked with the tool.
 - `assets/eval/amsterdam-complex-simple/`: City of Amsterdam complex–simple
   sentence pairs (EUPL-1.2) and the Hobo 2022 lexical-simplification set,
   bundled as evaluation-only assets for the B1 harness; never used at

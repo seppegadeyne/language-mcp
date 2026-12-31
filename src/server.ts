@@ -40,7 +40,7 @@ import { checkTranslation, GlossaryError, parseGlossary, type GlossaryEntry } fr
 const molex = new MolexClient();
 
 const server = new McpServer(
-  { name: 'language-mcp', version: '0.18.1' },
+  { name: 'language-mcp', version: '0.19.0' },
   { capabilities: { tools: {} } }
 );
 
@@ -167,7 +167,7 @@ server.tool(
  */
 server.tool(
   'check_dutch_b1_text',
-  'Check Dutch text for B1-level simplicity proxies: readability (Flesch-Douma, ARI, LIX, Brouwer Leesindex), sentence and paragraph length, passive voice (hunspell morphology), officialese jargon with plain replacements, filler words, idioms, rare-word flags from a Zipf frequency table (OpenSubtitles2018 top 50k, spoken-language bias) with plain-synonym suggestions from Open Dutch WordNet, nominalization density, and je/u voice consistency. These are deterministic proxies, not a validated B1 verdict. Local (hunspell + OpenTaal); no network. Use together with check_dutch_text (spelling) for complete language review.',
+  'Check Dutch text for B1-level simplicity proxies: readability (Flesch-Douma, ARI, LIX, Brouwer Leesindex), sentence and paragraph length, passive voice (hunspell morphology), officialese jargon with plain replacements, filler words, idioms, rare-word flags from a Zipf frequency table (OpenSubtitles2018 top 50k, spoken-language bias) and je/u address consistency. The default report is compact: the figures, the longest sentences over the limit, findings with positions in the input, up to eight rare words, and the wrong address forms; detail "full" adds ARI, LIX, Brouwer, long words, the rare words with Zipf values, and nominalization density. These are deterministic proxies, not a validated B1 verdict. Local (hunspell + OpenTaal); no network. Use together with check_dutch_text (spelling) for complete language review.',
   {
     text: z.string().optional().describe('The Dutch text to check (or pass path)'),
     ...sourceSchema,
@@ -178,8 +178,9 @@ server.tool(
     flesch_douma_min: z.number().min(0).max(100).optional().describe('Minimum Flesch-Douma score for the B1 band (default 60)'),
     voice: z.enum(['je', 'u']).optional().describe('Expected address form (default je)'),
     rare_word_zipf_max: z.number().optional().describe('Flag known words with a Zipf frequency below this value as rare/difficult (default 3). Zipf table: top 50k Dutch forms from OpenSubtitles2018 (spoken-language bias); unknown words are never flagged.'),
+    detail: z.enum(['compact', 'full']).optional().describe('"compact" (default), or "full" to add a block with the other formulas and word lists'),
   },
-  withInput(async ({ text, context, max_sentence_words, warn_sentence_words, max_para_words, flesch_douma_min, voice = 'je', rare_word_zipf_max }) => {
+  withInput(async ({ text, context, max_sentence_words, warn_sentence_words, max_para_words, flesch_douma_min, voice = 'je', rare_word_zipf_max, detail }) => {
     try {
       const { sentences, paragraphs } = analyzeProse(text, 'nl');
       const paraWordCounts = paragraphs.map((p) => wordTokens(p.text).length);
@@ -190,88 +191,81 @@ server.tool(
       }, 'nl');
       const b1hits = findB1Hits(text);
       const voiceReport = analyzeVoice(text, voice);
-      const nomReport = findNominalizations(text, stats.wordCount);
       const passives = await detectPassives(sentences);
 
       const fdMin = flesch_douma_min ?? 60;
-      const band = stats.fleschDouma !== null ? fleschDoumaBand(stats.fleschDouma, fdMin) : null;
-      const jargon = b1hits.filter((h) => h.category === 'jargon');
-      const fillers = b1hits.filter((h) => h.category === 'filler');
-      const idioms = b1hits.filter((h) => h.category === 'idiom');
+      const warnAt = warn_sentence_words ?? 15;
+      const flagAt = max_sentence_words ?? 20;
+      // Quotes come from the input itself, so that each "@n" points at the quoted text.
+      const quote = (start: number, end: number) => truncate(text.slice(start, end).trim().replace(/\s+/g, ' '), 90);
+      const sentenceEnd = new Map(sentences.map((s) => [s.start, s.end]));
+      const found: string[] = [];
+      const section = (header: string, items: string[], limit: number) => {
+        if (items.length === 0) return;
+        found.push(header, ...items.slice(0, limit));
+        if (items.length > limit) found.push(`- ...and ${items.length - limit} more`);
+      };
+
+      const long = sentences.filter((s) => s.words.length > flagAt).sort((a, b) => b.words.length - a.words.length);
+      if (long.length > 0) {
+        found.push(`Longest sentences (${long.length} over ${flagAt} words; split first):`);
+        for (const s of long.slice(0, 5)) found.push(`- ${s.words.length} words @${s.start}: "${quote(s.start, s.end)}"`);
+      }
+      const passive = [...passives].sort((a, b) => Number(a.confidence === 'low') - Number(b.confidence === 'low') || a.index - b.index);
+      section(`Passive voice (${passive.length}; high = worden, low = zijn, may be a state):`,
+        passive.map((p) => `- "${p.aux} ${p.participle}" [${p.confidence}] @${p.index}: "${quote(p.index, sentenceEnd.get(p.index)!)}"`), 15);
+      for (const [category, title, limit] of [['jargon', 'Formal or vague wording', 20], ['filler', 'Filler words', 10], ['idiom', 'Idioms', 10]] as const) {
+        const hits = b1hits.filter((h) => h.category === category);
+        section(`${title} (${hits.length}):`, hits.map((h) => `- "${h.matched}" → ${h.plain} @${h.index}${h.note ? ` — ${h.note}` : ''}`), limit);
+      }
+
+      const rare = frequencyTableAvailable('nl') ? collectRare(text, 'nl', rare_word_zipf_max ?? 3) : null;
+      if (!rare) {
+        found.push(`Word frequency: skipped (assets/frequency/nl-zipf.tsv not found in this install).`);
+      } else {
+        const words = rare.list.filter(([, info]) => !info.name)
+          .sort((a, b) => a[1].zipf - b[1].zipf || a[1].index - b[1].index);
+        if (words.length > 0) {
+          found.push(`Rare words (${words.length}${words.length > 8 ? ', showing 8' : ''}): ${words.slice(0, 8).map(([word, info]) => `${word} @${info.index}`).join(', ')}`);
+        }
+      }
+
+      const [wrong, right] = voice === 'je'
+        ? [{ form: 'u', at: voiceReport.uAt }, { form: 'je', at: voiceReport.jeAt }]
+        : [{ form: 'je', at: voiceReport.jeAt }, { form: 'u', at: voiceReport.uAt }];
+      if (wrong.at.length > 0) {
+        const more = wrong.at.length > 10 ? `, and ${wrong.at.length - 10} more` : '';
+        const also = right.at.length > 0 ? `; also ${right.at.length}x ${right.form}-form` : '';
+        found.push(`Address: ${wrong.at.length}x ${wrong.form}-form, expected ${voice} (${wrong.at.slice(0, 10).map((i) => `@${i}`).join(', ')}${more})${also}`);
+      }
 
       const lines: string[] = [];
       lines.push(`Dutch B1 simplicity check (B1 proxies, not a validated B1 verdict)`);
       if (context) lines.push(`Context: ${context}`);
-      lines.push('');
-      lines.push(`Readability:`);
-      if (stats.fleschDouma !== null) {
-        lines.push(`- Flesch-Douma: ${stats.fleschDouma} (band: ${band}; B1 target ${bandTarget(fdMin)})`);
-      } else {
-        lines.push(`- Flesch-Douma: n/a (sample below 50 words / fewer than 3 sentences; formulas unstable on short samples)`);
-      }
-      if (stats.ari !== null) lines.push(`- ARI: ${stats.ari} (grade-level indication)`);
-      if (stats.lix !== null) lines.push(`- LIX: ${stats.lix} (Swedish scale 25/30/40/50/60; not validated for Dutch — compounds inflate it)`);
-      if (stats.brouwer !== null) lines.push(`- Brouwer Leesindex: ${stats.brouwer} (second Dutch Flesch variant; sentence length weighs 2x vs Flesch-Douma's 0.93)`);
-      const warnAt = warn_sentence_words ?? 15;
-      const flagAt = max_sentence_words ?? 20;
-      lines.push(`- Words: ${stats.wordCount}, sentences: ${stats.sentenceCount}, avg ${stats.avgSentenceLength} words/sentence`);
-      lines.push(`- Sentences over ${warnAt} words: ${stats.longSentences + stats.veryLongSentences} (${stats.veryLongSentences} over ${flagAt})`);
-      lines.push(`- Long words (>=4 syllables): ${Math.round(stats.longWordShare * 100)}%`);
-      lines.push(`- Paragraphs: ${stats.paraCount} (${stats.longParas} over ${max_para_words ?? 150} words)`);
+      lines.push(stats.fleschDouma !== null
+        ? `Flesch-Douma: ${stats.fleschDouma} (${fleschDoumaBand(stats.fleschDouma, fdMin)}; target ${bandTarget(fdMin)})`
+        : `Flesch-Douma: n/a (sample below 50 words / fewer than 3 sentences)`);
+      lines.push(`${stats.wordCount} words, ${stats.sentenceCount} sentences, avg ${stats.avgSentenceLength}; ${stats.longSentences + stats.veryLongSentences} over ${warnAt} words, ${stats.veryLongSentences} over ${flagAt}; ${stats.longParas} of ${stats.paraCount} paragraphs over ${max_para_words ?? 150} words${found.some((l) => /@\d/.test(l)) ? ' (@ = position in the input)' : ''}`);
+      lines.push(...found);
+      if (wrong.at.length === 0) lines.push(`Address: OK (expected ${voice}; ${voiceReport.uAt.length} u-forms, ${voiceReport.jeAt.length} je-forms)`);
+      if (found.length === 0) lines.push('No findings.');
 
-      lines.push('');
-      lines.push(`Passive voice (review flags, not verdicts):`);
-      if (passives.length === 0) {
-        lines.push(`- None detected.`);
-      } else {
-        for (const p of passives.slice(0, 15)) {
-          const conf = p.confidence === 'low' ? ' [zijn-passive, low confidence]' : '';
-          const door = p.withDoor ? ` (+ door/van agent)` : '';
-          lines.push(`- "${p.aux} ${p.participle}"${door}${conf} — "${truncate(p.sentenceText, 90)}" (position ${p.index})`);
+      if (detail === 'full') {
+        lines.push('', 'Details:');
+        if (stats.ari !== null) lines.push(`- ARI: ${stats.ari} (grade-level indication)`);
+        if (stats.lix !== null) lines.push(`- LIX: ${stats.lix} (Swedish scale 25/30/40/50/60; not validated for Dutch — compounds inflate it)`);
+        if (stats.brouwer !== null) lines.push(`- Brouwer Leesindex: ${stats.brouwer} (second Dutch Flesch variant; sentence length weighs 2x vs Flesch-Douma's 0.93)`);
+        lines.push(`- Long words (>=4 syllables): ${Math.round(stats.longWordShare * 100)}%`);
+        if (rare) {
+          const all = [...rare.list].sort((a, b) => a[1].zipf - b[1].zipf);
+          lines.push(`- Rare words: ${all.length} (${rare.known > 0 ? Math.round((all.length / rare.known) * 100) : 0}% of known words; ${rare.known} in table)`);
+          if (all.length === 0) lines.push(`- No rare words below Zipf ${rare_word_zipf_max ?? 3}.`);
+          for (const [word, info] of all.slice(0, 20)) lines.push(`- "${word}" (Zipf ${info.zipf.toFixed(1)}, ${info.count}x, @${info.index})`);
+          if (all.length > 20) lines.push(`- ...and ${all.length - 20} more`);
         }
-        if (passives.length > 15) lines.push(`- ...and ${passives.length - 15} more`);
-      }
-
-      lines.push('');
-      lines.push(`Jargon and vague wording (plain alternatives):`);
-      if (jargon.length === 0) {
-        lines.push(`- None found.`);
-      } else {
-        for (const h of jargon.slice(0, 20)) {
-          lines.push(`- "${h.matched}" → ${h.plain} (position ${h.index})${h.note ? ` — ${h.note}` : ''}`);
-        }
-        if (jargon.length > 20) lines.push(`- ...and ${jargon.length - 20} more`);
-      }
-
-      if (fillers.length > 0) {
-        lines.push('');
-        lines.push(`Filler words:`);
-        for (const h of fillers.slice(0, 10)) {
-          lines.push(`- "${h.matched}" → ${h.plain} (position ${h.index})`);
-        }
-      }
-
-      if (idioms.length > 0) {
-        plainLines(lines, idioms, 'Idioms (consider plain phrasing for NT2 readers):');
-      }
-
-      rareWordLines(lines, text, 'nl', rare_word_zipf_max ?? 3);
-
-      lines.push('');
-      lines.push(`Nominalization density: ${nomReport.per100} per 100 words${nomReport.per100 > 8 ? ' (high — prefer verbs over nouns)' : ''}`);
-      if (nomReport.top.length > 0) {
-        lines.push(`  Top: ${nomReport.top.map((t) => `${t.word} (${t.count}x)`).join(', ')}`);
-      }
-
-      lines.push('');
-      if (voiceReport.mixed) {
-        lines.push(`Voice consistency: MIXED (expected ${voice}): u-forms ${voiceReport.uCount}x at position ${voiceReport.uFirstIndex}, je-forms ${voiceReport.jeCount}x at position ${voiceReport.jeFirstIndex} — pick one address form.`);
-      } else if (voice === 'je' && voiceReport.uCount > 0) {
-        lines.push(`Voice consistency: u-forms used ${voiceReport.uCount}x (expected je) at position ${voiceReport.uFirstIndex} — consider je/jij for web copy.`);
-      } else if (voice === 'u' && voiceReport.jeCount > 0) {
-        lines.push(`Voice consistency: je-forms used ${voiceReport.jeCount}x (expected u) at position ${voiceReport.jeFirstIndex} — consider u for formal copy.`);
-      } else {
-        lines.push(`Voice consistency: OK (expected ${voice}; u-forms ${voiceReport.uCount}x, je-forms ${voiceReport.jeCount}x).`);
+        const nom = findNominalizations(text, stats.wordCount);
+        lines.push(`Nominalization density: ${nom.per100} per 100 words${nom.per100 > 8 ? ' (high — prefer verbs over nouns)' : ''}`);
+        if (nom.top.length > 0) lines.push(`  Top: ${nom.top.map((t) => `${t.word} (${t.count}x)`).join(', ')}`);
       }
 
       return { content: [{ type: 'text', text: lines.join('\n') }] };
@@ -725,11 +719,11 @@ function unknownWords(tokens: Token[], results: Map<string, HunspellResult>) {
 
 /**
  * Word-frequency layer (Zipf, OpenSubtitles2018 top-50k table), shared by the
- * Dutch and French B1 tools. Known-but-rare words get flagged; unknown words
+ * Dutch, French, and Finnish B1 tools. Known-but-rare words get flagged; unknown words
  * are never flagged (compounds and names dominate the unknown set — precision
  * first). A missing table skips the layer with a notice instead of failing
  * the whole check (regression: ENOENT crash, moonshot #183). Synonym
- * suggestions exist for Dutch only (Open Dutch WordNet).
+ * hints exist for French only.
  */
 // Religion, ethnicity, and nationality words: a sense-blind thesaurus hint here can offend.
 const FR_NO_HINT = /^(?:islam|musulm|juif|juive|judaï|chrétien|catholi|protestant|arabe|noir|nègre|blanc|asiat|africain|gitan|rom$|tzigane|homosex|gay|lesbien|handicap)/;
@@ -748,13 +742,12 @@ function frenchSynonyms(word: string): ReturnType<typeof suggestSynonyms> {
   return kept.length > 0 ? { ...syn, suggestions: kept } : null;
 }
 
-function rareWordLines(lines: string[], text: string, lang: FrequencyLang, zipfMax: number, baseForms?: (word: string) => string[]): void {
-  if (!frequencyTableAvailable(lang)) {
-    lines.push('');
-    lines.push(`Word frequency: skipped (assets/frequency/${lang}-zipf.tsv not found in this install).`);
-    return;
-  }
-  const seenRare = new Map<string, { zipf: number; index: number; count: number }>();
+/**
+ * Known words below the Zipf limit, in text order. `name` marks a word that has a
+ * capital in mid-sentence somewhere in the text.
+ */
+function collectRare(text: string, lang: FrequencyLang, zipfMax: number, baseForms?: (word: string) => string[]) {
+  const seenRare = new Map<string, { zipf: number; index: number; count: number; name: boolean }>();
   let knownWords = 0;
   for (const tok of extractWords(text, Number.POSITIVE_INFINITY)) {
     let zipf = getZipf(tok.clean, lang);
@@ -776,11 +769,23 @@ function rareWordLines(lines: string[], text: string, lang: FrequencyLang, zipfM
     if (zipf >= zipfMax) continue;
     // French: report the word without its elided clitic (l'ancrage -> ancrage).
     const key = (lang === 'fr' ? stripFrenchElision(tok.clean) : tok.clean).toLowerCase();
+    // Mid-sentence: a word, comma, or semicolon on the same line comes before it.
+    const name = /^\p{Lu}/u.test(tok.clean) && /[\p{L}\p{M}\p{N},;)][ \t\u00a0]+[("'“‘„«]*$/u.test(text.slice(Math.max(0, tok.index - 8), tok.index));
     const prev = seenRare.get(key);
-    if (prev) prev.count++;
-    else seenRare.set(key, { zipf, index: tok.index, count: 1 });
+    if (prev) { prev.count++; prev.name ||= name; }
+    else seenRare.set(key, { zipf, index: tok.index, count: 1, name });
   }
-  const rareList = [...seenRare.entries()].sort((a, b) => a[1].zipf - b[1].zipf);
+  return { list: [...seenRare.entries()], known: knownWords };
+}
+
+function rareWordLines(lines: string[], text: string, lang: 'fr' | 'fi', zipfMax: number, baseForms?: (word: string) => string[]): void {
+  if (!frequencyTableAvailable(lang)) {
+    lines.push('');
+    lines.push(`Word frequency: skipped (assets/frequency/${lang}-zipf.tsv not found in this install).`);
+    return;
+  }
+  const { list, known: knownWords } = collectRare(text, lang, zipfMax, baseForms);
+  const rareList = list.sort((a, b) => a[1].zipf - b[1].zipf);
   lines.push('');
   lines.push(`Word frequency (Zipf, OpenSubtitles2018 — spoken-language bias, top 50k table):`);
   if (rareList.length === 0) {
@@ -788,10 +793,7 @@ function rareWordLines(lines: string[], text: string, lang: FrequencyLang, zipfM
   } else {
     for (const [word, info] of rareList.slice(0, 20)) {
       let tail = 'rare word, consider a plain alternative';
-      if (lang === 'nl') {
-        const syn = suggestSynonyms(word, 3, 0.5, lang);
-        if (syn) tail = `rare word, try: ${syn.suggestions.join(', ')}`;
-      } else if (lang === 'fr') {
+      if (lang === 'fr') {
         const syn = frenchSynonyms(word);
         if (syn) tail = `rare word, thesaurus hint (check the meaning): ${syn.suggestions.join(', ')}`;
       }
@@ -800,8 +802,7 @@ function rareWordLines(lines: string[], text: string, lang: FrequencyLang, zipfM
     if (rareList.length > 20) lines.push(`- ...and ${rareList.length - 20} more`);
   }
   lines.push(`- Rare words: ${rareList.length} (${knownWords > 0 ? Math.round((rareList.length / knownWords) * 100) : 0}% of known words; ${knownWords} in table)`);
-  if (lang === 'nl') lines.push(`- Synonym suggestions: Open Dutch WordNet (CC BY-SA), only shown when clearly more frequent`);
-  else if (lang === 'fr') lines.push(`- Synonym hints: Dicollecte thesaurus (LGPL), loose and sense-blind, only shown when clearly more frequent`);
+  if (lang === 'fr') lines.push(`- Synonym hints: Dicollecte thesaurus (LGPL), loose and sense-blind, only shown when clearly more frequent`);
   else lines.push(`- Zipf table: OpenSubtitles2018 top 50k table, spoken-language bias, holds inflected forms; base forms come from Voikko`);
 }
 

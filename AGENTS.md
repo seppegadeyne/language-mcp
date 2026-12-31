@@ -57,6 +57,13 @@ Guidelines for AI agents (Hermes, etc.) working in this repository.
   clause (3 words for `zijn`), and skips possessive `zijn`, participles before
   a noun, and fixed adjectives. Keep `gesloten` reported. Extend the closed
   lists with a test for both directions.
+- The default report is compact (since v0.19.0): figures, the longest
+  sentences over the limit, findings, at most eight rare words, address form.
+  Agents read it often: add a line only when they act on it, and put other
+  data under `detail: "full"`. Leave out empty sections. Every `@n` points at
+  the quoted text, so quote slices of the input. No synonym hints: they were
+  often wrong. `tests/eval/b1-amsterdam.ts` and `tests/eval/usage-corpus.ts`
+  parse the headings; change them together.
 - Thresholds (sentence/paragraph length, Flesch-Douma minimum, voice) are
   tool parameters because sector conventions differ; do not hard-code new
   limits inside the modules.

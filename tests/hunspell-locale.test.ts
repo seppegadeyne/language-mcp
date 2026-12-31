@@ -80,7 +80,7 @@ describe('check_dutch_b1_text under a sanitized client environment', { timeout: 
     assert.ok(!result.isError, `tool must not fail: ${body}`);
     assert.doesNotMatch(body, /count mismatch/);
     assert.match(body, /Dutch B1 simplicity check/);
-    assert.match(body, /Passive voice/);
+    assert.match(body, /^Flesch-Douma: /m);
   });
 
   it('spell check keeps accented words intact (no ANSI-mangled suggestions)', async () => {

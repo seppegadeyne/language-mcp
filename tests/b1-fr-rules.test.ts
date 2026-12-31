@@ -120,8 +120,6 @@ describe('French synonym hints', () => {
     assert.equal(suggestSynonyms('électeur', 2, 0.5, 'fr'), null);
     // Unknown frequency: no safe comparison.
     assert.equal(suggestSynonyms('antichute', 2, 0.5, 'fr'), null);
-    // The Dutch default is unchanged.
-    assert.ok(suggestSynonyms('splitsing') === null || Array.isArray(suggestSynonyms('splitsing')?.suggestions));
   });
 });
 

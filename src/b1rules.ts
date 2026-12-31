@@ -155,8 +155,8 @@ export interface VoiceReport {
   expected: 'je' | 'u';
   uCount: number;
   jeCount: number;
-  uFirstIndex: number | null;
-  jeFirstIndex: number | null;
+  uAt: number[]; // offsets of every u-form
+  jeAt: number[];
   mixed: boolean;
 }
 
@@ -222,21 +222,8 @@ export function findNominalizations(text: string, wordCount: number): Nominaliza
 }
 
 export function analyzeVoice(text: string, expected: 'je' | 'u' = 'je'): VoiceReport {
-  let uCount = 0;
-  let uFirstIndex: number | null = null;
-  let m: RegExpExecArray | null;
-  const uRe = new RegExp(U_FORMS.source, 'g');
-  while ((m = uRe.exec(text)) !== null) {
-    uCount++;
-    if (uFirstIndex === null) uFirstIndex = m.index;
-  }
-  let jeCount = 0;
-  let jeFirstIndex: number | null = null;
-  const jeRe = new RegExp(JE_FORMS.source, 'gi');
-  while ((m = jeRe.exec(text)) !== null) {
-    jeCount++;
-    if (jeFirstIndex === null) jeFirstIndex = m.index;
-  }
-  const mixed = uCount > 0 && jeCount > 0;
-  return { expected, uCount, jeCount, uFirstIndex, jeFirstIndex, mixed };
+  const at = (re: RegExp) => [...text.matchAll(re)].map((m) => m.index);
+  const uAt = at(U_FORMS);
+  const jeAt = at(JE_FORMS);
+  return { expected, uCount: uAt.length, jeCount: jeAt.length, uAt, jeAt, mixed: uAt.length > 0 && jeAt.length > 0 };
 }

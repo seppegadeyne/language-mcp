@@ -1,4 +1,4 @@
-// Verify installed language-mcp version + v0.8.x behavior via a fresh spawn of dist/cli.js.
+// Verify installed language-mcp version + the Dutch B1 report via a fresh spawn of dist/cli.js.
 // Usage: node tests/eval/verify-version.mjs
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
@@ -20,12 +20,12 @@ const version = client.getServerVersion()?.version ?? "unknown";
 const tools = await client.listTools();
 const res = await client.callTool({
   name: "check_dutch_b1_text",
-  arguments: { text: "De werkgevers en de vakbond staken de onderhandelingen over een nieuw contract.", rare_word_zipf_max: 4.2 },
+  arguments: { text: "De werkgevers en de vakbond staken de onderhandelingen over een nieuw contract.", detail: "full" },
 });
 const body = res.content.map((c) => c.text ?? "").join("\n");
 console.log(JSON.stringify({
   version,
   toolCount: tools.tools.length,
-  synonymSuggestion: /try: ophouden, stoppen/.test(body),
+  compactReport: /^Flesch-Douma: /m.test(body) && /^Details:$/m.test(body),
 }));
 await client.close();

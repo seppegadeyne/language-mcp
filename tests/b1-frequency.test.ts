@@ -10,7 +10,7 @@ const client = new Client({ name: 'b1-frequency-test', version: '1.0.0' });
 async function check(text: string, args?: Record<string, unknown>): Promise<string> {
   const result = await client.callTool({
     name: 'check_dutch_b1_text',
-    arguments: { text, ...(args ?? {}) },
+    arguments: { text, detail: 'full', ...(args ?? {}) },
   });
   assert.ok(!result.isError);
   return (result.content as Array<{ type: string; text?: string }>)
@@ -57,8 +57,8 @@ describe('check_dutch_b1_text word-frequency layer via real MCP server', { timeo
   it('flags a rare word from the table with Zipf value and position', async () => {
     const text = 'De splitsing was nodig en de uitkomst was helder.';
     const out = await check(text);
-    assert.match(out, /Word frequency \(Zipf, OpenSubtitles2018/);
-    assert.match(out, /"splitsing" \(Zipf [\d.]+, 1x, position \d+\)/);
+    assert.match(out, /^Rare words \(\d+\): .*splitsing @3\b/m);
+    assert.match(out, /"splitsing" \(Zipf [\d.]+, 1x, @3\)/);
     // "en" is extremely common and must not appear as a rare-word flag line.
     assert.doesNotMatch(out, /"en" \(Zipf/);
   });

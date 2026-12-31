@@ -101,7 +101,7 @@ describe('check_dutch_b1_text LIX/Brouwer lines via real MCP server', { timeout:
   after(async () => { await client.close(); });
 
   async function checkDutch(text: string): Promise<string> {
-    const result = await client.callTool({ name: 'check_dutch_b1_text', arguments: { text } });
+    const result = await client.callTool({ name: 'check_dutch_b1_text', arguments: { text, detail: 'full' } });
     assert.ok(!result.isError);
     return (result.content as Array<{ type: string; text?: string }>)
       .filter(i => i.type === 'text').map(i => i.text).join('\n');
@@ -125,7 +125,7 @@ describe('check_dutch_b1_text LIX/Brouwer lines via real MCP server', { timeout:
 
   it('keeps single short sentences at n/a for both formulas', async () => {
     const out = await checkDutch('De kat zit op de mat.');
-    assert.match(out, /- Flesch-Douma: n\/a/);
+    assert.match(out, /^Flesch-Douma: n\/a/m);
     assert.doesNotMatch(out, /- LIX: \d/);
     assert.doesNotMatch(out, /- Brouwer Leesindex: -?\d/);
   });

@@ -36,17 +36,16 @@ describe('missing nl-zipf.tsv degrades gracefully (#183)', { timeout: 30000 }, (
     }));
     const result = await client.callTool({
       name: 'check_dutch_b1_text',
-      arguments: { text: 'De gemeente heeft een onderzoek uit laten voeren naar nieuwe vormen van vervoer.' },
+      arguments: { text: 'De gemeente heeft een onderzoek uit laten voeren naar nieuwe vormen van vervoer.', detail: 'full' },
     });
     assert.ok(!result.isError, `tool must not fail: ${JSON.stringify(result.content)}`);
     const body = (result.content as Array<{ type: string; text?: string }>)
       .filter(i => i.type === 'text').map(i => i.text).join('\n');
     assert.match(body, /Word frequency: skipped \(assets\/frequency\/nl-zipf\.tsv not found/);
     // Every other proxy still works in this install:
-    assert.match(body, /Readability:/);
-    assert.match(body, /Passive voice/);
+    assert.match(body, /^Flesch-Douma: /m);
+    assert.match(body, /^Address: OK/m);
     assert.match(body, /Nominalization density/);
-    assert.match(body, /Voice consistency: OK/);
     await client.close();
   });
 
