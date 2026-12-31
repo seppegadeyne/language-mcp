@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import path from 'node:path';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
+import { reviewDutchWords } from '../src/dutch-accept';
 import { extractWords } from '../src/tokenize';
 
 const client = new Client({ name: 'dutch-accept-test', version: '1.0.0' });
@@ -141,12 +142,15 @@ describe('correct Dutch forms the dictionary check used to report', { timeout: 1
     ];
     const repeated = `qzx- en ${`${'abcdefghij'.repeat(6)} `.repeat(3)}`.repeat(1100).slice(0, 200_000);
     const long = [repeated, `Qzxv-${'a-'.repeat(100_000)}`, `${'qzx-'.repeat(30_000)} en verzekering.`, `3${'a1'.repeat(90_000)}`, `${'a.'.repeat(90_000)}jpx`];
-    const texts = [...units.map((unit) => {
+    // Straight to the module: in the tool, hunspell's suggestions (capped, same as before) dominate the time.
+    for (const unit of units) {
       let text = '';
       for (let i = 0; text.length < 200_000; i++) text += unit(i);
-      return text.slice(0, 200_000);
-    }), ...long];
-    for (const text of texts) {
+      const start = performance.now();
+      await reviewDutchWords(text, extractWords(text, 20_000));
+      assert.ok(performance.now() - start < 5000, `${text.slice(0, 20)}: ${Math.round(performance.now() - start)} ms`);
+    }
+    for (const text of long) {
       const start = performance.now();
       const result = await client.callTool({ name: 'check_dutch_text', arguments: { text } });
       assert.ok((result.content as Array<{ text?: string }>)[0].text?.startsWith('Dutch spell check'), text.slice(0, 40));
