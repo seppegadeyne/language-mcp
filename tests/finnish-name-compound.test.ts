@@ -20,7 +20,7 @@ beforeEach(() => {
 
 async function run(text: string, protectedTerms: string[] = []) {
   const cands = nameCandidates(text, protectedTerms);
-  const words = [...new Set(cands.flatMap((c) => [c.protectedTerm ? [] : [c.name], [c.noun], c.next ? [c.next] : []].flat()))];
+  const words = [...new Set(cands.flatMap((c) => [c.protectedTerm ? (c.inflectedTerm ? [c.inflectedTerm] : []) : [c.name], [c.noun], c.next ? [c.next] : []].flat()))];
   const analyses = words.length ? await voikkoWords(words, { morphology: true }) : new Map();
   return findNameCompounds(text, analyses, { protectedTerms });
 }
@@ -33,6 +33,10 @@ const FLAGGED: Array<[string, string[], string, string]> = [
   ['Tee se nyt: GloriaFood tietojen vienti.', [], 'GloriaFood tietojen', 'GloriaFood-tietojen'],
   ['Lataa GloriaFood asiakaslista ennen vaihtoa.', [], 'GloriaFood asiakaslista', 'GloriaFood-asiakaslista'],
   ['Ota Fetch Menu avain talteen.', ['Fetch Menu'], 'Fetch Menu avain', 'Fetch Menu -avain'],
+  ['Lataa Stripe asiakaslista ennen vaihtoa.', ['Stripe'], 'Stripe asiakaslista', 'Stripe-asiakaslista'],
+  // Base forms that end like a case form: Voikko knows Amazon, and -ia is no reason to skip.
+  ['Lataa Amazon asiakaslista ennen vaihtoa.', ['Amazon'], 'Amazon asiakaslista', 'Amazon-asiakaslista'],
+  ['Lataa Telia asiakaslista ennen vaihtoa.', ['Telia'], 'Telia asiakaslista', 'Telia-asiakaslista'],
   ['Uusi Ruokago tilaussivu on valmis.', ['Ruokago'], 'Ruokago tilaussivu', 'Ruokago-tilaussivu'],
 ];
 
@@ -53,6 +57,12 @@ test('fi-name-compound-hyphen: the corrected forms give no finding', async () =>
     ['Lataa GloriaFood-asiakaslista ennen vaihtoa.', []],
     ['Ota Fetch Menu -avain talteen.', ['Fetch Menu']],
     ['Näin tallennat tietosi GloriaFoodista.', ['GloriaFood']],
+    // Callers list inflected forms as protected terms: a genitive before a noun is correct.
+    ['Lataa Stripen asiakaslista ennen vaihtoa.', ['Stripen']],
+    ['Lataa Stripen asiakaslista ennen vaihtoa.', ['Stripe', 'Stripen']],
+    ['Lataa GloriaFoodin asiakaslista ennen vaihtoa.', ['GloriaFoodin']],
+    ['Ota Fetch Menun avain talteen.', ['Fetch Menun']],
+    ['Lataa Nissan asiakaslista ennen vaihtoa.', ['Nissan']], // known limit: a base form that Voikko does not know and that looks inflected
     ['Lataa GloriaFoodin asiakaslista ennen vaihtoa.', []], // inflected camel-case name without protected terms
     ['ScaleOpsin hinta on 39 euroa.', []],
     // Corpus false positives: inflected camel-case service names (official texts).

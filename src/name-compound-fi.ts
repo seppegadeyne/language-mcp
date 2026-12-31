@@ -35,8 +35,10 @@ export interface NameCandidate {
   /** The name as written (one or more words). */
   name: string;
   nameIndex: number;
-  /** True for a caller's protected term: no Voikko check of the name. */
+  /** True for a caller's protected term: no Voikko check of the name, unless inflectedTerm is set. */
   protectedTerm: boolean;
+  /** Last word of a protected term that looks inflected: skipped unless Voikko knows it as a base form. */
+  inflectedTerm?: string;
   noun: string;
   nounIndex: number;
   /** The word after the noun, when only horizontal whitespace separates them. */
@@ -65,10 +67,18 @@ export function isCamelName(word: string): boolean {
 
 // Case endings on a name Voikko does not know: -in, -ia, -issa ... after a consonant
 // (GloriaFoodin, ScaleOpsia) and an ending after a lowercase vowel (YouTuben, OmaVerossa, OmaKelassa). LinkedIn ends in a capital
-// I and stays a base form. A heuristic for the camel-case path only; protected terms are exact.
+// I and stays a base form. A heuristic; for a protected term Voikko
+// has the last word (see inflectedTerm).
 const INFLECTED = /(?:[^aeiouyäö\p{Lu}]i(?:n|a|in|ssa|ssä|sta|stä|lla|llä|lle|lta|ltä|ksi)|[aeiouyäö](?:n|ssa|ssä|sta|stä|lla|llä|lle|lta|ltä|ksi))$/u;
 export function looksInflected(word: string): boolean {
   return INFLECTED.test(word);
+}
+
+// Callers also protect inflected forms (Stripen, Ruokagon): a genitive in front
+// of a noun is correct Finnish. The partitive -ia is left out: it hardly occurs
+// there, and many base forms end in it (Nokia, Telia).
+function inflectedTerm(word: string): string | undefined {
+  return looksInflected(word) && !/ia$/u.test(word) ? word.normalize('NFC') : undefined;
 }
 
 /** Every pair of a possible name and the lowercase letter-only word right after it. */
@@ -99,7 +109,7 @@ export function nameCandidates(text: string, protectedTerms: string[] = []): Nam
       if (runs[lastRun]?.end !== m.index + m[0].length) continue;
       for (let k = startRun; k <= lastRun; k++) taken.add(k);
       const f = follow(lastRun);
-      if (f) out.push({ name: text.slice(m.index, m.index + m[0].length), nameIndex: m.index, protectedTerm: true, ...f });
+      if (f) out.push({ name: text.slice(m.index, m.index + m[0].length), nameIndex: m.index, protectedTerm: true, inflectedTerm: inflectedTerm(words[words.length - 1]), ...f });
     }
   }
   for (let i = 0; i < runs.length; i++) {
@@ -145,6 +155,7 @@ export function findNameCompounds(text: string, analyses: Map<string, VoikkoWord
     // spelling lane reports: only protected terms, camel-case names, and words
     // that Voikko reads only as a proper name in the nominative qualify.
     if (!c.protectedTerm && !isCamelName(c.name) && !isKnownName(analyses.get(c.name))) continue;
+    if (c.inflectedTerm && !isKnownName(analyses.get(c.inflectedTerm))) continue;
     const noun = analyses.get(c.noun);
     const nominative = everyNoun(noun, (s) => s === 'nimento');
     // A genitive noun counts only before another noun: GloriaFood tietojen vienti.

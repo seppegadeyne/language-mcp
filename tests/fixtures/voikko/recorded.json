@@ -2,7 +2,7 @@
   "meta": {
     "libvoikko": "4.3.3",
     "dictionary": "fi-x-standard: suomi (perussanasto)",
-    "recorded": "2026-12-14"
+    "recorded": "2026-12-31"
   },
   "spell": {
     "24-vuotias": {
@@ -18,6 +18,21 @@
           "SIJAMUOTO=nimento",
           "STRUCTURE==qq-=ppppppp",
           "WORDBASES=+24+-+vuotias(vuotias)"
+        ]
+      ]
+    },
+    "Amazon": {
+      "c": true,
+      "s": [],
+      "a": [
+        [
+          "BASEFORM=Amazon",
+          "CLASS=paikannimi",
+          "FSTOUTPUT=[Lep][Xp]Amazon[X]amazon[Sn][Ny]",
+          "NUMBER=singular",
+          "SIJAMUOTO=nimento",
+          "STRUCTURE==ippppp",
+          "WORDBASES=+Amazon(Amazon)"
         ]
       ]
     },
@@ -598,6 +613,21 @@
       ],
       "a": []
     },
+    "Menun": {
+      "c": true,
+      "s": [],
+      "a": [
+        [
+          "BASEFORM=menu",
+          "CLASS=nimisana",
+          "FSTOUTPUT=[Ln][Xp]menu[X]menu[Sg][Ny]n",
+          "NUMBER=singular",
+          "SIJAMUOTO=omanto",
+          "STRUCTURE==ppppp",
+          "WORDBASES=+menu(menu)"
+        ]
+      ]
+    },
     "Moni": {
       "c": true,
       "s": [],
@@ -657,6 +687,13 @@
           "WORDBASES=+Niinistö(Niinistö)"
         ]
       ]
+    },
+    "Nissan": {
+      "c": false,
+      "s": [
+        "Nizzan"
+      ],
+      "a": []
     },
     "Noutotilaus": {
       "c": true,
@@ -934,6 +971,13 @@
           "WORDBASES=+sitten(sitten)"
         ]
       ]
+    },
+    "Stripen": {
+      "c": false,
+      "s": [
+        "Spriten"
+      ],
+      "a": []
     },
     "Suomessa": {
       "c": true,

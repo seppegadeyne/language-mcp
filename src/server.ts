@@ -37,7 +37,7 @@ import { checkTranslation, GlossaryError, parseGlossary, type GlossaryEntry } fr
 const molex = new MolexClient();
 
 const server = new McpServer(
-  { name: 'language-mcp', version: '0.16.1' },
+  { name: 'language-mcp', version: '0.16.2' },
   { capabilities: { tools: {} } }
 );
 
@@ -1165,7 +1165,7 @@ async function finnishNounStrings(text: string, protectedTerms?: string[]) {
 async function finnishNameCompounds(text: string, protectedTerms?: string[]) {
   const cands = nameCandidates(text, protectedTerms ?? []);
   if (cands.length === 0) return [];
-  const words = new Set(cands.flatMap((c) => [c.protectedTerm ? [] : [c.name], [c.noun], c.next ? [c.next] : []].flat()));
+  const words = new Set(cands.flatMap((c) => [c.protectedTerm ? (c.inflectedTerm ? [c.inflectedTerm] : []) : [c.name], [c.noun], c.next ? [c.next] : []].flat()));
   const analyses = await voikkoWords([...words], { morphology: true });
   return findNameCompounds(text, analyses, { protectedTerms });
 }
