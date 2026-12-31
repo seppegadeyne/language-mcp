@@ -4,7 +4,8 @@ import { z } from 'zod';
 import { dictAvailable, hunspellCheck, hunspellWords, SUGGESTION_LIMIT, type HunspellResult } from './hunspell.js';
 import { MolexClient } from './molex.js';
 import { extractWords, scanWords, MAX_SPELL_WORDS, type Token } from './tokenize.js';
-import { findBritticisms } from './britticisms.js';
+import { findBritticisms, isCentreInName } from './britticisms.js';
+import { acceptedEnglish } from './english-words.js';
 import { protectedForms, type SpellLang } from './protected-forms.js';
 import { findDutchSpellingIssues } from './dutch-spelling.js';
 import { reviewDutchWord, reviewDutchWords } from './dutch-accept.js';
@@ -40,7 +41,7 @@ import { checkTranslation, GlossaryError, parseGlossary, type GlossaryEntry } fr
 const molex = new MolexClient();
 
 const server = new McpServer(
-  { name: 'language-mcp', version: '0.19.0' },
+  { name: 'language-mcp', version: '0.19.1' },
   { capabilities: { tools: {} } }
 );
 
@@ -77,7 +78,11 @@ server.tool(
     const words = tokens.map((t) => t.clean);
     const { results, suggestionsOmitted } = await hunspellCheck(words, 'en_US');
 
-    const flagged = unknownWords(tokens, results);
+    const accepted = await acceptedEnglish([...results.values()].filter((r) => !r.correct).map((r) => r.word));
+    const flagged = unknownWords(
+      tokens.filter((t) => !accepted.has(t.clean) && !isCentreInName(text, t.index, t.index + t.word.length)),
+      results,
+    );
 
     const britts = findBritticisms(text, isName);
     const britishWords = new Set(britts.map((b) => b.matched.toLowerCase()));
@@ -988,7 +993,7 @@ server.tool(
     if (britts.length > 0) {
       parts.push(`"${clean}" is British English: use "${britts[0].american}".`);
     }
-    if (r && !r.correct && britts.length === 0) {
+    if (r && !r.correct && britts.length === 0 && !(await acceptedEnglish([clean])).has(clean)) {
       return { content: [{ type: 'text', text: notInDictionary(clean, r.suggestions) }] };
     }
     if (!r) {

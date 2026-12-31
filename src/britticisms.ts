@@ -84,7 +84,6 @@ const RULES: Array<{ re: RegExp; us: string; note?: string }> = [
   { re: /\bhigh street\b/gi, us: 'main street' },
   { re: /\bpost code(s)?\b/gi, us: 'ZIP code$1' },
   { re: /\bpostcode(s)?\b/gi, us: 'ZIP code$1' },
-  { re: /\bCV\b/g, us: 'resume', note: 'CV means something narrower in the US' },
   { re: /\bholiday(s)?\b(?=.{0,25}\b(?:book|package))/gi, us: 'vacation$1' },
   { re: /\bgaol(s)?\b/gi, us: 'jail$1' },
   { re: /\baubergine(s)?\b/gi, us: 'eggplant$1' },
@@ -120,6 +119,20 @@ const RULES: Array<{ re: RegExp; us: string; note?: string }> = [
   { re: /\banticlockwise\b/gi, us: 'counterclockwise' },
 ];
 
+// Words whose capital says nothing about a name: "The Centre of the room".
+const NOT_A_NAME = /^(?:A|An|And|At|But|By|Each|Every|For|From|Her|His|I|If|In|Is|It|Its|My|No|Of|On|One|Or|Our|So|That|The|Their|These|This|Those|To|We|When|Your)$/;
+
+/**
+ * "Centre" with a capital beside another capitalized word (Voltiq Centre,
+ * Centre Voltiq, Centre for Voltiq) is part of a name, not a British spelling.
+ */
+export function isCentreInName(text: string, start: number, end: number): boolean {
+  if (!/^C(?:entre[ds]?|ENTRE[DS]?)(?:['’][sS])?$/.test(text.slice(start, end))) return false;
+  const before = /(\p{Lu}[\p{L}'’-]*)[ \t\u00A0]+$/u.exec(text.slice(Math.max(0, start - 60), start))?.[1];
+  const after = /^(?:['’]s)?[ \t\u00A0]+(?:(?:for|of)[ \t\u00A0]+)?(\p{Lu}[\p{L}'’-]*)/u.exec(text.slice(end, end + 60))?.[1];
+  return [before, after].some((w) => w !== undefined && !NOT_A_NAME.test(w));
+}
+
 export interface BritticismHit {
   index: number; // first occurrence
   matched: string;
@@ -137,7 +150,7 @@ export function findBritticisms(text: string, skip?: (start: number, end: number
     let m: RegExpExecArray | null;
     while ((m = re.exec(text)) !== null) {
       const matched = m[0];
-      if (skip?.(m.index, m.index + matched.length)) continue;
+      if (skip?.(m.index, m.index + matched.length) || isCentreInName(text, m.index, m.index + matched.length)) continue;
       let us = rule.us;
       // Substitute $1 with the captured suffix when present
       if (m[1] !== undefined && us.includes('$1')) us = us.replace('$1', m[1]);

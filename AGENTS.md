@@ -27,6 +27,12 @@ Guidelines for AI agents (Hermes, etc.) working in this repository.
   and only after an A/B parity test (correctness and suggestions, including
   the top eight), not on assumptions.
 
+- US English extra words live in `src/english-words.ts` (used by
+  `check_us_english_text` and `validate_us_english_word`). Add only a general web
+  or software word that the bundled dictionary rejects and that reports show is
+  correct: no client names, project terms, file names, or code words. A
+  capitalized `Centre` beside another capitalized word is a name, not a British form.
+
 ## Tool naming (since v0.3.0)
 
 - `check_<language>_text` → check the spelling of a complete text (`dutch`, `us_english`, or `french`).

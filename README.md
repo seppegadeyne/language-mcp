@@ -32,7 +32,8 @@ they are not supported automatically by selecting an arbitrary language.
 | `get_dutch_word_details` | woordenlijst.org (MolexServe) | Yes | Retrieve lemma details: part of speech, pronunciation, hyphenation, paradigm, and diminutive forms |
 
 The local tools use bundled hunspell dictionaries: OpenTaal for Dutch (v2.20.23)
-and SCOWL/LibreOffice en_US for US English. The detector for British forms
+and SCOWL en_US (2026.02.25) for US English, plus a small reviewed list of web
+and software words (`src/english-words.ts`). The detector for British forms
 catches terms that hunspell does not flag (`whilst`, `towards`, `bespoke`,
 `webshop`, `sole trader`, `findability`, etc.), including categories from the
 Straffe Sites US English guidelines, and provides a US replacement for each match.
@@ -406,7 +407,7 @@ Code: MIT.
 
 Dictionary assets:
 - `assets/nl.dic` / `assets/nl.aff`: © OpenTaal — Revised BSD License and/or CC BY 3.0. Full terms are in `assets/LICENSE.txt`; source: https://github.com/OpenTaal/opentaal-hunspell. Reusing these assets requires attribution to OpenTaal.
-- `assets/en_US.dic` / `assets/en_US.aff`: based on the SCOWL word list (Kevin Atkinson, LGPL), with an affix file from Geoff Kuenning's Ispell (BSD), distributed through LibreOffice/dictionaries. See `assets/en_US-LICENSE.txt` and `assets/en_US-README.txt`; source: https://github.com/LibreOffice/dictionaries/tree/master/en.
+- `assets/en_US.dic` / `assets/en_US.aff`: SCOWL 2026.02.25, normal size (Kevin Atkinson, permissive copyright notice), with an affix file from Geoff Kuenning's Ispell (BSD). See `assets/en_US-LICENSE.txt`, `assets/en_US-README.txt`, and `assets/en_US-SOURCE.txt`; source: https://wordlist.aspell.net/dicts.
 
 - `assets/fr.dic` / `assets/fr.aff`: French dictionary from Dicollecte/Grammalecte v7.7 by Olivier R., variant "toutes variantes", © the Dicollecte contributors, licensed under the Mozilla Public License 2.0. Source: https://grammalecte.net/ (archive https://grammalecte.net/download/fr/dic/hunspell-french-dictionaries-v7.7.zip, downloaded 2026-11-10, SHA-256 and provenance cross-check in `assets/fr-SOURCE.txt`). The files are unmodified copies. See `assets/fr-LICENSE-MPL-2.0.txt` and `assets/fr-README.txt`. MPL 2.0 is file-level copyleft: it applies to these dictionary files, not to the MIT-licensed code, and changes to the dictionary files themselves must stay under MPL 2.0.
 

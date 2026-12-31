@@ -1,0 +1,20 @@
+US English hunspell dictionary: provenance
+==========================================
+
+Files: en_US.dic, en_US.aff  (unmodified copies from the release archive)
+Variant: normal size (SCOWL size 60), American spelling. Not the "large" variant:
+         it accepts many more common misspellings.
+Upstream: SCOWL / English Speller Database by Kevin Atkinson, version 2026.02.25
+          https://wordlist.aspell.net/dicts
+Release archive: https://github.com/en-wl/wordlist/releases/download/rel-2026.02.25/hunspell-en_US-2026.02.25.zip
+Downloaded: 2026-12-31
+License: SCOWL copyright (permissive) for the word list, BSD (Geoff Kuenning's
+         Ispell) for the affix file; see en_US-LICENSE.txt and en_US-README.txt.
+
+SHA-256
+  hunspell-en_US-2026.02.25.zip        ac8e73310e951d88c52c2cf2ba54ceaca34f8486a81630ac8a75dc5f931179f9
+  en_US.dic                            ab012ae86ce4b46b60db5b150869288de9c4a87bc747911764e582125b1b961e
+  en_US.aff                            526e1dc32d1c0e8806dd72809c017b5546f2104b08b9424a4c47311aca526cca
+  en_US-README.txt (= README_en_US.txt) d63c711523fc9504fb71e1278489c6d7bb8cafcba75158c107cd17844955470f
+
+en_US-LICENSE.txt is the copyright and license section of that README.

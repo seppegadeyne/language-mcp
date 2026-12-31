@@ -1,6 +1,8 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { hunspellWords } from '../src/hunspell.js';
+import { hunspellRejected, hunspellWords } from '../src/hunspell.js';
+import { ENGLISH_WEB_WORDS, acceptedEnglish, isEnglishWebWord } from '../src/english-words.js';
+import { findB1HitsEn } from '../src/b1rules-en.js';
 import { findBritticisms } from '../src/britticisms.js';
 
 describe('hunspell en_US wrapper', () => {
@@ -113,7 +115,8 @@ describe('britticism detector', () => {
   it('keeps a sentence-initial capital and counts repeats', () => {
     const hits = findBritticisms('Whilst we wait, the colour fades whilst drying.');
     assert.deepEqual(hits.map((h) => [h.matched, h.american, h.count]), [['colour', 'color', 1], ['Whilst', 'While', 2]]);
-    assert.equal(findBritticisms('Your CV.')[0].american, 'resume');
+    // CV is ordinary US English (academic and job CVs), not a British form.
+    assert.deepEqual(findBritticisms('Your CV.'), []);
   });
 
   it('skips matches inside a protected span before counting', () => {
@@ -124,5 +127,68 @@ describe('britticism detector', () => {
   it('does not false-positive on US words containing British substrings', () => {
     const hits = findBritticisms('The historian analyzed the center of the organization.');
     assert.equal(hits.length, 0);
+  });
+});
+
+describe('web word list', () => {
+  it("accepts 's after a known word, but not after a pronoun or a typo", async () => {
+    const right = ["profile's", 'framework’s', "Stripe's", "analysis's", "chatbot's"];
+    const wrong = ["your's", 'their’s', "her's", "proflie's", "Qzxva's", "colour's", 'proflie'];
+    assert.deepEqual([...await acceptedEnglish([...right, ...wrong])].sort(), [...right].sort());
+  });
+
+  const words = [...ENGLISH_WEB_WORDS];
+
+  it('accepts every entry, also with a possessive', () => {
+    for (const w of words) {
+      for (const form of [w, `${w}'s`, `${w}’s`]) assert.equal(isEnglishWebWord(form), true, form);
+    }
+  });
+
+  it('holds only words the dictionary rejects', async () => {
+    const rejected = await hunspellRejected(words, 'en_US');
+    for (const w of words) assert.ok(rejected.has(w), `${w} is in the dictionary: remove it`);
+  });
+
+  it('follows dictionary casing', () => {
+    for (const w of ['Chatbot', 'CHATBOT', 'Frontend’s']) assert.equal(isEnglishWebWord(w), true, w);
+    for (const w of ['chatBot', 'Typescript', 'typescript', 'TYPESCRIPT', 'Linkedin', 'Apis', 'integratoins', 'chatbott']) {
+      assert.equal(isEnglishWebWord(w), false, w);
+    }
+  });
+
+  it('leaves mistakes unknown to the dictionary', async () => {
+    // Not `Typescript`: "typescript" (a typed manuscript) is a dictionary word.
+    const wrong = ['integratoins', 'chatbott', 'chatGPT'];
+    const r = await hunspellWords(wrong, 'en_US');
+    for (const w of wrong) assert.ok(!r.get(w)?.correct && !isEnglishWebWord(w), w);
+  });
+
+  it('keeps the first suggestion for common typos', async () => {
+    const r = await hunspellWords(['recieve', 'seperate', 'teh'], 'en_US');
+    assert.deepEqual([...r.values()].map((x) => x.suggestions[0]), ['receive', 'separate', 'the']);
+  });
+
+  it('reads straight and typographic apostrophes', async () => {
+    const r = await hunspellWords(["can't", 'can’t'], 'en_US');
+    for (const [w, result] of r) assert.equal(result.correct, true, w);
+  });
+});
+
+describe('quiet rules', () => {
+  it('does not treat forms of require as jargon', () => {
+    assert.deepEqual(findB1HitsEn('We require it. It requires care, as required, requiring one requirement and more requirements.'), []);
+  });
+
+  it('reads a capitalized Centre in a name as a name', () => {
+    for (const text of ['Visit Voltiq Centre.', 'Centre Voltiq is open.', 'The Centre for Voltiq opens.', 'At the Voltiq Centre’s door.']) {
+      assert.deepEqual(findBritticisms(text), [], text);
+    }
+  });
+
+  it('still flags centre as an ordinary word', () => {
+    for (const text of ['Go to the centre.', 'The Centre of the room.', 'Our Centre is new.', 'Ask Voltiq.\nCentre it.', 'the Voltiq centre']) {
+      assert.equal(findBritticisms(text).length, 1, text);
+    }
   });
 });

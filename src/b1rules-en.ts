@@ -44,7 +44,6 @@ const JARGON_RULES: B1Rule[] = [
   { re: /\bimplement(?:s|ed|ing)?\b/gi, plain: 'carry out, set up, do' },
   { re: /\bpurchas(?:e|es|ed|ing)\b/gi, plain: 'buy' },
   { re: /\bobtain(?:s|ed|ing)?\b/gi, plain: 'get' },
-  { re: /\brequir(?:e|es|ed|ing)\b/gi, plain: 'need, must', note: 'common in web copy; judge in context' },
   { re: /\bassist(?:s|ed|ing|ance)?\b/gi, plain: 'help' },
   { re: /\bdemonstrat(?:e|es|ed|ing)\b/gi, plain: 'show, prove' },
   { re: /\bindicat(?:e|es|ed|ing)\b/gi, plain: 'show, say' },
