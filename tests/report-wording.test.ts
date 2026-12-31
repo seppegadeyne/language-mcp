@@ -18,7 +18,7 @@ async function call(tool: string, args: Record<string, unknown>): Promise<string
 
 const UNCHECKED: Array<[tool: string, args: Record<string, unknown>, classes: Array<[name: RegExp, example: string]>]> = [
   ['check_dutch_text', {}, [
-    [/verb endings/, 'Hij word boos.'],
+    [/verb endings/, 'De klant word boos.'],
     [/agreement/, 'De bedrijf groeit.'],
     [/missing or doubled words/, 'Wij helpen graag bij kiezen van een dak.'],
     [/missing or doubled words/, 'Ons team team helpt.'],
@@ -28,8 +28,8 @@ const UNCHECKED: Array<[tool: string, args: Record<string, unknown>, classes: Ar
     [/grammar/, 'He have two bikes.'],
     [/a\/an/, 'This is a apple.'],
     [/its\/it's/, 'Its a good day.'],
-    [/missing or doubled words/, 'We help you with choice of a roof.'],
-    [/doubled words/, 'The the end.'],
+    [/missing words/, 'We help you with choice of a roof.'],
+    [/most doubled words/, 'We we help.'],
   ]],
   ['check_french_text', { grammar: 'off' }, [
     [/agreement/, 'Les maison sont belles.'],

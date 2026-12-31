@@ -8,6 +8,7 @@ import { findBritticisms, isCentreInName } from './britticisms.js';
 import { acceptedEnglish } from './english-words.js';
 import { covers, protectedForms, type SpellLang } from './protected-forms.js';
 import { findDutchSpellingIssues } from './dutch-spelling.js';
+import { findDutchGrammar, findEnglishGrammar } from './closed-grammar.js';
 import { reviewDutchWord, reviewDutchWords } from './dutch-accept.js';
 import { lineStartWords, termWarning, triageDutch, triageLines } from './dutch-triage.js';
 import { analyzeProse, wordTokens } from './prose.js';
@@ -42,7 +43,7 @@ import { checkTranslation, GlossaryError, parseGlossary, type GlossaryEntry } fr
 const molex = new MolexClient();
 
 const server = new McpServer(
-  { name: 'language-mcp', version: '0.21.0' },
+  { name: 'language-mcp', version: '0.22.0' },
   { capabilities: { tools: {} } }
 );
 
@@ -114,7 +115,7 @@ function tool<S extends z.ZodRawShape>(
  */
 tool(
   'check_us_english_text',
-  'Check English text for US English compliance: typos (hunspell en_US) + British spellings/vocabulary (colour, whilst, towards, bespoke, webshop, sole trader...) with US replacements. Mark brand or product names with protected_terms. Use for EN pages, blogs, US-facing copy.' + SPELL_LIMITS,
+  'Check English text for US English compliance: typos (hunspell en_US) + British spellings/vocabulary (colour, whilst, towards, bespoke, webshop, sole trader...) with US replacements. Also reports three grammar slips (more then ten, plug ins, the the). Mark brand or product names with protected_terms. Use for EN pages, blogs, US-facing copy.' + SPELL_LIMITS,
   {
     text: z.string().optional().describe('The English text to check (or pass path)'),
     ...sourceSchema,
@@ -132,13 +133,14 @@ tool(
       results,
     );
 
+    const rules = findEnglishGrammar(text, protected_terms);
     const britts = findBritticisms(text, isName);
     const britishWords = new Set(britts.map((b) => b.matched.toLowerCase()));
 
     const lines: string[] = [
       `US English check (hunspell en_US + britticism scan)`,
       `${tokens.length} words checked, ${flagged.length} unknown, ${britts.length} British forms.`,
-      'Not checked: grammar, a/an, its/it\'s, missing or doubled words.',
+      'Not checked: most grammar, a/an, its/it\'s, missing words, most doubled words.',
     ];
     if (protectedSkipped > 0) lines.push(`${protectedSkipped} words skipped inside protected terms.`);
     if (britts.length > 0) {
@@ -158,7 +160,8 @@ tool(
         lines.push(`- ${f.word}${cnt} → ${sug} (position ${f.first_index})`);
       }
     }
-    if (britts.length === 0 && flagged.length === 0) {
+    ruleLines(lines, rules, 'Grammar findings (selected patterns):');
+    if (britts.length === 0 && flagged.length === 0 && rules.length === 0) {
       lines.push('OK: no typos, no British forms found.');
     }
     return spellLimitNote(lines, truncatedAt, suggestionsOmitted);
@@ -171,7 +174,7 @@ tool(
  */
 tool(
   'check_dutch_text',
-  'Spell-check Dutch text locally with OpenTaal/hunspell and selected compound, hyphen, and calendar capitalization rules (closed lists of noun pairs, roof materials, place names, and numbers such as 10-daagse). Lists possible errors first, one per line with suggestions; the other unknown words (mostly correct) follow in compact groups (names, compounds, English, other) with count and first position. Every unknown word is listed, and real errors occur in the groups too. Also returns rule findings with suggestions, original positions, rule IDs, explanations, confidence, and Team Taaladvies source links. Not a grammar checker. Mark names, brands, or titles with protected_terms when needed. Use for CVs, cover letters, blog articles, any Dutch prose.' + SPELL_LIMITS,
+  'Spell-check Dutch text locally with OpenTaal/hunspell and selected compound, hyphen, and calendar capitalization rules (closed lists of noun pairs, roof materials, place names, and numbers such as 10-daagse) plus three verb patterns (hij word, wat gebeurd er, ik wordt). Lists possible errors first, one per line with suggestions; the other unknown words (mostly correct) follow in compact groups (names, compounds, English, other) with count and first position. Every unknown word is listed, and real errors occur in the groups too. Also returns rule findings with suggestions, original positions, rule IDs, explanations, confidence, and Team Taaladvies source links. Not a grammar checker. Mark names, brands, or titles with protected_terms when needed. Use for CVs, cover letters, blog articles, any Dutch prose.' + SPELL_LIMITS,
   {
     text: z.string().optional().describe('The Dutch text to check (or pass path)'),
     ...sourceSchema,
@@ -187,14 +190,15 @@ tool(
     const { results, suggestionsOmitted } = await hunspellCheck(unknown.map((t) => t.clean), 'nl');
     const flagged = unknownWords(unknown, results);
 
-    const rules = findDutchSpellingIssues(text, { protectedTerms: protected_terms });
+    const rules = [...findDutchSpellingIssues(text, { protectedTerms: protected_terms }), ...findDutchGrammar(text, protected_terms)]
+      .sort((a, b) => a.index - b.index);
     const totalWords = tokens.length;
     const uniqueFlagged = flagged.length;
     const lines: string[] = [
       `Dutch spell check (OpenTaal dictionary, local)`,
       `${totalWords} words checked, ${uniqueFlagged} unknown words.`,
       `${rules.length} rule findings (selected patterns; review before changing text).`,
-      'Not checked: verb endings, agreement, missing or doubled words, most separated compounds.',
+      'Not checked: most verb endings, agreement, missing or doubled words, most separated compounds.',
     ];
     if (protectedSkipped > 0) lines.push(`${protectedSkipped} words skipped inside protected terms.`);
     const termLine = await warning;

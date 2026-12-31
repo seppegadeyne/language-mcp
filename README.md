@@ -14,10 +14,10 @@ they are not supported automatically by selecting an arbitrary language.
 
 | Tool | Source | Network | Purpose |
 |---|---|---|---|
-| `check_us_english_text` | hunspell en_US + British form detection (local) | No | Check text for typos and British spelling or vocabulary, with US replacements |
+| `check_us_english_text` | hunspell en_US + British form detection (local) | No | Check text for typos and British spelling or vocabulary, with US replacements; also `more then ten`, `plug ins`, and `the the` |
 | `check_us_english_b1_text` | hunspell en_US `-m` + rule layers (local) | No | B1 plain-language proxies: readability (Flesch Reading Ease, Flesch-Kincaid, ARI), sentence/paragraph length, passive voice, jargon, wordy phrases, hidden verbs, filler, idioms, nominalization density, "you" address |
 | `validate_us_english_word` | hunspell en_US + British form detection (local) | No | Check a single English word for correct US English spelling and suggest replacements |
-| `check_dutch_text` | OpenTaal/hunspell + selected spelling rules (local) | No | Check words and selected compounds, hyphens, and calendar capitalization; list likely errors first and group the other unknown words; return suggestions, positions, rule IDs, explanations, confidence, and source links |
+| `check_dutch_text` | OpenTaal/hunspell + selected spelling rules (local) | No | Check words, selected compounds, hyphens, calendar capitalization, and three verb patterns (`hij word`, `wat gebeurd er`, `ik wordt`); list likely errors first and group the other unknown words; return suggestions, positions, rule IDs, explanations, confidence, and source links |
 | `check_dutch_b1_text` | OpenTaal/hunspell `-m` + rule layers (local) | No | B1 simplicity proxies: readability (Flesch-Douma, ARI, LIX, Brouwer Leesindex), sentence/paragraph length, passive voice, officialese jargon, filler, idioms, rare words from a Zipf frequency table, je/u address. Compact report; `detail: "full"` adds ARI, LIX, Brouwer, and nominalization density |
 | `validate_dutch_word` | OpenTaal/hunspell (local) | No | Check a single Dutch word locally for correct spelling, with suggestions |
 | `check_french_text` | hunspell fr (Dicollecte, "toutes variantes") + selected rules (local) | No | Spell-check French text: unknown words with suggestions and positions, plus rule findings for missing elisions (also before a mute h) and wrong elisions before an aspirated h, hyphenated locutions, capitalized months and weekdays in dates, ordinal abbreviations, `etc.`, a capital `À`, and punctuation spacing (auto, France, Quebec, or off), optional grammar findings from a locally installed Grammalecte, each with a rule ID, confidence, and OQLF/Académie source |
@@ -406,6 +406,10 @@ Call `check_us_english_text` with:
 ```
 
 The tool reports the number of words checked, unknown words, and British forms.
+It also reports three grammar slips. `more then` needs a number after it and a word
+such as `no`, `with`, `for`, or `have` before it; a sentence with `if` or `when`, or
+with `ago` after the number, is skipped because a comma may be missing there. `plug
+ins` and a doubled `the` are reported on one line only.
 It provides suggestions and positions for flagged words. Review suggestions in
 context: proper names and technical terms may be valid even when flagged.
 For plain-language checks on the same copy, call `check_us_english_b1_text`

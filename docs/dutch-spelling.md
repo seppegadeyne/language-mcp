@@ -275,8 +275,30 @@ real MCP calls through the source server. They also check repeated findings,
 Unicode boundaries, emoji before a finding, protected spans, source metadata,
 and ordinary spelling suggestions alongside the new findings.
 
-No contextual verb-spelling rules are included. In particular, the tool does
-not yet distinguish `Hij word`, `Ik word`, `Word je`, and `Wordt je vader`.
+## Verb patterns (since v0.22.0)
+
+Three closed patterns in `src/closed-grammar.ts`, medium confidence, from
+[Verb spelling, rules 1 and 2](https://www.vlaanderen.be/team-taaladvies/spellingregels/werkwoorden-vervoegen/werkwoorden-vervoegen-1-spelling-van-de-stam-en-de-tegenwoordige-tijd-ott):
+
+| Rule ID | Example | Left alone |
+| --- | --- | --- |
+| `nl-verb-hij-stem` | `hij word` → `hij wordt`, `dat ze vind` → `dat ze vindt` | `Als hij Word gebruikt`, `Net als hij vind ik`, `Als ik de fouten zoek en ze vind` |
+| `nl-verb-gebeurd-er` | `wat gebeurd er` → `wat gebeurt er` | `wat er gebeurd is` |
+| `nl-verb-ik-t` | `Ik wordt` → `Ik word` | `Net als ik vindt zij dat`, `Mijn broer of ik wordt voorzitter`, `Dat ik wordt gevormd in de kindertijd` |
+
+The pronoun must certainly open a clause: at the start of a sentence, after a comma,
+or after a closed list of words such as `dat`, `omdat`, and `maar`. Not covered:
+other verbs (`hij antwoord`), other subjects (`de klant word`), other positions
+(`en ik wordt boos`, `of ze word gebeld`), and inverted order (`Word hij lid?`). A
+sentence about the word itself needs quotation marks, or it gets a finding (`Als ik
+wordt gebruikt, bedoelen we de aanvrager`). So does the program name in lowercase
+(`Als hij word gebruikt`).
+
+Left out, because no simple guard separates the error from a correct sentence:
+
+- a doubled word: `Wat hij schreef schreef hij zelf`;
+- an article plus a demonstrative: `in het deze week verschenen rapport`;
+- `hun` plus a verb, `u` plus a stem, and `wij` plus a singular.
 
 ## Attribution and reuse
 

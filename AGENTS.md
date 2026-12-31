@@ -153,6 +153,9 @@ Guidelines for AI agents (Hermes, etc.) working in this repository.
   then names, compounds, English, and other. Sort, never hide: every unknown word
   stays in the report (`tests/dutch-triage.test.ts` compares the sets), and a
   word past a limit goes to `other`. The Dutch headings live in that module.
+- `src/closed-grammar.ts` holds the closed grammar patterns (Dutch and US English). A
+  new pattern needs at least 20 correct sentences that come close, in
+  `tests/closed-grammar.test.ts`; drop it when an ordinary one still fires.
 - Calendar homographs require explicit time cues. Preserve marked titles,
   quoted text, and caller-supplied case-sensitive `protected_terms`. Do not
   claim universal proper-name recognition or general grammar checking.
