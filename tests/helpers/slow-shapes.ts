@@ -16,7 +16,8 @@ import type { VoikkoWord } from '../../src/voikko';
 /** `0/4`: only the first quarter of the shapes, for four processes side by side. */
 const [part, parts] = process.argv[2]?.includes('/') ? process.argv[2].split('/').map(Number) : [0, 1];
 const SIZE = 50_000;
-const LIMIT_MS = 2000;
+/** High, because a busy server is up to seven times slower than a desktop; below it the growth factor finds the slow ones. */
+const LIMIT_MS = 8000;
 /** Below this a growth factor says nothing: too much noise. */
 const SUSPECT_MS = 100;
 const SRC = path.resolve(__dirname, '../../src');

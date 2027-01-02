@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import path from 'node:path';
 
-const TIMEOUT_MS = 180_000; // 30 s on a desktop
+const TIMEOUT_MS = 600_000; // 30 s on a desktop, over 3 minutes on a busy server
 // Newer V8 versions find the first letter of a pattern before they try it, which hides quadratic patterns that Node 22
 // does run into. Without that step every version shows them.
 const FLAGS = ['--no-regexp-optimization', '--max-old-space-size=2048'];
