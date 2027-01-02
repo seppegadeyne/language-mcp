@@ -6,8 +6,8 @@
  * This layer flags British spellings, vocabulary and constructions that a
  * US English content guideline forbids, with the US replacement.
  *
- * Sources: SCOWL/hunspell behavior + the Straffe Sites US English contract
- * (tests/english-us-content-contract.test.mjs categories).
+ * Sources: SCOWL/hunspell behavior + a reviewed list of British words that US website
+ * copy avoids.
  */
 
 export interface Britticism {
@@ -71,11 +71,11 @@ const RULES: Array<{ re: RegExp; us: string; note?: string }> = [
 
   // Vocabulary
   { re: /\bwebshop(s)?\b/gi, us: 'online store$1', note: 'webshop is not US vocabulary' },
-  { re: /\bsole trader(s)?\b/gi, us: 'self-employed professional$1', note: 'straffesites guideline' },
-  { re: /\bbespoke\b/gi, us: 'custom', note: 'straffesites guideline' },
-  { re: /\bfindability\b/gi, us: 'search visibility', note: 'straffesites guideline' },
-  { re: /\bshopping basket\b/gi, us: 'shopping cart', note: 'straffesites guideline' },
-  { re: /\b(add|added|adding) to basket\b/gi, us: '$1 to cart', note: 'straffesites guideline' },
+  { re: /\bsole trader(s)?\b/gi, us: 'self-employed professional$1', note: 'plain US wording' },
+  { re: /\bbespoke\b/gi, us: 'custom', note: 'plain US wording' },
+  { re: /\bfindability\b/gi, us: 'search visibility', note: 'plain US wording' },
+  { re: /\bshopping basket\b/gi, us: 'shopping cart', note: 'plain US wording' },
+  { re: /\b(add|added|adding) to basket\b/gi, us: '$1 to cart', note: 'plain US wording' },
   { re: /\bflat(s)? (?:to|for) rent\b/gi, us: 'apartment$1 for rent' },
   { re: /\bfortnight\b/gi, us: 'two weeks' },
   { re: /\bautumn\b/gi, us: 'fall' },

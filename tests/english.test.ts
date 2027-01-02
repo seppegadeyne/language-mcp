@@ -44,7 +44,7 @@ describe('hunspell en_US wrapper', () => {
 });
 
 describe('britticism detector', () => {
-  it('flags the straffesites guideline vocabulary', () => {
+  it('flags British vocabulary that US website copy avoids', () => {
     const hits = findBritticisms(
       'We build bespoke webshops for sole traders, improving findability. Add to basket to check out.'
     );

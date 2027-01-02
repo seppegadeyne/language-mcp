@@ -108,7 +108,7 @@ export function stripNonProse(text: string): string {
   t = t.replace(/`[^`\r\n]*`/g, blanks);
   t = t.replace(/\b(?:https?:\/\/|www\.)\S+/gi, blanks);
   t = t.replace(new RegExp(EMAIL_RE.source, 'gi'), blanks);
-  // Bare domain names without a protocol (Verhuurwinkel.nl), optionally with
+  // Bare domain names without a protocol (Voorbeeldwinkel.nl), optionally with
   // a path; length-preserving like the other strips. Same pattern as the
   // spelling tokenizer, so both layers agree on what is prose.
   return maskDomains(t, blanks);

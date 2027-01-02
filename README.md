@@ -35,8 +35,8 @@ The local tools use bundled hunspell dictionaries: OpenTaal for Dutch (v2.20.23)
 and SCOWL en_US (2026.02.25) for US English, plus a small reviewed list of web
 and software words (`src/english-words.ts`). The detector for British forms
 catches terms that hunspell does not flag (`whilst`, `towards`, `bespoke`,
-`webshop`, `sole trader`, `findability`, etc.), including categories from the
-Straffe Sites US English guidelines, and provides a US replacement for each match.
+`webshop`, `sole trader`, `findability`, etc.), including words that US website
+copy avoids, and provides a US replacement for each match.
 
 French uses the Dicollecte/Grammalecte dictionary (v7.7, "toutes variantes": both traditional
 and 1990 reform spellings are accepted). Details, limits, and licenses: [French checks](docs/french.md).

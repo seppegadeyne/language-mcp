@@ -81,9 +81,9 @@ test('fi-noun-string: corpus false positives stay silent (determiners, possessiv
 });
 
 test('fi-noun-string: protected terms, unknown brands, code, quotes, and digits are skipped', async () => {
-  assert.deepEqual((await run('Ruokago verkkotilaus', ['Ruokago'])).map((h) => h.matched), []);
+  assert.deepEqual((await run('Zorvano verkkotilaus', ['Zorvano'])).map((h) => h.matched), []);
   assert.deepEqual((await run('Pizzeria verkkotilaus', ['Pizzeria verkkotilaus'])).map((h) => h.matched), []);
-  assert.deepEqual((await run('Ruokago verkkotilaus')).map((h) => h.matched), []); // unknown word: no analyses
+  assert.deepEqual((await run('Zorvano verkkotilaus')).map((h) => h.matched), []); // unknown word: no analyses
   assert.deepEqual((await run('Foobarx verkkotilaus')).map((h) => h.matched), []);
   assert.deepEqual((await run('`pizzeria` verkkotilaus')).map((h) => h.matched), []);
   assert.deepEqual((await run('"Pizzeria verkkotilaus"')).map((h) => h.matched), []);

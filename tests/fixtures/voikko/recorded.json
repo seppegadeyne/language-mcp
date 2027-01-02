@@ -1298,21 +1298,6 @@
         ]
       ]
     },
-    "Ruokago": {
-      "c": false,
-      "s": [
-        "Ruokako",
-        "Ruokaego"
-      ],
-      "a": []
-    },
-    "Ruokagon": {
-      "c": false,
-      "s": [
-        "Ruokaegon"
-      ],
-      "a": []
-    },
     "Sama": {
       "c": true,
       "s": [],
@@ -1895,6 +1880,16 @@
       "a": []
     },
     "Xyzzyq": {
+      "c": false,
+      "s": [],
+      "a": []
+    },
+    "Zorvano": {
+      "c": false,
+      "s": [],
+      "a": []
+    },
+    "Zorvanon": {
       "c": false,
       "s": [],
       "a": []

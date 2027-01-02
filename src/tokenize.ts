@@ -21,7 +21,7 @@ const URL_RE = /\b(?:https?:\/\/|www\.)\S+/gi;
 // engine retried from every position of a long "a.a.a." or "a-a-a-" run
 // (quadratic; seconds on 80 KB).
 export const EMAIL_RE = /(?<![\w.+-])[\w.+-]+@[\w-]+\.[\w.-]+\b/gi;
-// Bare domain names without a protocol (Verhuurwinkel.nl, example.com/beamers)
+// Bare domain names without a protocol (Voorbeeldwinkel.nl, example.com/beamers)
 // so their TLD is not flagged as an unknown word. The \b after the TLD keeps
 // "this.common" from matching as "this.com". Shared with src/prose.ts.
 // A Finnish domain is stripped everywhere, but wi.fi, hi.fi and sci.fi

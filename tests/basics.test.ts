@@ -50,12 +50,12 @@ describe('tokenizer', () => {
     assert.ok(!words.some((w) => /^\d/.test(w)));
   });
 
-  it('skips bare domain names like Verhuurwinkel.nl', () => {
-    const t = extractWords('Je reserveert via Verhuurwinkel.nl of example.com/beamers vandaag.');
+  it('skips bare domain names like Voorbeeldwinkel.nl', () => {
+    const t = extractWords('Je reserveert via Voorbeeldwinkel.nl of example.com/beamers vandaag.');
     const words = t.map((x) => x.clean);
     assert.ok(!words.includes('nl'));
     assert.ok(!words.includes('com'));
-    assert.ok(!words.some((w) => w.includes('Verhuurwinkel')));
+    assert.ok(!words.some((w) => w.includes('Voorbeeldwinkel')));
     assert.ok(words.includes('reserveert'));
     assert.ok(words.includes('vandaag'));
   });
@@ -75,9 +75,9 @@ describe('tokenizer', () => {
     assert.deepEqual(extractWords('De Hi.fi werkt niet.').map((x) => x.clean), ['De', 'Hi', 'fi', 'werkt', 'niet']);
     assert.deepEqual(extractWords('De sci.fi werkt niet.').map((x) => x.clean), ['De', 'sci', 'fi', 'werkt', 'niet']);
     // A .nl domain still behaves as before.
-    const nl = extractWords('Boek via Verhuurwinkel.nl vandaag.');
+    const nl = extractWords('Boek via Voorbeeldwinkel.nl vandaag.');
     assert.ok(!nl.map((x) => x.clean).includes('nl'));
-    assert.ok(!nl.map((x) => x.clean).some((w) => w.includes('Verhuurwinkel')));
+    assert.ok(!nl.map((x) => x.clean).some((w) => w.includes('Voorbeeldwinkel')));
   });
 
   it('reports each token at its own offset, not the first substring match', () => {
@@ -90,7 +90,7 @@ describe('tokenizer', () => {
   });
 
   it('keeps offsets valid after stripped URLs and domains', () => {
-    const text = 'Zie https://example.com/x en Verhuurwinkel.nl voor pizze.';
+    const text = 'Zie https://example.com/x en Voorbeeldwinkel.nl voor pizze.';
     const tok = extractWords(text).find((t) => t.clean === 'pizze')!;
     assert.equal(text.slice(tok.index, tok.index + 5), 'pizze');
   });

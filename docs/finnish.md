@@ -96,7 +96,7 @@ with the colon (`EU:n`, not `EUn`); one of four or more letters with a vowel may
 without (`IKEAn`). The list is closed: plural forms, illatives in `-hVn` or `-seen`,
 the comitative, possessive suffixes, consonant gradation, and an enclitic without a
 case ending are still reported. The limit: vowel harmony and the choice of ending are
-not checked, so `Ruokagossä` and a typo that looks like an ending (`Acmena` for
+not checked, so `Zorvanossä` and a typo that looks like an ending (`Acmena` for
 `Acmea`) are not reported. A native speaker has not reviewed
 this list.
 

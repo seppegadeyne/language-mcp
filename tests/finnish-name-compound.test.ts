@@ -37,7 +37,7 @@ const FLAGGED: Array<[string, string[], string, string]> = [
   // Base forms that end like a case form: Voikko knows Amazon, and -ia is no reason to skip.
   ['Lataa Amazon asiakaslista ennen vaihtoa.', ['Amazon'], 'Amazon asiakaslista', 'Amazon-asiakaslista'],
   ['Lataa Telia asiakaslista ennen vaihtoa.', ['Telia'], 'Telia asiakaslista', 'Telia-asiakaslista'],
-  ['Uusi Ruokago tilaussivu on valmis.', ['Ruokago'], 'Ruokago tilaussivu', 'Ruokago-tilaussivu'],
+  ['Uusi Zorvano tilaussivu on valmis.', ['Zorvano'], 'Zorvano tilaussivu', 'Zorvano-tilaussivu'],
 ];
 
 test('fi-name-compound-hyphen: flagged sentences give one finding at the right offset', async () => {
@@ -74,8 +74,8 @@ test('fi-name-compound-hyphen: the corrected forms give no finding', async () =>
 test('fi-name-compound-hyphen: a name before a verb, adverb, or other case stays silent', async () => {
   for (const [text, terms] of [
     ['GloriaFood loppuu 30. huhtikuuta 2027.', []],
-    ['Ota Ruokago käyttöön.', ['Ruokago']],
-    ['Kokeile Ruokago ilmaiseksi.', ['Ruokago']],
+    ['Ota Zorvano käyttöön.', ['Zorvano']],
+    ['Kokeile Zorvano ilmaiseksi.', ['Zorvano']],
     ['Kun GloriaFood lopettaa, tiedot katoavat.', []],
     ['Sitten GloriaFood, asiakaslista ja tilaukset.', []],
     ['GloriaFood tietojen mukaan palvelu loppuu.', []], // postposition after the genitive

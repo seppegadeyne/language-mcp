@@ -233,7 +233,7 @@ describe('Finnish tools over MCP (scrubbed env, fake Voikko)', { timeout: 120000
       assert.match(r.text, /2 rule findings/);
       assert.match(r.text, /Two nouns side by side in the nominative/);
       assert.match(r.text, /Source: https:\/\/kielitoimistonohjepankki\.fi\/ohje\/yhdyssana-vai-ei\//);
-      const kept = await spell('Pizzerian verkkotilaus', { protected_terms: ['Ruokago'] });
+      const kept = await spell('Pizzerian verkkotilaus', { protected_terms: ['Zorvano'] });
       assert.match(kept.text, /0 rule findings/);
       const protectedPair = await spell('Pizzeria verkkotilaus', { protected_terms: ['Pizzeria verkkotilaus'] });
       assert.match(protectedPair.text, /0 rule findings/);

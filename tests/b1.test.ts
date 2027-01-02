@@ -28,10 +28,10 @@ describe('prose', () => {
   });
 
   it('strips bare domain names length-preserving', () => {
-    const text = 'Boek via Verhuurwinkel.nl en betaal vooraf.';
+    const text = 'Boek via Voorbeeldwinkel.nl en betaal vooraf.';
     const stripped = stripNonProse(text);
     assert.equal(stripped.length, text.length);
-    assert.ok(!stripped.includes('Verhuurwinkel'));
+    assert.ok(!stripped.includes('Voorbeeldwinkel'));
     assert.ok(stripped.includes('betaal'));
     // Offsets after the domain must still point into the original text.
     const idx = stripped.indexOf('betaal');

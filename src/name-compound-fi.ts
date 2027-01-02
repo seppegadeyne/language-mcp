@@ -76,7 +76,7 @@ export function looksInflected(word: string): boolean {
   return INFLECTED.test(word);
 }
 
-// Callers also protect inflected forms (Stripen, Ruokagon): a genitive in front
+// Callers also protect inflected forms (Stripen, Zorvanon): a genitive in front
 // of a noun is correct Finnish. The partitive -ia is left out: it hardly occurs
 // there, and many base forms end in it (Nokia, Telia).
 function inflectedTerm(word: string): string | undefined {
