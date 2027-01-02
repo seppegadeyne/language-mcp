@@ -85,17 +85,12 @@ export async function hunspellMorph(words: string[], lang: HunspellLang = 'nl'):
       for (const f of line.match(/fl:(\w+)/g) ?? []) flags.add(f.slice(3));
       for (const st of line.match(/st:([^\s]+)/g) ?? []) stems.push(st.slice(3));
       // Bare lemma echo: "gemaakt  st:gemaakt" (no ts: tag).
-      if (new RegExp(`^${escapeRe(word)}\\s+st:${escapeRe(word)}\\s*$`).test(line)) {
-        ownSt = true;
-      }
+      const parts = line.trimEnd().split(/\s+/);
+      if (parts.length === 2 && parts[0] === word && parts[1] === `st:${word}`) ownSt = true;
     }
     result.set(word, { tags, flags, ownSt, stems });
   }
   return result;
-}
-
-function escapeRe(s: string): string {
-  return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
 // Participles without a usable -e form in nl.aff ("gezette" is only an adjective there), also after a separable prefix.
@@ -186,6 +181,8 @@ const ZIJN_ONLY_CONJUNCTION = new Set(['en', 'of', 'dat', 'die']);
 const SUBJECT = new Set(['je', 'jij', 'we', 'wij', 'ze', 'zij', 'hij', 'ik', 'er', 'het', 'de']);
 const CLAUSE_PUNCTUATION = /[,;:](?=\s|$)|[–—|]/;
 
+const WORD_WINDOW = 60;
+
 /** Detect passive constructions sentence by sentence. */
 export async function detectPassives(sentences: Sentence[]): Promise<PassiveHit[]> {
   // One batch for the whole text, including the -e forms.
@@ -234,7 +231,7 @@ export async function detectPassives(sentences: Sentence[]): Promise<PassiveHit[
       // "zijn" after a preposition ("met zijn gewicht") or "heeft" is possessive,
       // unless a participle follows directly ("waar de haken voor zijn gemaakt").
       const possessive = w === 'zijn' && (HEBBEN.has(clean(i - 1)) || (PREPOSITION.has(clean(i - 1)) && !boundary(i)));
-      const win = isWordAux ? words.length - 1 : possessive ? 1 : ZIJN_WINDOW;
+      const win = isWordAux ? WORD_WINDOW : possessive ? 1 : ZIJN_WINDOW;
       for (let j = i + 1; pIndex === -1 && j <= Math.min(i + win, words.length - 1); j++) {
         const next = words[j].clean;
         if (boundary(j)) break;
@@ -249,7 +246,7 @@ export async function detectPassives(sentences: Sentence[]): Promise<PassiveHit[
       if (pIndex === -1) continue;
 
       const from = behind ? Math.max(0, pIndex - 3) : i + 1;
-      const rest = words.slice(from, Math.min(i + (isWordAux ? words.length : ZIJN_WINDOW + 4), words.length));
+      const rest = words.slice(from, Math.min(i + (isWordAux ? WORD_WINDOW : ZIJN_WINDOW + 4), words.length));
       const withDoor = rest.some((w2) => w2.clean === 'door' || w2.clean === 'van');
       hits.push({
         index: s.start,

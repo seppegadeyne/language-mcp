@@ -151,7 +151,8 @@ Address: 2x u-form, expected je (@216, @719); also 4x je-form
 
 `@n` is the position in the input (in the range when you pass `start`), and
 the quoted text starts there; line breaks in a quote read as spaces. Empty
-sections are left out, and a report without findings says `No findings.`.
+sections are left out, and a report without findings says `No findings.`. A double quote inside
+a quote reads as a single one.
 
 Parameters besides `text` or `path`: `context`, `max_sentence_words` (default
 20), `warn_sentence_words` (15), `max_para_words` (150), `flesch_douma_min`
@@ -381,15 +382,37 @@ Hashes cover the exact UTF-8 bytes without normalization, so for a whole file
 `input_sha256` equals `sha256sum <file>`. With a range, finding positions are
 relative to the range start. To limit which folders the server may read, set
 `LANGUAGE_MCP_ROOTS` to one or more folders (separated by `:`, or `;` on
-Windows); without it, any file readable by the server process is allowed. A set
-variable that names no folder refuses every path.
+Windows); without it, any file readable by the server process is allowed. Use absolute
+folders: a variable with a relative entry, or with no folder at all, refuses every path.
+A path outside the folders gives the same error as a file that does not exist.
 
 `check_french_translation` reads its source, translation, and glossary files under
 the same rules, without ranges.
 
 A normal page fits in one call. Spell checks stop after 20,000 words. When that happens the report starts with
 `INCOMPLETE:` and the tool returns an error, so a partial check never counts as
-full coverage: split the file into ranges instead.
+full coverage: split the file into ranges instead; for a file the line names the
+start of the next range. Start a range at an empty line outside a code block: after a start
+inside a block the prose behind it can be read as code, so such a report is an `INCOMPLETE:`
+error that names the position after the block. Inline text has the same 2 MiB limit as a file.
+
+Each check runs in its own process for at most 50 seconds, after at most 65 seconds of
+waiting for other checks, and with at most 1 GB of JavaScript memory ([ADR 004](docs/adr/004-checks-in-child-processes.md)). Past a limit the
+tool returns an error that starts with `Check stopped:`, nothing of that text counts as
+checked, and the other chats on the server go on. A list of rule findings ends after 100
+entries and a list of unknown words after 300, with possible errors first and names last; a
+line says how many more there are.
+
+A spelling report says with a `Skipped:` line how many words are in code, comments, tags,
+headings, links, quotations, marked titles, or another script, when that is at least 20 words
+or 10% of the text. When it is most of the text, the line starts with `Mostly skipped:` and
+the report does not say OK. A B1 report has that line when it did not read at least half of
+the words. Without any word to check, each report says `No words were checked`.
+
+When the client closes the input of the server, running and waiting checks still get 5 seconds
+to answer. One message can have at most 10 MiB: a larger one ends the server with an error on
+stderr, so pass long texts with `path`. Reload the server after an update of its files: until
+then a check can return an error that says so.
 
 This supports full-coverage review: a lead agent records the file hash or chunk
 hashes in its manifest, delegates the checks per chunk, and verifies that each
@@ -419,7 +442,7 @@ with the same text. For Dutch copy, use `check_dutch_text` and
 
 ## Installation
 
-Requirements: Node 20+ and `hunspell` on PATH (`pacman -S hunspell`).
+Requirements: Node 22+ and `hunspell` on PATH (`pacman -S hunspell`).
 Finnish additionally needs libvoikko and the voikko-fi dictionary (for example
 Arch `libvoikko` and the AUR `voikko-fi`; see [Finnish checks](docs/finnish.md)
 for the install commands per distribution).
@@ -473,7 +496,7 @@ separate from the MIT code):
 
 Voikko (libvoikko and the voikko-fi dictionary) is GPL and NOT bundled: the
 user installs it, and the server runs it as an external process.
-- `assets/synonyms/fr-synonyms.tsv`: French synonym table (31,458 words),
+- `assets/synonyms/fr-synonyms.tsv`: French synonym table (31,457 words),
   derived from the Dicollecte/LibreOffice French thesaurus `thes_fr.dat` 2.3
   (Frédéric Labbé). LGPL 2.1 or later; see `assets/synonyms/fr-LICENSE-LGPL-2.1.txt`
   and `assets/synonyms/README.md`.

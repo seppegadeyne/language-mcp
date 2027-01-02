@@ -1,0 +1,11 @@
+Word-frequency tables: checksums
+================================
+
+Files: frequency/nl-zipf.tsv, frequency/fr-zipf.tsv, frequency/fi-zipf.tsv
+Source, license, and how they were built: frequency/README.md. The sums were
+recorded on 2027-01-01 from the files in this repository.
+
+SHA-256
+  nl-zipf.tsv  f4db81243db77cd9b76e7aeb238d857ca5a7ba73960a5fc52de864295ac43dda
+  fr-zipf.tsv  6824cf27de88c855efa3b88c055f5db6e61d47f3e1246e96f6f3a4e07d6f64e9
+  fi-zipf.tsv  a47cb4a4e2d40ee23225ddb2614ae1d3a4ce95381140454d62516380efffc070

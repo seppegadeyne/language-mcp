@@ -13,6 +13,7 @@
  * Not a grammar checker. Pure and synchronous: no Voikko, no I/O.
  */
 import { bounded, protectText, SPACE, WORD_EDGE, type DutchSpellingIssue } from './dutch-spelling.js';
+import { covers } from './protected-forms.js';
 
 export type FinnishSpellingIssue = Omit<DutchSpellingIssue, 'confidence'> & { confidence: 'high' | 'medium' | 'low' };
 
@@ -122,7 +123,7 @@ const FIXED_RE = bounded([...FIXED_FORMS.keys()].sort((x, y) => y.length - x.len
 // "Lyhenteet: isot vai pienet kirjaimet" (kWh). Left out on purpose: l, s, t, h,
 // min, g/kg-like codes in model numbers, and G, D, B (5G, 3D, 16B).
 const UNITS = 'kWh|kcal|kpl|km|cm|mm|kg|dl|ml|m|g';
-const NUM = '(?:\\d{1,3}(?:[ \\u00a0]\\d{3})+|\\d+)(?:[.,]\\d+)?';
+const NUM = '(?:\\d{1,3}(?:[ \\u00a0]\\d{3}){1,5}|\\d+)(?:[.,]\\d+)?';
 const NOT_NUM_START = '(?<![\\p{L}\\p{N}_.,/])';
 
 // ---------------------------------------------------------------------------
@@ -222,12 +223,13 @@ export function findFinnishSpellingIssues(text: string, options: FinnishSpelling
     add(UNIT, m.index, m.index + m[0].length, `${num} ${m[2]}`);
   }
 
+  const inGlued = covers(gluedSpans.sort((a, b) => a[0] - b[0]));
   // --- 4. Decimal comma --------------------------------------------------------
   // A dot before % € °C euroa prosenttia or a unit. Three digits after the dot
   // may be a thousands grouping (1.000 €): only 0.xxx counts there.
   for (const m of t.matchAll(new RegExp(`(?<![\\p{L}\\p{N}_.,/:])(\\d+)\\.(\\d+)(?![.,\\d])(?=[ \\u00a0]?(?:%|€|°C|euroa(?![\\p{L}\\p{N}])|prosenttia(?![\\p{L}\\p{N}])|(?:${UNITS})(?![\\p{L}\\p{N}])))`, 'gu'))) {
     if (m[2].length === 3 && m[1] !== '0') continue;
-    if (gluedSpans.some(([a, b]) => m.index >= a && m.index + m[0].length <= b)) continue;
+    if (inGlued(m.index, m.index + m[0].length)) continue;
     add(DECIMAL, m.index, m.index + m[0].length, `${m[1]},${m[2]}`);
   }
 
@@ -256,8 +258,8 @@ export function findFinnishSpellingIssues(text: string, options: FinnishSpelling
     }
     if (info.greeting && !GREETING_ADJ.has(lower(token))) continue;
     // Part of a capitalized title: the next word also starts with a capital letter.
-    const next = /[ \t\u00a0]*(\p{L}+)/u.exec(t.slice(m.index + m[0].length));
-    if (next && /^\p{Lu}/u.test(next[1])) continue;
+    const next = /\p{L}+/u.exec(t.slice(m.index + m[0].length));
+    if (next && /^\p{Lu}/u.test(next[0])) continue;
     // An all-caps or Title Case line is a heading or a menu, not a sentence.
     const line = t.slice(lineStart, lineEnd);
     const words = line.match(/\p{L}+/gu) ?? [];

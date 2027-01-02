@@ -6,6 +6,7 @@
  * rejected words, one for all candidate forms together. Sources and limits:
  * docs/dutch-spelling.md.
  */
+import { nfc } from './nfc.js';
 import { readFileSync } from 'node:fs';
 import { isSuggestedForm } from './dutch-spelling.js';
 import { hunspellRejected, resolveDict } from './hunspell.js';
@@ -27,7 +28,7 @@ const OPENING_RE = /^(?:[\s"'“”„‘’«»()[\]{}*_~>#|•‣◦▪+–—
 // Two to six capitals and digits, at least two of them capitals (AI, CO2), optionally with a plural s.
 const INITIALISM_RE = /^(?=(?:\d*\p{Lu}){2})[\p{Lu}\d]{2,6}s?$/u;
 
-const clean = (s: string) => s.replace(/\u00AD/g, '').replace(/^['’-]+|['’-]+$/g, '').normalize('NFC');
+const clean = (s: string) => nfc(s.replace(/\u00AD/g, '').replace(/^['’-]+|['’-]+$/g, ''));
 // Dutch capitalizes both letters of ij: Ijzer is wrong everywhere, so it gets no lowercase form.
 const lowerFirst = (s: string) => (s.startsWith('Ij') ? s : s.charAt(0).toLowerCase() + s.slice(1));
 
@@ -153,7 +154,7 @@ export async function reviewDutchWords(text: string, tokens: Token[]): Promise<{
     }
 
     // annulerings- en reisverzekering: join with the end of a neighbor.
-    const coreEnd = token.index + token.word.replace(/['’\u00AD-]+$/, '').length;
+    const coreEnd = token.index + token.word.replace(/(?<!['’\u00AD-])['’\u00AD-]+$/, '').length;
     const suspended = text[coreEnd] === '-' && /[\s,]/.test(text[coreEnd + 1] ?? '');
     let joins: string[][] | undefined;
     if (suspended && token.clean.length <= MAX_WORD && !isForbidden(token.clean) && !isForbidden(lowerFirst(token.clean))) {
@@ -193,7 +194,7 @@ export async function reviewDutchWords(text: string, tokens: Token[]): Promise<{
  * form when only a sentence start would allow the capital, or null.
  */
 export async function reviewDutchWord(word: string): Promise<'correct' | { lowercase: string } | null> {
-  const text = word.normalize('NFC').replace(/\u00AD/g, '');
+  const text = nfc(word).replace(/\u00AD/g, '');
   const forms = wordForms(text);
   const lower = /^\p{Lu}/u.test(text) ? lowerFirst(text) : null;
   const words = [...forms.flat(), ...(lower ? [lower] : [])];

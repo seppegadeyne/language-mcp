@@ -43,6 +43,7 @@
  * (The Kielitoimisto page covers syllable division; the same hyphen character
  * is used for line breaks, which is not what counts here.)
  */
+import { nfc } from './nfc.js';
 
 const VOWELS = 'aeiouyäöåéèü';
 const LONG_VOWELS = ['aa', 'ee', 'ii', 'oo', 'uu', 'yy', 'ää', 'öö', 'åå'];
@@ -102,7 +103,7 @@ function splitSyllables(letters: string): string[] {
 }
 
 export function syllabifyFi(word: string): string[] {
-  const normalized = word.toLowerCase().normalize('NFC').replace(/[’‘]/g, "'").replace(/[‐‑‒–—]/g, '-');
+  const normalized = nfc(word.toLowerCase()).replace(/[’‘]/g, "'").replace(/[‐‑‒–—]/g, '-');
   const syllables: string[] = [];
   for (const raw of normalized.split(/[-']/)) {
     if (!raw) continue;
@@ -120,7 +121,7 @@ export function syllabifyFi(word: string): string[] {
 }
 
 export function countSyllablesFi(word: string): number {
-  const normalized = word.toLowerCase().normalize('NFC').trim();
+  const normalized = nfc(word.toLowerCase()).trim();
   if (!normalized) return 0;
   return Math.max(1, syllabifyFi(word).length);
 }

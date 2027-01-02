@@ -1,0 +1,12 @@
+Evaluation corpus: checksums
+============================
+
+Files: eval/amsterdam-complex-simple/complex-simple-v1-anonymized.csv,
+       eval/amsterdam-complex-simple/hobo-lexical-simplification-2022.tsv
+Source and license: eval/amsterdam-complex-simple/README.md and LICENSE. No tool
+reads these files at run time. The sums were recorded on 2027-01-02 from the files
+in this repository.
+
+SHA-256
+  complex-simple-v1-anonymized.csv         66bd52c7bd437142db27f0b7a9b682b09e27bb868288e0c3b3e4729ab66f97fd
+  hobo-lexical-simplification-2022.tsv     a1cb98a8e72a101c41df573f7251377f84d20203f9100f27f25670b58a4c3ab0

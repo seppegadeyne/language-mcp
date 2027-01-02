@@ -13,7 +13,8 @@
  *   findings can be traced back exactly (never guess positions).
  */
 
-import { BARE_DOMAIN_RE, EMAIL_RE } from './tokenize.js';
+import { nfc } from './nfc.js';
+import { EMAIL_RE, maskDomains } from './tokenize.js';
 
 export interface Sentence {
   text: string;
@@ -104,25 +105,27 @@ export function stripNonProse(text: string): string {
   let t = text;
   const blanks = (m: string) => ' '.repeat(m.length);
   t = t.replace(/```[\s\S]*?```/g, blanks);
-  t = t.replace(/`[^`\n]*`/g, blanks);
+  t = t.replace(/`[^`\r\n]*`/g, blanks);
   t = t.replace(/\b(?:https?:\/\/|www\.)\S+/gi, blanks);
   t = t.replace(new RegExp(EMAIL_RE.source, 'gi'), blanks);
   // Bare domain names without a protocol (Verhuurwinkel.nl), optionally with
   // a path; length-preserving like the other strips. Same pattern as the
   // spelling tokenizer, so both layers agree on what is prose.
-  t = t.replace(new RegExp(BARE_DOMAIN_RE.source, 'gi'), blanks);
-  return t;
+  return maskDomains(t, blanks);
 }
+
+// " etc." / "(o.a." — abbreviation followed by a dot, not at a real end.
+// Escape inner dots: unescaped, "i.v.m" would also match "ixvym".
+// jne/yms/ym/tms/mm are protected by the dedicated Finnish rules below.
+// Built once: a translation check calls this for every block.
+const ABBREVIATION_RES = Object.fromEntries(Object.entries(ABBREVIATIONS).map(([lang, list]) => [lang,
+  list.filter((ab) => lang !== 'fi' || !FI_LIST_ABBREVIATIONS.has(ab)).map((ab) => new RegExp(`(^|[\\s(\u00a0[])(${escapeRe(ab)})\\.`, 'gi')),
+])) as Record<ProseLang, RegExp[]>;
 
 /** Protect dots that belong to abbreviations, so they do not split sentences. */
 export function protectAbbreviations(text: string, lang: ProseLang = 'nl'): string {
   let t = text;
-  for (const ab of ABBREVIATIONS[lang]) {
-    // jne/yms/ym/tms/mm are protected by the dedicated Finnish rules below.
-    if (lang === 'fi' && FI_LIST_ABBREVIATIONS.has(ab)) continue;
-    // " etc." / "(o.a." — abbreviation followed by a dot, not at a real end.
-    // Escape inner dots: unescaped, "i.v.m" would also match "ixvym".
-    const re = new RegExp(`(^|[\\s(\u00a0[])(${escapeRe(ab)})\\.`, 'gi');
+  for (const re of ABBREVIATION_RES[lang]) {
     t = t.replace(re, (_m, p1: string, p2: string) => `${p1}${p2.replace(/\./g, DOT)}${DOT}`);
   }
   // Finnish list abbreviations (jne, yms, ym, tms) close a list: protect the
@@ -175,17 +178,25 @@ export function splitSentences(protectedText: string): Array<{ text: string; sta
   // (US style: “Stop.” Then...), and guillemets.
   // A dot directly followed by a letter or digit (S.N.C.F., Node.js, "€.Livraison")
   // stays inside the sentence; without that branch the text before it was skipped.
-  const re = /(?:[^.!?…\n]|\.(?=[\p{L}\d]))+(?:[.!?…]+["'»”’)\]]*(?=\s|$)|(?=\n)|$)/gu;
+  const BODY = '(?:[^.!?…\\n]|\\.(?=[\\p{L}\\d]))+';
+  const CLOSE = '(?:["\'»”’)\\]*_~|]|</[A-Za-z][A-Za-z0-9]*>|\\[\\^?\\d{1,3}\\])*';
+  const re = new RegExp(`(${BODY}(?:[.!?…]+${CLOSE}(?=\\s|$|<[A-Za-z])|(?=\\n)|$))|${BODY}`, 'gu');
+  let held: number | undefined; // start of a stretch whose mark is no boundary: it joins the next one
   let m: RegExpExecArray | null;
   while ((m = re.exec(protectedText)) !== null) {
-    const raw = m[0];
+    if (m[1] === undefined) {
+      held ??= m.index;
+      continue;
+    }
+    const from = held ?? m.index;
+    held = undefined;
+    const raw = protectedText.slice(from, m.index + m[0].length);
     if (raw.trim().length === 0) {
       if (re.lastIndex === m.index) re.lastIndex++;
       continue;
     }
-    // Start at the first visible character, so reported positions point at the sentence.
-    const start = m.index + raw.length - raw.trimStart().length;
-    out.push({ text: raw.trim(), start, end: m.index + raw.length });
+    const start = from + raw.length - raw.trimStart().length;
+    out.push({ text: raw.trim(), start, end: from + raw.length });
     if (re.lastIndex === m.index) re.lastIndex++;
   }
   return out;
@@ -199,12 +210,12 @@ export function wordTokens(text: string, lang: ProseLang = 'nl'): WordToken[] {
   re.lastIndex = 0;
   while ((m = re.exec(text)) !== null) {
     let clean = m[0].replace(/\u00AD/g, ''); // soft hyphens: invisible, not part of the word
-    clean = clean.replace(/['’-]+$/, '');
+    clean = clean.replace(/(?<!['’-])['’-]+$/, '');
     clean = clean.replace(/^['’]+/, '');
     // One-letter words count: "a", "I", "u", "à", "y" are frequent, and the
     // French passive needs "a" as an auxiliary ("a été envoyé").
     if (clean.length < 1) continue;
-    tokens.push({ raw: m[0], clean: clean.normalize('NFC').toLowerCase(), start: m.index, end: m.index + m[0].length });
+    tokens.push({ raw: m[0], clean: nfc(clean).toLowerCase(), start: m.index, end: m.index + m[0].length });
   }
   return tokens;
 }

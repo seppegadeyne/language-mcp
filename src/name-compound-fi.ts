@@ -15,6 +15,7 @@
  * quotations are masked with the shared barriers; protected terms are NOT
  * masked here, because they are exactly the names this rule looks for.
  */
+import { nfc } from './nfc.js';
 import { protectText } from './dutch-spelling.js';
 import type { FinnishSpellingIssue } from './finnish-spelling.js';
 import { scanTerms } from './terms.js';
@@ -79,7 +80,7 @@ export function looksInflected(word: string): boolean {
 // of a noun is correct Finnish. The partitive -ia is left out: it hardly occurs
 // there, and many base forms end in it (Nokia, Telia).
 function inflectedTerm(word: string): string | undefined {
-  return looksInflected(word) && !/ia$/u.test(word) ? word.normalize('NFC') : undefined;
+  return looksInflected(word) && !/ia$/u.test(word) ? nfc(word) : undefined;
 }
 
 /** Every pair of a possible name and the lowercase letter-only word right after it. */
@@ -95,8 +96,8 @@ export function nameCandidates(text: string, protectedTerms: string[] = []): Nam
     if (!b || !GAP.test(t.slice(runs[i].end, b.index))) return undefined;
     if (!LETTERS.test(b.word) || b.word.length < 2 || !/^\p{Ll}/u.test(b.word)) return undefined;
     const c = runs[i + 2];
-    const next = c && GAP.test(t.slice(b.end, c.index)) && LETTERS.test(c.word) ? c.word.normalize('NFC') : undefined;
-    return { noun: b.word.normalize('NFC'), nounIndex: b.index, next };
+    const next = c && GAP.test(t.slice(b.end, c.index)) && LETTERS.test(c.word) ? nfc(c.word) : undefined;
+    return { noun: nfc(b.word), nounIndex: b.index, next };
   };
   // Protected terms first: a multi-word term is one name (Fetch Menu avain).
   const names = protectedTerms.map((term) => term.trim()).filter((term) => /^\p{Lu}/u.test(term));
@@ -139,7 +140,7 @@ export function nameCandidates(text: string, protectedTerms: string[] = []): Nam
     if (startsWithTerm(a.word)) continue;
     if (isCamelName(a.word) && looksInflected(a.word)) continue;
     const f = follow(i);
-    if (f) out.push({ name: a.word.normalize('NFC'), nameIndex: a.index, protectedTerm: false, ...f });
+    if (f) out.push({ name: nfc(a.word), nameIndex: a.index, protectedTerm: false, ...f });
   }
   return out.sort((x, y) => x.nameIndex - y.nameIndex);
 }

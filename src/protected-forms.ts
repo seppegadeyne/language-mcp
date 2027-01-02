@@ -3,6 +3,7 @@
  * widened to the forms a name takes in the tool's language (elision, possessive,
  * case ending, hyphenated compound). The rule layers do not use this.
  */
+import { nfc } from './nfc.js';
 import { hunspellRejected } from './hunspell.js';
 import { scanTerms } from './terms.js';
 
@@ -96,9 +97,9 @@ async function hyphenated(text: string, spans: Span[], lang: 'nl' | 'en_US'): Pr
       if (a > pos) {
         let gap = text.slice(pos, a).replace(/\u00AD/g, '');
         if (pos === start) gap = gap.replace(/^['’]+/, '');
-        if (a === end) gap = gap.replace(/['’]+$/, '');
+        if (a === end) gap = gap.replace(/(?<!['’])['’]+$/, '');
         if (gap && ((pos > start && !gap.startsWith('-')) || (a < end && !gap.endsWith('-')))) joined = false;
-        const rest = gap.replace(/^-+|-+$/g, '').normalize('NFC');
+        const rest = nfc(gap.replace(/^-+|(?<!-)-+$/g, ''));
         // A code has a digit and at most two letters (7B, X2, EN795); dakk7 is not one.
         const parts = rest.split('-').filter((p) => p && !(/\p{N}/u.test(p) && p.replace(/[^\p{L}]/gu, '').length <= 2));
         // A single letter is in the dictionary, but Voltiq-d is an unfinished word.

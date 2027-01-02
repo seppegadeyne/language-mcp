@@ -62,7 +62,7 @@ A UTF-8 text file with tab-separated columns. A starter file is in
 | `source` | The Dutch term as it occurs in running text. |
 | `target` | The accepted French renderings. At least one must occur in the French block. |
 | `avoid` | French wordings that must not occur anywhere in the translation. |
-| `note` | Free text. It is shown with an avoid finding and is not checked. |
+| `note` | Free text. It is shown in quotes with an avoid finding and is not checked. |
 
 - Separate variants inside a cell with `|`.
 - A line that starts with `#` is a comment. A first row that starts with `source` is
@@ -71,12 +71,18 @@ A UTF-8 text file with tab-separated columns. A starter file is in
   bans a wording everywhere.
 - The same source variant on two rows is an error: merge the rows and list every
   accepted rendering. The same form as both target and avoid, on one row or on two,
-  is an error too.
+  is an error too, also when the two differ only in a hyphen, an apostrophe, or an
+  ending that the target accepts (`isolé` and `isolée`): the avoid form would never be
+  reported. Use `!` on the target when the ending matters.
+- A glossary without rows and a variant of hyphens only are errors.
+- A file has at most 5,000 rows, 50 variants per cell, and 200 characters per variant. A
+  glossary error names the line, never its content.
 
 ### How terms match
 
 - Case does not matter. A term matches whole words only: `dakrand` does not match
-  inside `dakrandbeveiliging`.
+  inside `dakrandbeveiliging`. Quotes and underscores around a term are not part of the
+  word (`‘dakrand’`, `_dakrand_`); inside a name they are (`dakrand_x`).
 - Dutch source: the last word may take the endings `-en`, `-s`, `-'s`, `-e`, and
   `-n`. The check knows no stem changes, so list those forms yourself:
   `lichtstraat | lichtstraten`, `plat dak | platte daken`.
@@ -94,6 +100,9 @@ A UTF-8 text file with tab-separated columns. A starter file is in
   `rive`) is reported.
 
 ### Numbers
+
+The numbers of a block are compared without their order: two numbers that changed places
+in the French block give no finding. A number that moved to another block does.
 
 Thousands separators are removed (`2.500`, `2 500`, and `2 500` with a no-break,
 narrow, or thin space are equal). The comma is the only decimal sign, so `14.30 uur` and `14 h 30` give the

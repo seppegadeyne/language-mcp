@@ -30,11 +30,12 @@
  *   `<line> [code=8, level=0, descr="", stpos=5, len=9, suggs={"olen"}] (text)`
  *   and `<line> -` after each paragraph. stpos/len count code points.
  */
+import { nfc } from './nfc.js';
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { utf8SpawnEnv } from './hunspell.js';
+import { capture, stderrNote, utf8SpawnEnv } from './hunspell.js';
 
 export interface VoikkoStatus {
   available: boolean;
@@ -81,71 +82,34 @@ function codePointLength(s: string): number {
 }
 
 /** Run one Voikko tool; resolve with stdout, reject on anything but a clean run. */
-function run(tool: string, args: string[], stdin: string | null, timeoutMs: number): Promise<string> {
-  if (process.env.LANGUAGE_MCP_VOIKKO === 'off') {
-    return Promise.reject(new Error('Voikko is disabled by LANGUAGE_MCP_VOIKKO=off'));
-  }
+async function run(tool: string, args: string[], stdin: string | null, timeoutMs: number): Promise<string> {
+  if (process.env.LANGUAGE_MCP_VOIKKO === 'off') throw new Error('Voikko is disabled by LANGUAGE_MCP_VOIKKO=off');
   const binDir = process.env.LANGUAGE_MCP_VOIKKO_BIN_DIR;
   const command = binDir ? path.join(binDir, tool) : tool;
   let tmp: string | undefined;
   let fd: number | undefined;
-  const cleanup = (): void => {
+  try {
+    if (stdin !== null) {
+      tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'language-mcp-voikko-'));
+      const file = path.join(tmp, 'input.txt');
+      fs.writeFileSync(file, stdin, { encoding: 'utf8', mode: 0o600 });
+      fd = fs.openSync(file, 'r');
+    }
+    // stdin is a regular file, never a pipe (see the protocol notes).
+    const proc = spawn(command, args, { stdio: [fd ?? 'ignore', 'pipe', 'pipe'], env: utf8SpawnEnv() });
+    const { code, out, err } = await capture(proc, tool, timeoutMs).catch((e: NodeJS.ErrnoException) => {
+      if (!e.code) throw e; // a limit of capture()
+      throw new Error(e.code === 'ENOENT' ? `${tool} not found (install libvoikko)` : `${tool} failed to start: ${e.message}`);
+    });
+    // Exit 0 is not proof of success: a missing UTF-8 locale prints `E:` and exits 0.
+    const errLines = err.split('\n').filter((l) => l.startsWith('E:'));
+    if (code !== 0) throw new Error(`${tool} exited with code ${code}${stderrNote(err)}`);
+    if (errLines.length > 0) throw new Error(`${tool} reported an error${stderrNote(errLines.join(' '))}`);
+    return out;
+  } finally {
     if (fd !== undefined) fs.closeSync(fd);
-    fd = undefined;
     if (tmp) fs.rmSync(tmp, { recursive: true, force: true });
-    tmp = undefined;
-  };
-  return new Promise<string>((resolve, reject) => {
-    let proc: ReturnType<typeof spawn>;
-    try {
-      if (stdin !== null) {
-        tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'language-mcp-voikko-'));
-        const file = path.join(tmp, 'input.txt');
-        fs.writeFileSync(file, stdin, { encoding: 'utf8', mode: 0o600 });
-        fd = fs.openSync(file, 'r');
-      }
-      // stdin is a regular file, never a pipe (see the protocol notes).
-      proc = spawn(command, args, { stdio: [fd ?? 'ignore', 'pipe', 'pipe'], env: utf8SpawnEnv() });
-    } catch (e) {
-      cleanup();
-      reject(e);
-      return;
-    }
-    if (fd !== undefined) {
-      fs.closeSync(fd);
-      fd = undefined;
-    }
-    let out = '';
-    let err = '';
-    let settled = false;
-    const finish = (fn: () => void): void => {
-      if (settled) return;
-      settled = true;
-      clearTimeout(timer);
-      cleanup();
-      fn();
-    };
-    const timer = setTimeout(() => {
-      proc.kill('SIGKILL');
-      finish(() => reject(new Error(`${tool} timed out after ${timeoutMs} ms`)));
-    }, timeoutMs);
-    proc.stdout!.setEncoding('utf8');
-    proc.stderr!.setEncoding('utf8');
-    proc.stdout!.on('data', (d: string) => (out += d));
-    proc.stderr!.on('data', (d: string) => (err += d));
-    proc.on('error', (e: NodeJS.ErrnoException) => {
-      finish(() => reject(new Error(e.code === 'ENOENT' ? `${tool} not found (install libvoikko)` : `${tool} failed to start: ${e.message}`)));
-    });
-    proc.on('close', (code) => {
-      finish(() => {
-        // Exit 0 is not proof of success: a missing UTF-8 locale prints `E:` and exits 0.
-        const errLines = err.split('\n').filter((l) => l.startsWith('E:'));
-        if (code !== 0) reject(new Error(`${tool} exited with code ${code}${err.trim() ? `: ${err.trim()}` : ''}`));
-        else if (errLines.length > 0) reject(new Error(`${tool} reported an error: ${errLines.join(' ')}`));
-        else resolve(out);
-      });
-    });
-  });
+  }
 }
 
 type StatusKey = string;
@@ -206,7 +170,7 @@ function sendable(word: string): boolean {
 
 /** Can voikkospell take this word? (The wrapper answers `unknown` without asking when it cannot.) */
 export function canSendToVoikko(word: string): boolean {
-  return sendable(word.normalize('NFC'));
+  return sendable(nfc(word));
 }
 
 /** Split stdout into lines, dropping the final empty piece after the last newline. */
@@ -266,12 +230,12 @@ export async function voikkoWords(
   const toSend: string[] = [];
   const seen = new Set<string>();
   for (const word of new Set(words)) {
-    const nfc = word.normalize('NFC');
-    if (!sendable(nfc)) {
+    const composed = nfc(word);
+    if (!sendable(composed)) {
       result.set(word, { word, correct: false, suggestions: [], analyses: [] });
-    } else if (!seen.has(nfc)) {
-      seen.add(nfc);
-      toSend.push(nfc);
+    } else if (!seen.has(composed)) {
+      seen.add(composed);
+      toSend.push(composed);
     }
   }
   if (toSend.length > 0) {
@@ -281,7 +245,7 @@ export async function voikkoWords(
     const blocks = parseSpell(out, sent);
     const byWord = new Map(toSend.map((w, i) => [w, blocks[i]]));
     for (const word of new Set(words)) {
-      const b = byWord.get(word.normalize('NFC'));
+      const b = byWord.get(nfc(word));
       if (!b) continue;
       const analyses = [...b.analyses.entries()].map(([, a]) => a).sort(compareAnalyses);
       result.set(word, { word, correct: b.correct, suggestions: b.suggestions, analyses });
@@ -296,12 +260,12 @@ export async function voikkoHyphenate(words: string[], opts: { timeoutMs?: numbe
   const toSend: string[] = [];
   const seen = new Set<string>();
   for (const word of new Set(words)) {
-    const nfc = word.normalize('NFC');
-    if (!sendable(nfc) || nfc.includes('.')) {
+    const composed = nfc(word);
+    if (!sendable(composed) || composed.includes('.')) {
       result.set(word, [word]);
-    } else if (!seen.has(nfc)) {
-      seen.add(nfc);
-      toSend.push(nfc);
+    } else if (!seen.has(composed)) {
+      seen.add(composed);
+      toSend.push(composed);
     }
   }
   if (toSend.length > 0) {
@@ -314,7 +278,7 @@ export async function voikkoHyphenate(words: string[], opts: { timeoutMs?: numbe
     });
     const byWord = new Map(toSend.map((w, i) => [w, lines[i].split('.')]));
     for (const word of new Set(words)) {
-      const parts = byWord.get(word.normalize('NFC'));
+      const parts = byWord.get(nfc(word));
       if (parts) result.set(word, parts);
     }
   }
@@ -337,17 +301,16 @@ const FINDING = /^(\d+) \[code=(\d+), level=\d+, descr="[^"]*", stpos=(\d+), len
 // Measured with libvoikko 4.3.3 (system library, again on 2026-12-07):
 // - voikkogc checks only the first 200 sentences of a paragraph; nothing after them is checked, and
 //   it reports code 9 (terminating punctuation missing) at the cut.
-// - A paragraph with a sentence of more than 250 words gets no findings at all (250 words: checked;
-//   251: nothing).
+// - A paragraph with a sentence of about 500 tokens gets no findings at all.
 // - voikkogc reads at most 99,999 characters per line and turns the rest into an extra paragraph, which
 //   the parser rejects.
-// So a chunk ends after 100 sentence ends (every run of `.!?…`, with or without whitespace after it),
-// after 150 words without one, or before it would pass 50,000 characters; a piece without whitespace
-// and a run of whitespace are cut at 8,000 characters.
-// Known limit: a problem that spans a cut made inside a stretch of 150 words without a sentence end
-// (for example a duplicated word on both sides of the cut) is not found.
-const CHUNK_SENTENCES = 100;
-const CHUNK_WORDS = 150;
+// So a chunk ends after 100 end marks, at a sentence end after 200 tokens, at 400 tokens, or before it would pass
+// 50,000 characters; a piece without whitespace and a run of whitespace are cut at 8,000 characters.
+// Known limit: a problem that spans a cut made inside a sentence (for example a duplicated word on both sides of
+// the cut) is not found.
+const CHUNK_MARKS = 100;
+const CHUNK_TOKENS = 200; // from here on a chunk ends at the next sentence end
+const MAX_TOKENS = 400; // hard limit
 const CHUNK_CHARS = 50_000;
 const PIECE_CHARS = 8_000;
 
@@ -355,40 +318,31 @@ const PIECE_CHARS = 8_000;
 function chunkParagraph(p: string): string[] {
   const chunks: string[] = [];
   let cur = '';
-  let sentences = 0;
-  let words = 0;
-  for (const m of p.matchAll(/[^\s.!?…]+|[.!?…]+|\s+/g)) {
-    const atom = m[0];
-    const blank = /^\s/.test(atom);
-    // A full chunk closes before the next word or punctuation run, so it keeps its trailing whitespace.
-    if (!blank && (sentences >= CHUNK_SENTENCES || words >= CHUNK_WORDS)) {
-      chunks.push(cur);
-      cur = '';
-      sentences = 0;
-      words = 0;
-    }
-    if (!blank) {
-      if (/^[.!?…]/.test(atom)) {
-        sentences++;
-        words = 0;
-      } else words++;
-    }
+  let marks = 0;
+  let tokens = 0;
+  const close = () => {
+    if (cur) chunks.push(cur);
+    cur = '';
+    marks = 0;
+    tokens = 0;
+  };
+  // voikkogc counts words, signs and runs of whitespace, and a letter outside the Latin alphabet, a superscript, or a
+  // combining mark each on its own, and also U+00C0 and U+FEFF; "…", "esim." and "3." do not end its sentence.
+  for (const { 0: atom } of p.matchAll(/[A-Za-z0-9\u00C1-\u00D6\u00D8-\u00F6\u00F8-\u024F]+|[^\S\uFEFF]+|[^]/gu)) {
+    const ended = tokens >= CHUNK_TOKENS && /^\p{Lu}/u.test(atom) && /[.!?]["'»”’)\]]*\s+$/.test(cur.slice(-20));
+    if (!/^[^\S\uFEFF]/.test(atom) && (ended || marks >= CHUNK_MARKS || tokens >= MAX_TOKENS)) close();
+    if (/^[.!?…]/.test(atom)) marks++;
+    tokens++;
     for (let i = 0; i < atom.length; ) {
       let end = Math.min(i + PIECE_CHARS, atom.length);
       // Do not cut a surrogate pair in half.
       if (end < atom.length && /[\ud800-\udbff]/.test(atom[end - 1])) end--;
-      const piece = atom.slice(i, end);
-      if (cur && cur.length + piece.length > CHUNK_CHARS) {
-        chunks.push(cur);
-        cur = '';
-        sentences = 0;
-        words = 0;
-      }
-      cur += piece;
+      if (cur.length + end - i > CHUNK_CHARS) close();
+      cur += atom.slice(i, end);
       i = end;
     }
   }
-  if (cur) chunks.push(cur);
+  close();
   return chunks;
 }
 
@@ -438,6 +392,9 @@ export async function voikkoGrammar(paragraphs: string[], opts: { timeoutMs?: nu
     found[n - 1].push({ code: Number(m[2]), start, end, suggestions, message: m[6] });
   }
   if (done.size !== sentText.length) throw new Error(`voikkogc finished ${done.size} of ${sentText.length} paragraphs`);
-  sentIndex.forEach((orig, k) => (results[orig] = [...(results[orig] ?? []), ...found[k]]));
+  sentIndex.forEach((orig, k) => {
+    const list = (results[orig] ??= []);
+    for (const f of found[k]) list.push(f);
+  });
   return results;
 }

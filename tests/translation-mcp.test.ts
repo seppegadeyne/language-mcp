@@ -76,7 +76,7 @@ describe('check_french_translation through the real MCP server', { timeout: 3000
     const r = await call({ source_text: SOURCE, text: translation, glossary_path: glossaryFile });
     const at = translation.indexOf('toit-terrasse');
     assert.match(r.text, new RegExp(`- \\[tr-term-avoid\\] block 1 \\(position ${at}, end ${at + 13}; high confidence, glossary line 5\\)`));
-    assert.match(r.text, /"toit-terrasse" is listed as a wording to avoid\. Note: use toiture plate/);
+    assert.match(r.text, /"toit-terrasse" is listed as a wording to avoid\. Note: "use toiture plate"/);
   });
 
   it('runs without a glossary and says the glossary checks were skipped', async () => {
@@ -131,7 +131,7 @@ describe('check_french_translation through the real MCP server', { timeout: 3000
     const bad = file('bad.tsv', 'source\ttarget\nplaatsbezoek\tvisite sur place\nPlaatsbezoek\tvisite\n');
     const r = await call({ source_text: SOURCE, text: REJECTED, glossary_path: bad });
     assert.ok(r.isError);
-    assert.match(r.text, /^Glossary error: glossary line 3: source variant "Plaatsbezoek" is already on line 2; merge the rows/);
+    assert.match(r.text, /^Glossary error: glossary line 3: a source variant is already on line 2; merge the rows/);
   });
 
   it('advertises its parameters, all optional, without a range', async () => {

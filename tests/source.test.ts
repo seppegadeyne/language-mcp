@@ -237,6 +237,60 @@ describe('path input through the real MCP server', { timeout: 30000 }, () => {
     }
   });
 
+  it('names the start of the next range in code points of the file', async () => {
+    const head = `${'😀 '.repeat(200)}${'table '.repeat(MAX_SPELL_WORDS)}`;
+    const file = path.join(dir, 'next.txt');
+    writeFileSync(file, `inleiding ${head}tafleq ${'table '.repeat(100)}`);
+    for (const name of ['check_dutch_text', 'check_us_english_text', 'check_french_text']) {
+      const r = await call(name, { path: file, start: 10 }); // the range starts after "inleiding "
+      const start = Number(/^INCOMPLETE: .* The next range is start=(\d+)\.$/m.exec(r.text)?.[1]);
+      assert.equal(start, 10 + [...head].length, name);
+      const next = await call(name, { path: file, start });
+      assert.ok(!next.isError, name);
+      assert.match(next.text, /tafleq/, name);
+    }
+  });
+
+  it('marks a range that starts inside a code block as incomplete', async () => {
+    const block = '```\ntable table\n```\n\n';
+    const file = path.join(dir, 'block.md');
+    writeFileSync(file, `table\n\n${block}tafleq\n\n${block}table\n`);
+    for (const name of ['check_dutch_text', 'check_us_english_text', 'check_french_text', 'check_dutch_b1_text']) {
+      const r = await call(name, { path: file, start: 14 });
+      assert.ok(r.isError, name);
+      assert.match(r.text, /^INCOMPLETE: the range starts inside a code block.* Use start=27 \(after the block\), or start=7 /m, name);
+      assert.ok(!(await call(name, { path: file, start: 27 })).isError, name);
+      const whole = await call(name, { path: file, start: 7 });
+      assert.ok(!whole.isError, name);
+      if (name !== 'check_dutch_b1_text') assert.match(whole.text, /tafleq/, name);
+    }
+  });
+
+  it('names the position after a ~~~ block, also for a start inside its opening mark', async () => {
+    const head = 'Een huis.\n\n~~~\nEen tuin.\n~~~\n';
+    const file = path.join(dir, 'tildes.md');
+    writeFileSync(file, `${head}\nEen fuotwoordx.\n`);
+    for (const start of [12, 18]) {
+      const r = await call('check_dutch_text', { path: file, start });
+      assert.ok(r.isError);
+      assert.match(r.text, new RegExp(`Use start=${head.length} \\(after the block\\), or start=11 `));
+    }
+    const next = await call('check_dutch_text', { path: file, start: head.length });
+    assert.ok(!next.isError);
+    assert.match(next.text, /fuotwoordx/);
+  });
+
+  it('accepts a start after an opening mark that is never closed', async () => {
+    const file = path.join(dir, 'open.md');
+    for (const mark of ['~~~', '```', '> ~~~']) {
+      const head = `Een huis.\n\n${mark}\nEen tuin.\n\n`;
+      writeFileSync(file, `${head}Een fuotwoordx.\n`);
+      const r = await call('check_dutch_text', { path: file, start: head.length });
+      assert.ok(!r.isError, `${mark}: ${r.text}`);
+      assert.match(r.text, /fuotwoordx/, mark);
+    }
+  });
+
   it('advertises path, range and expected_sha256 and keeps text optional', async () => {
     const tools = await client.listTools();
     for (const name of ['check_dutch_text', 'check_dutch_b1_text', 'check_us_english_text', 'check_us_english_b1_text']) {

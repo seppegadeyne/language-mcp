@@ -8,7 +8,7 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { utf8SpawnEnv } from './hunspell.js';
+import { capture, stderrNote, utf8SpawnEnv } from './hunspell.js';
 import { protectText } from './dutch-spelling.js';
 import type { FrenchSpellingIssue } from './french-spelling.js';
 
@@ -55,6 +55,25 @@ export function grammalecteStatus(): { available: boolean; dir?: string; version
   return { available: true, dir, version: path.basename(dir) };
 }
 
+// Grammalecte 2.3.0 checks a sentence only below 3,000 characters and says nothing about a longer one. It looks for
+// the sentence ends after it has blanked parts of the line ("M.", URLs), so only the length of the line is a safe test.
+const MAX_LINE = 2900;
+
+/** Offsets where a line must be cut so that Grammalecte checks all of it; none for a line up to MAX_LINE. */
+function cuts(line: string): number[] {
+  const at: number[] = [];
+  let from = 0;
+  while (line.length - from > MAX_LINE) {
+    const part = line.slice(from, from + MAX_LINE);
+    const last = (re: RegExp) => { let n = 0; for (const m of part.matchAll(re)) n = m.index + m[0].length; return n; };
+    // At a sentence end (not after an initial: "M. Martin"), else after a comma, else at a space.
+    let size = last(/(?<!\b[A-Z])[.?!…][»”"’)]?(?=[\s<])/g) || last(/,\s/g) || last(/\s/g) || MAX_LINE;
+    if (/[\ud800-\udbff]/.test(line[from + size - 1])) size--;
+    at.push(from += size);
+  }
+  return at;
+}
+
 interface GError {
   nStart: number;
   nEnd: number;
@@ -64,27 +83,11 @@ interface GError {
   aSuggestions?: string[];
 }
 
-function run(cmd: string[], timeoutMs: number): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const proc = spawn(cmd[0], cmd.slice(1), { stdio: ['ignore', 'pipe', 'pipe'], env: utf8SpawnEnv() });
-    let out = '';
-    let err = '';
-    const timer = setTimeout(() => {
-      proc.kill('SIGKILL');
-      reject(new Error(`Grammalecte timed out after ${timeoutMs} ms`));
-    }, timeoutMs);
-    proc.stdout.on('data', (d) => (out += d));
-    proc.stderr.on('data', (d) => (err += d));
-    proc.on('error', (e) => {
-      clearTimeout(timer);
-      reject(e);
-    });
-    proc.on('close', (code) => {
-      clearTimeout(timer);
-      if (code === 0) resolve(out);
-      else reject(new Error(`Grammalecte exited with code ${code}: ${err.trim().slice(0, 300)}`));
-    });
-  });
+async function run(cmd: string[], timeoutMs: number): Promise<string> {
+  const proc = spawn(cmd[0], cmd.slice(1), { stdio: ['ignore', 'pipe', 'pipe'], env: utf8SpawnEnv() });
+  const { code, out, err } = await capture(proc, 'Grammalecte', timeoutMs);
+  if (code !== 0) throw new Error(`Grammalecte exited with code ${code}${stderrNote(err)}`);
+  return out;
 }
 
 export async function findFrenchGrammarIssues(
@@ -97,7 +100,21 @@ export async function findFrenchGrammarIssues(
   try {
     tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'language-mcp-gram-'));
     const file = path.join(tmp, 'input.txt');
-    fs.writeFileSync(file, text, 'utf8');
+    const lines: { start: number; text: string; skip: boolean }[] = [];
+    const addLine = (start: number, line: string) => {
+      let from = 0;
+      for (const to of [...cuts(line), line.length]) {
+        lines.push({ start: start + from, text: line.slice(from, to), skip: /^(?:#|\|)/.test(line) });
+        from = to;
+      }
+    };
+    let pos = 0;
+    for (const m of text.matchAll(/\r\n|\n|\r/g)) {
+      addLine(pos, text.slice(pos, m.index));
+      pos = m.index + m[0].length;
+    }
+    addLine(pos, text.slice(pos));
+    fs.writeFileSync(file, lines.map((l) => l.text).join('\n'), { encoding: 'utf8', mode: 0o600 });
     // LANGUAGE_MCP_GRAMMALECTE_PYTHON replaces the interpreter (tests use Node with a fake CLI).
     const python = process.env.LANGUAGE_MCP_GRAMMALECTE_PYTHON;
     const prefix = testCommand ?? (python ? [python, path.join(st.dir as string, CLI)] : ['python3', '-E', '-s', path.join(st.dir as string, CLI)]);
@@ -106,33 +123,27 @@ export async function findFrenchGrammarIssues(
     if (!Array.isArray(json.data)) throw new Error('unexpected Grammalecte JSON (no data array)');
     const version = json.grammalecte ?? st.version ?? 'unknown';
 
-    const lines: { start: number; text: string }[] = [];
-    const lineRe = /\r\n|\n|\r/g;
-    let pos = 0;
-    for (const m of text.matchAll(lineRe)) {
-      lines.push({ start: pos, text: text.slice(pos, m.index) });
-      pos = m.index + m[0].length;
-    }
-    lines.push({ start: pos, text: text.slice(pos) });
     const masked = protectText(text, options.protectedTerms ?? []);
     // Code-point offset in a line -> UTF-16 offset in the original text.
-    const utf16 = (line: { start: number; text: string }, cp: number): number => {
-      let u = 0;
+    const offsetTable = (line: string): Uint32Array => {
+      const table = new Uint32Array(line.length + 1);
       let n = 0;
-      for (const ch of line.text) {
-        if (n++ === cp) break;
-        u += ch.length;
-      }
-      return line.start + u;
+      let u = 0;
+      for (const ch of line) { table[n++] = u; u += ch.length; }
+      table.fill(u, n); // offsets past the end give the end of the line
+      return table;
     };
 
     const found: FrenchSpellingIssue[] = [];
     for (const para of json.data) {
       const line = lines[para.iParagraph - 1];
-      if (!line || /^(?:#|\|)/.test(line.text)) continue;
-      for (const e of para.lGrammarErrors ?? []) {
-        const index = utf16(line, e.nStart);
-        const end = utf16(line, e.nEnd);
+      if (!line || line.skip) continue;
+      if (!para.lGrammarErrors?.length) continue;
+      const table = offsetTable(line.text);
+      const utf16 = (cp: number): number => line.start + table[Math.min(cp, table.length - 1)];
+      for (const e of para.lGrammarErrors) {
+        const index = utf16(e.nStart);
+        const end = utf16(e.nEnd);
         // Only the enabled grammar families; Grammalecte also emits other types (notype).
         if (!ON.includes(e.sType) || end <= index || masked.slice(index, end).includes('\0')) continue;
         const distant = /_[23]m__|dès/.test(e.sRuleId);

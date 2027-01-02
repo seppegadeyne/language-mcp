@@ -20,6 +20,7 @@
  * A word without analyses is unknown and never gives a finding.
  */
 
+import { nfc } from './nfc.js';
 import type { Sentence } from './prose.js';
 import { NAME_CLASSES, type VoikkoWord } from './voikko.js';
 
@@ -119,7 +120,7 @@ export function findLongCompoundsFi(
       // Smallest count over the non-name readings (all readings when every one is a name): a word is
       // a long compound only when every reading says so.
       const real = a.filter((x) => !NAME_CLASSES.has(x.CLASS ?? ''));
-      const parts = Math.min(...(real.length > 0 ? real : a).map((x) => structureParts(x.STRUCTURE ?? '')));
+      const parts = (real.length > 0 ? real : a).reduce((min, x) => Math.min(min, structureParts(x.STRUCTURE ?? '')), Infinity);
       if (parts < minParts) continue;
       hits.push({ index: s.start + w.start, end: s.start + w.end, word: w.raw, parts, sentenceText: s.text });
     }
@@ -148,7 +149,7 @@ export function writtenFormsWithoutAnalysis(sentences: Sentence[], analyses: Map
   for (const s of sentences) {
     for (const w of s.words) {
       if (out.has(w.clean) || analysesOf(w.clean, analyses).length > 0) continue;
-      const written = w.raw.normalize('NFC').replace(/\u00AD/g, '');
+      const written = nfc(w.raw).replace(/\u00AD/g, '');
       if (written !== w.clean) out.set(w.clean, written);
     }
   }

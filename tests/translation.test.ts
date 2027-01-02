@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { parseGlossary, splitBlocks, checkTranslation, GlossaryError } from '../src/translation.js';
+import { inTime } from './helpers/child';
 
 describe('parseGlossary', () => {
   it('parses variants split by |, trimmed and empties dropped', () => {
@@ -152,6 +153,14 @@ describe('checkTranslation: plural tolerance', () => {
     assert.equal(hits.length, 1);
     assert.match(hits[0].explanation, /The source has "plaatsbezoek/);
   });
+
+  it('matches an ending after a word that closes with a sign', () => {
+    const row = { line: 1, source: [], target: [], avoid: ['employé(e) qualifié(e)'], note: '' };
+    const n = (text: string, entry: object) => checkTranslation('Goed.', text, [{ ...row, ...entry }]).findings.length;
+    assert.equal(n('Nos employé(e)s qualifié(e)s.', {}), 1);
+    assert.equal(n('Nos employé(e) s qualifié(e).', {}), 0);
+    assert.equal(n('Nos client(e)s fidèles.', { source: ['goed'], target: ['client(e) fidèle'], avoid: [] }), 0);
+  });
 });
 
 describe('checkTranslation: word edges', () => {
@@ -218,7 +227,7 @@ describe('checkTranslation: avoid', () => {
     const report = checkTranslation('Wettelijke regels.', target, glossary);
     const hits = report.findings.filter((f) => f.ruleId === 'tr-term-avoid');
     assert.equal(hits.length, 1);
-    assert.match(hits[0].explanation, /Note: Use the standard\.$/);
+    assert.match(hits[0].explanation, /Note: "Use the standard\."$/);
     assert.doesNotMatch(hits[0].explanation, /use:/);
   });
 
@@ -369,7 +378,7 @@ describe('checkTranslation: review cases', () => {
   });
 
   it('rejects a source variant that is on two rows, naming both lines', () => {
-    assert.throws(() => parseGlossary('opstand\tacrotère\n# comment\nOpstand\tcostière'), /glossary line 3: source variant "Opstand" is already on line 1/);
+    assert.throws(() => parseGlossary('opstand\tacrotère\n# comment\nOpstand\tcostière'), /glossary line 3: a source variant is already on line 1/);
   });
 
   it('matches a variant that ends with "!" exactly, without the ending tolerance', () => {
@@ -382,14 +391,14 @@ describe('checkTranslation: review cases', () => {
     const hits = checkTranslation('In de hal.', 'Dans la halle.', exact).findings;
     assert.equal(hits.length, 1);
     assert.match(hits[0].explanation, /The source has "hal", .* renderings: "hall", "halls"\./);
-    assert.throws(() => parseGlossary('hal!\thall\nHal\thalle'), /source variant "Hal" is already on line 1/);
+    assert.throws(() => parseGlossary('hal!\thall\nHal\thalle'), /a source variant is already on line 1/);
     assert.throws(() => parseGlossary('a!\thall'), /shorter than 2 characters/);
   });
 
   it('rejects a variant that is both a target and an avoid form, on one row or on two', () => {
-    assert.throws(() => parseGlossary('dakrand\trive de toiture\tRive de  toiture'), /glossary line 1: "rive de toiture" is both a target and an avoid variant$/);
-    assert.throws(() => parseGlossary('dakrand\trive\n\t\trive!'), /glossary line 2: "rive" is both a target and an avoid variant \(see line 1\)/);
-    assert.throws(() => parseGlossary('\t\trive\ndakrand\trive'), /glossary line 2: "rive" is both a target and an avoid variant \(see line 1\)/);
+    assert.throws(() => parseGlossary('dakrand\trive de toiture\tRive de  toiture'), /glossary line 1: the same form is both a target and an avoid variant; hyphens never count/);
+    assert.throws(() => parseGlossary('dakrand\trive\n\t\trive!'), /glossary line 2: the same form is both a target and an avoid variant \(see line 1\); hyphens never count/);
+    assert.throws(() => parseGlossary('\t\trive\ndakrand\trive'), /glossary line 2: the same form is both a target and an avoid variant \(see line 1\); hyphens never count/);
   });
 
   it('reports an avoid form that is longer than an accepted rendering inside it', () => {
@@ -471,5 +480,61 @@ describe('checkTranslation: speed', () => {
     const elapsed = performance.now() - start;
     assert.ok(report.aligned, 'should be aligned in the speed case');
     assert.ok(elapsed < 5000, `took ${elapsed}ms`);
+  });
+});
+
+describe('glossary input that could never match', () => {
+  const found = (glossary: string, nl: string, fr: string) => checkTranslation(nl, fr, parseGlossary(glossary)).findings;
+
+  it('takes a lone CR as a line end, in the glossary and in the texts', () => {
+    const glossary = parseGlossary('source\ttarget\tavoid\r# comment\rplat dak\ttoit plat\ttoiture plate\r');
+    assert.deepEqual(glossary.map((e) => [e.line, e.source]), [[3, ['plat dak']]]);
+    assert.deepEqual(splitBlocks('Een.\r\rTwee\rdrie.').map((b) => [b.text, b.start, b.end]), [['Een.', 0, 4], ['Twee\rdrie.', 6, 16]]);
+    const r = checkTranslation('Een plat\rdak.\r\rNog een plat\r\rdak.', 'Un toit\rplat.\r\rUn autre\r\rtoit.', glossary);
+    assert.deepEqual([r.sourceBlocks, r.targetBlocks, r.termOccurrences, r.findings.length], [3, 3, 1, 0]);
+  });
+
+  it('refuses a glossary without rows and a variant of hyphens only', () => {
+    for (const empty of ['', 'source\ttarget', '# comment\n\n']) assert.throws(() => parseGlossary(empty), /^Error: the glossary has no rows; nothing was checked$/);
+    assert.throws(() => parseGlossary('dak\ttoit\n\t\t--\tno hyphens'), /glossary line 2: a variant has only hyphens$/);
+  });
+
+  it('refuses an avoid form that an accepted rendering always covers', () => {
+    for (const [target, avoid] of [['toit plat', 'toit-plat'], ['toit plat', 'toits plats'], ["point d'ancrage", 'point d’ancrage'], ['isolé', 'isolée'], ['µm', 'μm']]) {
+      assert.throws(() => parseGlossary(`bron\t${target}\t${avoid}`), /^Error: glossary line 1: the same form is both a target and an avoid variant; hyphens never count/, avoid);
+      assert.throws(() => parseGlossary(`\t\t${avoid}\nbron\t${target}`), /^Error: glossary line 2: .* \(see line 1\); hyphens/, avoid);
+    }
+    // These can still be reported, so they stay.
+    for (const [target, avoid] of [['toits plats', 'toit plat'], ['visite sur place', 'visite'], ['rive', 'rive de toit'], ['hall!', 'halle'], ['toiture-terrasse', 'terrasse']]) {
+      assert.equal(parseGlossary(`bron\t${target}\t${avoid}`).length, 1);
+    }
+    assert.throws(() => parseGlossary('plat dak\ttoit plat\nplat-dak\ttoiture'), /glossary line 2: a source variant is already on line 1/);
+  });
+
+  it('matches letters whatever way they are encoded', () => {
+    const avoid = (form: string, text: string) => found(`\t\t${form}`, 'Bron.', text).filter((f) => f.ruleId === 'tr-term-avoid').map((f) => text.slice(f.index, f.end));
+    assert.deepEqual(avoid('İstanbul', 'À İstanbul.'), ['İstanbul']);
+    assert.deepEqual(avoid('10 µm', 'Une couche de 10 \u03bcm.'), ['10 \u03bcm']);
+    const nfd = 'L’été, la sécurité et l’étanchéité du toit.'.normalize('NFD');
+    assert.deepEqual(avoid('étanchéité', nfd), ['étanchéité'.normalize('NFD')]);
+    assert.deepEqual(avoid('étanchéité'.normalize('NFD'), 'L’étanchéité.'), ['étanchéité']);
+    assert.deepEqual(avoid('toit', nfd), ['toit']);
+    const r = found('dak\ttoit', 'Een dak.\n\nEen dak.', `${nfd}\n\nRien.`);
+    assert.deepEqual(r.map((f) => [f.block, f.index, f.end]), [[2, nfd.length + 2, nfd.length + 7]]);
+  });
+
+  it('takes an underscore and a quote around a term as an edge, but not inside a word', () => {
+    const hits = (text: string) => found('\t\tterrasse', 'Bron.', text).length;
+    assert.deepEqual(['Une _terrasse_ ici.', '__terrasse__', 'toit_terrasse', 'terrasse_nord', 'toit-terrasse'].map(hits), [1, 1, 0, 0, 0]);
+    const asked = (text: string) => checkTranslation(text, 'Rien.', parseGlossary('dakrand\trive')).termOccurrences;
+    assert.deepEqual(['De ‘dakrand’ hier.', "De 'dakrand' hier.", '_dakrand_', "dakrand's", 'dak’dakrand', 'dakrand’je', 'dakrand_x'].map(asked), [1, 1, 1, 1, 0, 0, 0]);
+  });
+
+  it('counts the steps of all blocks together', async () => {
+    const message = await inTime(['translation.ts'], `
+      const nested = Array.from({ length: 50 }, (_, i) => Array(i + 2).fill('a').join(' ') + '\\tbb').join('\\n');
+      const block = 'a '.repeat(5000);
+      try { m.checkTranslation(Array(50).fill(block).join('\\n\\n'), Array(50).fill('b').join('\\n\\n'), m.parseGlossary(nested)); return 'no error'; } catch (e) { return e.message; }`, 8000);
+    assert.match(message, /too many overlapping places/);
   });
 });

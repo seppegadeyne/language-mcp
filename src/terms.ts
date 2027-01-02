@@ -71,7 +71,7 @@ export function scanTerms(text: string, terms: string[], spaces: string, onHit: 
       const space = spaces.includes(text[end]);
       node = node.next.get(space ? ' ' : text[end]);
       end++;
-      if (space && node) while (end < text.length && spaces.includes(text[end])) end++;
+      if (space && node) while (end < text.length && spaces.includes(text[end])) { end++; steps++; }
     }
   }
 }

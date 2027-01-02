@@ -73,7 +73,7 @@ export function findPerFi(sentences: Sentence[]): B1HitFi[] {
   for (const s of sentences) {
     s.words.forEach((w, i) => {
       const next = s.words[i + 1];
-      if (w.raw !== 'per' || !next || PER_LATIN.has(next.clean.toLowerCase()) || !AMOUNT_BEFORE.test(s.text.slice(0, w.start))) return;
+      if (w.raw !== 'per' || !next || PER_LATIN.has(next.clean.toLowerCase()) || !AMOUNT_BEFORE.test(s.text.slice(Math.max(0, w.start - 40), w.start))) return;
       hits.push({ ...PER_RULE, index: s.start + w.start, end: s.start + next.end, matched: s.text.slice(w.start, next.end) });
     });
   }

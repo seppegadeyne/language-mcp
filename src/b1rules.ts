@@ -126,7 +126,7 @@ const IDIOM_RULES: B1Rule[] = [
 // ---------------------------------------------------------------------------
 // Nominalization suffixes (density diagnostic, not per-word verdicts).
 // ---------------------------------------------------------------------------
-const NOMINALIZATION_RE = /\b[A-Za-z\u00C0-\u024F-]*(?:tie|ing|heid|iteit|nis|schap|isme)\b/gi;
+const NOMINALIZATION_RE = /(\b[A-Za-z\u00C0-\u024F-]*(?:tie|ing|heid|iteit|nis|schap|isme)\b)|\b[A-Za-z\u00C0-\u024F-]+/gi;
 
 // Words ending in these suffixes that are ordinary, not style problems.
 const NOMINALIZATION_ALLOW = new Set([
@@ -205,6 +205,7 @@ export function findNominalizations(text: string, wordCount: number): Nominaliza
   let m: RegExpExecArray | null;
   let total = 0;
   while ((m = re.exec(text)) !== null) {
+    if (m[1] === undefined) continue;
     const word = m[0].toLowerCase();
     if (NOMINALIZATION_ALLOW.has(word)) continue;
     if (word.length < 6) continue;

@@ -338,6 +338,16 @@ test('voikkoGrammar finds a duplicate at the end of a 400-word sentence without 
   assert.equal(dup[0].start, text.length - 'olen olen'.length);
 });
 
+test('voikkoGrammar finds an error before and after a long sentence of signs, dates, or foreign letters', async () => {
+  const bad = 'Talossa asuu kissa kissa.';
+  for (const [unit, n] of [['(talo), ', 100], ['talo/koira/', 300], ['?!', 150], ['(a),(b)… ', 99], ['3. toukokuuta konsertti talossa, ', 70], ['漢字', 300], ['\u00b2', 600], ['\u0301', 600], ['\u00c0', 600], ['\ufeff', 600]] as const) {
+    const text = `${bad} Listassa on ${unit.repeat(n)}loppu. ${bad}`;
+    const [r] = await voikkoGrammar([text]);
+    const at = (r ?? []).filter((f) => f.code === 8).map((f) => f.start);
+    assert.deepEqual(at, [text.indexOf('kissa kissa'), text.lastIndexOf('kissa kissa')], unit);
+  }
+});
+
 test('the fake voikkogc splits a line over 99,999 characters into extra paragraphs, like the real tool', () => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'voikko-longline-'));
   try {

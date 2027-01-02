@@ -171,9 +171,10 @@ another word (`huwelijkstaart`).
 
 Limits: words over 40 characters and words past 20,000 candidate forms in one
 request go to `other`. When hunspell hits its time limit, the report says
-`Not sorted` and lists every word in `other`. Above 3,000 distinct unknown words nothing is judged and
+`Not sorted` and puts every word in `other`. A report lists at most 300 unknown
+words, likely errors first, and counts the rest. Above 3,000 distinct unknown words nothing is judged and
 all of them are in `other`. Suggestions exist for the first 200 unknown words
-only; the other signals still apply.
+only, and for as many as fit in 5 s; the other signals still apply.
 
 ## Protected text and proper names
 

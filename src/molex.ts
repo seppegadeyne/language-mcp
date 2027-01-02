@@ -1,6 +1,7 @@
 import { request as httpRequest } from 'node:http';
 import { request as httpsRequest } from 'node:https';
 import { DOMParser } from '@xmldom/xmldom';
+import { shown } from './source.js';
 
 /**
  * Client for woordenlijst.org's internal MolexServe XML service.
@@ -22,6 +23,9 @@ export interface WordDetails {
 
 const BASE = 'https://woordenlijst.org/MolexServe';
 const DB = 'gig_pro_wrdlst';
+const MAX_ANSWER_CHARS = 256 * 1024;
+const MAX_DEPTH = 50; // a real answer nests a few levels
+const MAX_CACHED_WORDS = 1000;
 
 export class MolexClient {
   private cache = new Map<string, { ts: number; data: unknown }>();
@@ -45,12 +49,16 @@ export class MolexClient {
     return run as Promise<T>;
   }
 
-  async findWordform(word: string): Promise<WordDetails | null> {
+  async findWordform(rawWord: string): Promise<WordDetails | null> {
+    const word = rawWord.trim();
+    // Lower case is enough: the site gives the same lemmas for Turk and turk (checked 2027-01-02).
     const key = `wf:${word.toLowerCase()}`;
     const hit = this.cache.get(key);
     if (hit && Date.now() - hit.ts < 24 * 3600_000) return hit.data as WordDetails | null;
     const data = await this.schedule(() => this.#fetchWordform(word));
+    this.cache.delete(key); // a renewed entry becomes the newest
     this.cache.set(key, { ts: Date.now(), data });
+    if (this.cache.size > MAX_CACHED_WORDS) this.cache.delete(this.cache.keys().next().value!);
     return data;
   }
 
@@ -74,16 +82,20 @@ function httpGet(url: string, timeoutMs: number): Promise<string> {
     
     const req = (url.startsWith('https') ? httpsRequest : httpRequest)(
       url,
-      { method: 'GET', timeout: timeoutMs },
+      { method: 'GET', timeout: timeoutMs, signal: AbortSignal.timeout(timeoutMs) },
       (res: import('node:http').IncomingMessage) => {
-        if (res.statusCode && res.statusCode >= 400) {
-          res.resume();
+        if (res.statusCode !== 200) {
+          req.destroy();
           reject(new Error(`MolexServe HTTP ${res.statusCode}`));
           return;
         }
         let body = '';
         res.setEncoding('utf8');
-        res.on('data', (d: string) => (body += d));
+        res.on('error', reject); // a cut connection: without this listener Node reports nothing
+        res.on('data', (d: string) => {
+          body += d;
+          if (body.length > MAX_ANSWER_CHARS) req.destroy(new Error('MolexServe answer too large'));
+        });
         res.on('end', () => resolve(body));
       }
     );
@@ -98,14 +110,33 @@ function httpGet(url: string, timeoutMs: number): Promise<string> {
 
 function text(parent: XMLElement, tag: string): string {
   const el = parent.getElementsByTagName(tag)[0] as XMLElement | undefined;
-  return el?.textContent?.trim() ?? '';
+  return shown(el?.textContent?.trim() ?? '');
 }
 type XMLElement = { textContent: string | null; getElementsByTagName(t: string): { [i: number]: XMLElement; length: number } };
 
+/** Deep nesting makes the parser and the tag lookups slow long before the size limit. */
+function checkDepth(xml: string): void {
+  // A real answer has neither, and the tags inside would upset the count.
+  if (xml.includes('<!') || xml.lastIndexOf('<?') > xml.indexOf('<')) throw new Error('MolexServe answer has a comment, CDATA, or a second declaration');
+  let depth = 0;
+  for (const [tag] of xml.matchAll(/<[^<>]*>/g)) {
+    if (tag.startsWith('</')) depth = Math.max(0, depth - 1);
+    else if (!tag.endsWith('/>') && !/^<[?!]/.test(tag) && ++depth > MAX_DEPTH) throw new Error('MolexServe answer nests too deep');
+  }
+}
+
 function parseFindWordform(xml: string): WordDetails | null {
-  const doc = new DOMParser().parseFromString(xml, 'text/xml');
+  checkDepth(xml);
+  // Without a handler the parser writes its warnings, with text of the answer, to stderr. A fatal error still throws.
+  const doc = new DOMParser({ onError: () => undefined }).parseFromString(xml, 'text/xml');
   const lemmata = doc.getElementsByTagName('found_lemmata') as unknown as { [i: number]: XMLElement; length: number };
-  if (lemmata.length === 0) return null;
+  if (lemmata.length === 0) {
+    // "Not found" is <root> with <message>OK</message> and no lemma. A web page or an error is no answer, and would
+    // otherwise count as "not found" for a day.
+    const message = doc.getElementsByTagName('message')[0]?.textContent?.trim();
+    if (doc.documentElement?.nodeName !== 'root' || message !== 'OK') throw new Error('MolexServe gave no answer for this word');
+    return null;
+  }
   const node = lemmata[0];
   const paradigmRows: Array<{ label: string; wordform: string; hyphenation: string }> = [];
   const paradigms = node.getElementsByTagName('paradigm');

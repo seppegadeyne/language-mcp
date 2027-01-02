@@ -4,11 +4,13 @@
  *
  * The gzip file is a TSV sorted by lowercase form, so all rows of a form are contiguous.
  * It is gunzipped once per process (lazy singleton); an index maps each form to the offset
- * of its first line. Asset resolution mirrors src/frequency.ts: install-relative path first,
- * then process.cwd(). A missing asset never throws: lookups return [] and
+ * of its first line. Like src/frequency.ts, it reads the asset of the package only.
+ * A missing asset never throws: lookups return [] and
  * `frenchLexiconAvailable()` is false.
  */
+import { nfc } from './nfc.js';
 import { readFileSync } from 'node:fs';
+import { shown } from './source.js';
 import { join } from 'node:path';
 import { gunzipSync } from 'node:zlib';
 
@@ -60,28 +62,19 @@ export function frenchLexiconError(): string | undefined {
 
 function load(): Table | null {
   if (table !== undefined) return table;
-  const candidates = pathOverride
-    ? [pathOverride]
-    : [
-        join(__dirname, '..', 'assets', 'lexicon', 'fr-lexik.tsv.gz'),
-        join(process.cwd(), 'assets', 'lexicon', 'fr-lexik.tsv.gz'),
-      ];
   table = null;
-  for (const file of candidates) {
-    try {
-      const buf = gunzipSync(readFileSync(file));
-      const first = new Map<string, number>();
-      for (let pos = buf.indexOf(10) + 1; pos > 0 && pos < buf.length; ) {
-        const form = buf.toString('utf8', pos, buf.indexOf(9, pos));
-        if (!first.has(form)) first.set(form, pos);
-        pos = buf.indexOf(10, pos) + 1;
-      }
-      table = { buf, first };
-      break;
-    } catch (err) {
-      // Try the next candidate; a missing or corrupt asset degrades the tool, never crashes it.
-      loadError = err instanceof Error ? err.message : String(err);
+  try {
+    const buf = gunzipSync(readFileSync(pathOverride ?? join(__dirname, '..', 'assets', 'lexicon', 'fr-lexik.tsv.gz')));
+    const first = new Map<string, number>();
+    for (let pos = buf.indexOf(10) + 1; pos > 0 && pos < buf.length; ) {
+      const form = buf.toString('utf8', pos, buf.indexOf(9, pos));
+      if (!first.has(form)) first.set(form, pos);
+      pos = buf.indexOf(10, pos) + 1;
     }
+    table = { buf, first };
+  } catch (err) {
+    // A missing or corrupt asset degrades the tool, never crashes it.
+    loadError = err instanceof Error ? err.message : String(err);
   }
   return table;
 }
@@ -132,7 +125,7 @@ function toEntry(c: string[]): FrenchLexEntry {
 
 /** All analyses of a word form (trimmed, lowercased, curly apostrophe normalized); [] when unknown or no asset. */
 export function lookupFrenchWord(word: string): FrenchLexEntry[] {
-  const key = word.trim().normalize('NFC').toLowerCase().replace(/[’ʼ]/g, "'");
+  const key = nfc(word.trim()).toLowerCase().replace(/[’ʼ]/g, "'");
   const t = key ? load() : null;
   const start = t?.first.get(key);
   if (!t || start === undefined) return [];
@@ -203,6 +196,36 @@ export interface WiktionaryFrResult {
   error?: string;
 }
 
+const WIKTIONARY = 'https://fr.wiktionary.org';
+// A Wiktionnaire page is at most 2 MiB of wikitext; the JSON around it adds escapes.
+const MAX_ANSWER_BYTES = 4 * 1024 * 1024;
+const MAX_REDIRECTS = 3;
+
+/** GET that stays on fr.wiktionary.org, also after a redirect. */
+async function getWiktionary(url: string, fetchImpl: typeof fetch, signal: AbortSignal): Promise<Response> {
+  const { version } = JSON.parse(readFileSync(join(__dirname, '..', 'package.json'), 'utf8')) as { version: string };
+  const headers = { 'User-Agent': `language-mcp/${version} (https://github.com/seppegadeyne/language-mcp)` };
+  for (let hop = 0; ; hop++) {
+    const res = await fetchImpl(url, { headers, signal, redirect: 'manual' });
+    if (![301, 302, 303, 307, 308].includes(res.status)) return res;
+    await res.body?.cancel();
+    const next = new URL(res.headers.get('location') ?? '', url);
+    if (hop === MAX_REDIRECTS || next.origin !== WIKTIONARY) throw new Error('redirect refused');
+    url = next.href;
+  }
+}
+
+async function readAnswer(res: Response): Promise<string> {
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  for await (const chunk of res.body ?? []) {
+    size += chunk.length;
+    if (size > MAX_ANSWER_BYTES) throw new Error('answer too large');
+    chunks.push(chunk);
+  }
+  return Buffer.concat(chunks).toString('utf8');
+}
+
 /** Fallback for words missing from the bundled lexicon: parses the French section of fr.wiktionary.org. Never throws. */
 export async function lookupWiktionaryFr(
   word: string,
@@ -210,18 +233,16 @@ export async function lookupWiktionaryFr(
   timeoutMs = 8000,
 ): Promise<WiktionaryFrResult> {
   // Wiktionnaire titles use ’; redirects=1 follows the ' redirect pages.
-  const page = word.trim().normalize('NFC');
-  const url = `https://fr.wiktionary.org/wiki/${encodeURIComponent(page)}`;
+  const page = nfc(word.trim());
+  const url = `${WIKTIONARY}/wiki/${encodeURIComponent(page)}`;
   const api =
-    `https://fr.wiktionary.org/w/api.php?action=parse&page=${encodeURIComponent(page)}` +
+    `${WIKTIONARY}/w/api.php?action=parse&page=${encodeURIComponent(page)}` +
     '&prop=wikitext&format=json&formatversion=2&redirects=1';
   try {
-    const res = await fetchImpl(api, {
-      headers: { 'User-Agent': 'language-mcp/0.12 (https://github.com/seppegadeyne/language-mcp)' },
-      signal: AbortSignal.timeout(timeoutMs),
-    });
-    if (!res.ok) return { found: false, url, error: `HTTP ${res.status}` };
-    const body = (await res.json()) as { parse?: { wikitext?: string }; error?: { code?: string; info?: string } };
+    // One deadline for the redirects and the whole body.
+    const res = await getWiktionary(api, fetchImpl, AbortSignal.timeout(timeoutMs));
+    if (res.status !== 200) return { found: false, url, error: `HTTP ${res.status}` };
+    const body = JSON.parse(await readAnswer(res)) as { parse?: { wikitext?: string }; error?: { code?: string; info?: string } };
     const wikitext = body.parse?.wikitext;
     if (typeof wikitext !== 'string') return { found: false, url, error: body.error?.code ?? 'no wikitext in response' };
     // The French section runs from its langue header to the next language header.
@@ -230,7 +251,7 @@ export async function lookupWiktionaryFr(
     const rest = wikitext.slice(start + 1);
     const nextLang = rest.search(/^==\s*\{\{langue\|/m);
     const section = nextLang < 0 ? rest : rest.slice(0, nextLang);
-    const pos = [...new Set([...section.matchAll(/\{\{S\|([^|}]+)\|fr[|}]/g)].map((m) => m[1]))];
+    const pos = [...new Set([...section.matchAll(/\{\{S\|([^|}]+)\|fr[|}]/g)].map((m) => shown(m[1])))].slice(0, 10);
     if (pos.length === 0) return { found: false, url };
     // Pronunciations in the etymology (e.g. "-in-") precede the first part-of-speech header; skip them.
     const body2 = section.slice(section.search(/\{\{S\|[^|}]+\|fr[|}]/));
@@ -255,10 +276,10 @@ export async function lookupWiktionaryFr(
 export function formatWiktionaryFr(word: string, r: WiktionaryFrResult): string {
   const src = `Source: Wiktionnaire (${r.url}), CC BY-SA 4.0.`;
   if (!r.found) {
-    return `No French Wiktionnaire entry for "${word}"${r.error ? ` (${r.error})` : ''}.`;
+    return `No French Wiktionnaire entry for "${word}"${r.error ? ` (${shown(r.error, 200)})` : ''}.`;
   }
   const lines = [`${word} — ${(r.pos ?? []).join(', ')}`];
-  if (r.ipa) lines.push(`Pronunciation (IPA): /${r.ipa}/`);
+  if (r.ipa) lines.push(`Pronunciation (IPA): /${shown(r.ipa)}/`);
   if (r.hAspire !== undefined) lines.push(`h aspiré: ${r.hAspire ? 'yes' : 'no'}`);
   if (r.genders?.length) lines.push(`Gender: ${r.genders.join(', ')}`);
   return `${lines.join('\n')}\n\n${src}`;

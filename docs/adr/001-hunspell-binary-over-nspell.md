@@ -37,7 +37,7 @@ Keep the C hunspell binary. Do **not** switch to nspell.
 - **Trade-off.** The only concrete benefit of nspell is removing the binary
   dependency on targets that lack it. The costs (implementing compound
   splitting, parity and performance tests, and the risk of false positives)
-  outweigh that benefit. Running without hunspell on Aorus is not a current
+  outweigh that benefit. Running without hunspell is not a current
   use case.
 
 ## Consequences

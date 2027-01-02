@@ -1,5 +1,4 @@
-// Regression for the locale bug behind voltti issue run 2026-10-09
-// ("hunspell -m response count mismatch ... NOT_ASSESSABLE"):
+// Found on a server without LANG ("hunspell -m response count mismatch"):
 //
 // MCP clients (Python and TypeScript SDK StdioClientTransport) launch this
 // server with a sanitized environment that omits LANG and LC_*. hunspell then

@@ -26,10 +26,12 @@ import path from 'node:path';
 import { z } from 'zod';
 
 export const MAX_FILE_BYTES = 2 * 1024 * 1024;
+/** PATH_MAX of Linux: a longer path names no file. */
+export const MAX_PATH_LENGTH = 4096;
 const ROOTS_ENV = 'LANGUAGE_MCP_ROOTS';
 
 export const sourceSchema = {
-  path: z.string().min(1).optional().describe(
+  path: z.string().min(1).max(MAX_PATH_LENGTH).optional().describe(
     'Absolute path of a local UTF-8 text file to check instead of text. The server reads the file itself, so the content is never retyped. Use either text or path.',
   ),
   start: z.number().int().nonnegative().optional().describe(
@@ -57,8 +59,8 @@ export interface ResolvedInput {
   summary: string;
   inputSha256: string;
   codePoints: number;
-  /** The path as shown in reports. */
-  file?: { path: string; sha256: string; codePoints: number; start: number; end: number };
+  /** The path as shown in reports; `fenceAt` is the closed code block that the range starts in, as [start, end). */
+  file?: { path: string; sha256: string; codePoints: number; start: number; end: number; fenceAt?: [number, number] };
 }
 
 export class InputError extends Error {}
@@ -99,12 +101,47 @@ export function sliceCodePoints(text: string, start: number, end: number): strin
   return text.slice(from, to);
 }
 
+/**
+ * The closed code block around `from` (UTF-16 offset in), as [first position, first position after it) in code points, or
+ * undefined. Both fence readings: word check and rules. Only a block whose closing mark stands at or after `from` counts:
+ * that mark would open a block in the range and hide the prose after it. After a block that is never closed nothing turns
+ * around, and no start after it exists, so such a range is not refused.
+ */
+function openFence(text: string, from: number): [number, number] | undefined {
+  if (from === 0) return undefined;
+  let found: [number, number] | undefined; // the two readings can differ: take the part that both leave behind
+  const add = (start: number, after: number) => { found = found ? [Math.min(found[0], start), Math.max(found[1], after)] : [start, after]; };
+  for (const m of text.matchAll(/```[\s\S]*?```/g)) {
+    if (m.index >= from) break;
+    if (from < m.index + m[0].length) add(m.index, m.index + m[0].length);
+  }
+  let open: { close: RegExp; at: number } | undefined;
+  let at = 0;
+  for (const line of text.split(/(?<=\n)/)) {
+    if (!open && at >= from) break;
+    if (open) {
+      if (open.close.test(line)) {
+        // The closing mark counts only when all of it stands before the cut.
+        if (at >= from || !open.close.test(line.slice(0, from - at))) { add(open.at, at + line.length); break; }
+        open = undefined;
+      }
+    } else {
+      const marker = /^[ \t]*(?:>[ \t]?)*(`{3,}(?=[^`]*$)|~{3,})/.exec(line)?.[1];
+      if (marker) open = { close: new RegExp(`^[ \\t]*(?:>[ \\t]?)*${marker[0]}{${marker.length},}[ \\t\\r\\n]*$`), at };
+    }
+    at += line.length;
+  }
+  return found && [codePointLength(text.slice(0, found[0])), codePointLength(text.slice(0, found[1]))];
+}
+
 /** null = no restriction (variable unset); a set variable without any folder fails closed. */
 function allowedRoots(): string[] | null {
   const raw = process.env[ROOTS_ENV];
   if (raw === undefined) return null;
   const roots = raw.split(path.delimiter).map((r) => r.trim()).filter(Boolean);
   if (roots.length === 0) throw new InputError(`${ROOTS_ENV} is set but names no folder; refusing to read files`);
+  // A relative folder would depend on where the server was started.
+  if (!roots.every((r) => path.isAbsolute(r))) throw new InputError(`${ROOTS_ENV} has a relative entry; use absolute paths only; refusing to read files`);
   return roots;
 }
 
@@ -116,25 +153,34 @@ function inside(child: string, root: string): boolean {
 /** A file name can hold line breaks and control characters: escaped, it cannot fake a report line. */
 const shownPath = (file: string) => file.replace(/[\p{C}\p{Zl}\p{Zp}]/gu, (c) => `\\u{${c.codePointAt(0)!.toString(16)}}`);
 
+/** Text of a document, glossary or website inside a report: one line, no control or format characters, bounded. */
+export const shown = (s: string, max = 90): string => {
+  const head = s.slice(0, max * 8); // bounded before the cleaning: a cell or note can be 2 MiB and is quoted per finding
+  const t = [...head.replace(/\u00AD/g, '').replace(/[\p{C}\p{Zl}\p{Zp}]+/gu, ' ')];
+  return t.length > max || head.length < s.length ? `${t.slice(0, max - 1).join('')}…` : t.join('');
+};
+/** Error texts of Node hold raw paths: escape them like a file name. */
+export const errorText = (e: unknown) => shownPath((e as Error).message);
+
 async function readTextFile(filePath: string): Promise<{ real: string; text: string; sha256: string }> {
   if (!path.isAbsolute(filePath)) throw new InputError(`path must be absolute: ${shownPath(filePath)}`);
+  const roots = allowedRoots();
+  // With folders set, one text for both cases: the answer must not tell whether a path outside them exists.
+  const refused = `file not found or not readable${roots ? `, or outside the folders allowed by ${ROOTS_ENV}` : ''}: ${shownPath(filePath)}`;
   let real: string;
   try {
     real = await fs.realpath(filePath);
   } catch {
-    throw new InputError(`file not found or not readable: ${shownPath(filePath)}`);
+    throw new InputError(refused);
   }
-  const roots = allowedRoots();
   const realRoots = roots && await Promise.all(roots.map((r) => fs.realpath(r).catch(() => path.resolve(r))));
   const checkRoots = (file: string) => {
-    if (realRoots && !realRoots.some((r) => inside(file, r))) {
-      throw new InputError(`path is outside the folders allowed by ${ROOTS_ENV}: ${shownPath(filePath)}`);
-    }
+    if (realRoots && !realRoots.some((r) => inside(file, r))) throw new InputError(refused);
   };
   checkRoots(real);
   const stat = await fs.stat(real);
   if (!stat.isFile()) throw new InputError(`not a regular file: ${shownPath(filePath)}`);
-  const tooLarge = `file is larger than ${MAX_FILE_BYTES} bytes; split it into smaller files or pass text`;
+  const tooLarge = `file is larger than ${MAX_FILE_BYTES} bytes; split it into smaller files`;
   if (stat.size > MAX_FILE_BYTES) throw new InputError(tooLarge);
   // A link can change between the check and the read, so check the file that is open.
   const handle = await fs.open(real, constants.O_RDONLY | constants.O_NONBLOCK);
@@ -142,7 +188,15 @@ async function readTextFile(filePath: string): Promise<{ real: string; text: str
   try {
     if (realRoots) checkRoots(await fs.readlink(`/proc/self/fd/${handle.fd}`).catch(() => fs.realpath(real)));
     if (!(await handle.stat()).isFile()) throw new InputError(`not a regular file: ${shownPath(filePath)}`);
-    bytes = await handle.readFile();
+    // Read at most the limit: stat.size can lie (pseudo-files report 0, a file can grow).
+    const buffer = Buffer.allocUnsafe(MAX_FILE_BYTES + 4096); // whole pages: /proc/self/pagemap wants multiples of 8
+    let size = 0;
+    while (size < buffer.length) {
+      const { bytesRead } = await handle.read(buffer, size, buffer.length - size, null);
+      if (bytesRead === 0) break;
+      size += bytesRead;
+    }
+    bytes = buffer.subarray(0, size);
   } finally {
     await handle.close();
   }
@@ -171,6 +225,9 @@ export async function resolveInput(args: SourceArgs, [textName, pathName] = ['te
   let resolved: ResolvedInput;
   if (hasText) {
     const text = args.text as string;
+    if (Buffer.byteLength(text, 'utf8') > MAX_FILE_BYTES) {
+      throw new InputError(`${textName} is larger than ${MAX_FILE_BYTES} bytes; split it, or pass smaller files with ${pathName}; nothing was checked`);
+    }
     const inputSha256 = sha256Hex(text);
     const codePoints = codePointLength(text);
     resolved = {
@@ -197,7 +254,7 @@ export async function resolveInput(args: SourceArgs, [textName, pathName] = ['te
       text,
       inputSha256,
       codePoints,
-      file: { path: shownPath(file.real), sha256: file.sha256, codePoints: total, start, end },
+      file: { path: shownPath(file.real), sha256: file.sha256, codePoints: total, start, end, fenceAt: openFence(file.text, file.text.length - sliceCodePoints(file.text, start, total).length) },
       summary: `Input: file ${shownPath(file.real)}, range [${start}, ${end}) of ${total} code points, `
         + `${codePoints} code points checked, input_sha256 ${inputSha256}, file_sha256 ${file.sha256}`
         + (start > 0 ? ' (positions below are relative to the range start)' : ''),
@@ -214,8 +271,19 @@ export async function resolveInput(args: SourceArgs, [textName, pathName] = ['te
   return resolved;
 }
 
+/**
+ * The word of a one-word tool without the spaces around it, or null when it cannot be a word:
+ * empty, longer than 100 characters, or with a control character, a line break, half a surrogate pair, or an
+ * invisible character other than the soft hyphen.
+ * Spaces and soft hyphens inside are fine ("pomme de terre").
+ */
+export function singleWord(word: string): string | null {
+  const w = word.trim();
+  return w.length > 0 && w.length <= 100 && !/(?!\u00AD)[\p{C}\p{Zl}\p{Zp}\p{DI}]/u.test(w) ? w : null;
+}
+
 /** Tool result for an input that could not be resolved. */
 export function inputErrorResult(e: unknown) {
-  const message = e instanceof InputError ? e.message : `could not read input: ${(e as Error).message}`;
+  const message = e instanceof InputError ? e.message : `could not read input: ${errorText(e)}`;
   return { content: [{ type: 'text' as const, text: `Input error: ${message}` }], isError: true };
 }

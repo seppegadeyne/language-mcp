@@ -1,6 +1,6 @@
 # French synonym table (Dicollecte thesaurus)
 
-`fr-synonyms.tsv` maps 31,458 French words to synonyms: `word<TAB>syn1,syn2,...`.
+`fr-synonyms.tsv` maps 31,457 French words to synonyms: `word<TAB>syn1,syn2,...`.
 It is derived from the French thesaurus `thes_fr.dat` (myThes 2.3, Frédéric
 Labbé, Dicollecte), as distributed in
 [LibreOffice/dictionaries](https://github.com/LibreOffice/dictionaries/tree/master/fr_FR/dictionaries)
@@ -19,8 +19,14 @@ LGPL; the server code that reads it stays MIT.
 One-time extraction (not part of the npm build): for each single-word headword,
 take the first four synonyms of every sense group, drop multi-word and
 hyphenated candidates, and keep a candidate only when the headword also appears
-among the first twelve synonyms of the candidate's own entry. Output SHA-256
-`6383e67929bc31898ccb3b635956c113ffaeb242bc44d4704f0d09c1ae294f6c`.
+among the first twelve synonyms of the candidate's own entry.
+
+Changed on 2027-01-01: the word "aboyer" had an invisible zero-width space
+(U+200B) in 13 places. Those 13 characters were removed from the output. That
+gave a second row for "aboyer", which was dropped; the original row is kept.
+
+SHA-256 of `fr-synonyms.tsv`:
+`1934eac0f81404ff337e739f6425af07f1b5f33ac5d88d0d54d5197c25df3ae0`
 
 ## Quality
 

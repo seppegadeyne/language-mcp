@@ -22,24 +22,15 @@ const tables = new Map<FrequencyLang, Map<string, string[]>>();
 function loadTable(lang: FrequencyLang): Map<string, string[]> {
   const cached = tables.get(lang);
   if (cached) return cached;
-  const candidates = [
-    join(__dirname, '..', 'assets', 'synonyms', `${lang}-synonyms.tsv`),
-    join(process.cwd(), 'assets', 'synonyms', `${lang}-synonyms.tsv`),
-  ];
   const map = new Map<string, string[]>();
-  for (const file of candidates) {
-    let raw: string;
-    try {
-      raw = readFileSync(file, 'utf8');
-    } catch {
-      continue; // try next; a missing table only means no suggestions
-    }
-    for (const line of raw.split('\n')) {
+  try {
+    for (const line of readFileSync(join(__dirname, '..', 'assets', 'synonyms', `${lang}-synonyms.tsv`), 'utf8').split('\n')) {
       const tab = line.indexOf('\t');
       if (tab <= 0) continue;
       map.set(line.slice(0, tab), line.slice(tab + 1).split(','));
     }
-    break;
+  } catch {
+    // a missing table only means no suggestions
   }
   tables.set(lang, map);
   return map;

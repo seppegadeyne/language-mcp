@@ -126,7 +126,9 @@ test('Wiktionnaire: missing page, HTTP error, network error, and timeout never t
   assert.equal((await lookupWiktionaryFr('homme', boom)).error, 'offline');
   const hang = ((_u: string, init: RequestInit) =>
     new Promise((_res, rej) => init.signal?.addEventListener('abort', () => rej(init.signal?.reason)))) as unknown as typeof fetch;
+  const alive = setTimeout(() => {}, 5000); // AbortSignal.timeout does not keep the process running
   const t = await lookupWiktionaryFr('homme', hang, 30);
+  clearTimeout(alive);
   assert.equal(t.found, false);
   assert.ok(t.error);
   assert.match(formatWiktionaryFr('homme', t), /^No French Wiktionnaire entry/);

@@ -14,6 +14,7 @@
  * quotations, and protected terms are masked with the shared barriers, so a
  * pair never bridges hidden text.
  */
+import { nfc } from './nfc.js';
 import { protectText } from './dutch-spelling.js';
 import type { FinnishSpellingIssue } from './finnish-spelling.js';
 import { NAME_CLASSES, type VoikkoWord } from './voikko.js';
@@ -69,7 +70,7 @@ export function nounStringPairs(text: string, protectedTerms: string[] = []): No
     // The second word is a title or label of a capitalized name that follows
     // (esikuntapäällikkö eversti Buschenhagen).
     if (/^[ \t\u00a0]+\p{Lu}/u.test(t.slice(b.end, b.end + 8))) continue;
-    pairs.push({ first: a.word.normalize('NFC'), second: b.word.normalize('NFC'), firstIndex: a.index, secondIndex: b.index });
+    pairs.push({ first: nfc(a.word), second: nfc(b.word), firstIndex: a.index, secondIndex: b.index });
   }
   return pairs;
 }

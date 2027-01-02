@@ -7,20 +7,20 @@
  * provenance, license, and the spoken-language bias caveat. Finnish lookups
  * NFC-normalize before lowercasing; Finnish needs no elision handling.
  *
- * Each table is parsed once per process (lazy singleton). Lookup candidates
- * mirror src/hunspell.ts: the install-relative path first, then the current
- * working directory (so a checkout can be run via dist/ from anywhere).
+ * Each table is parsed once per process (lazy singleton), from the package only:
+ * a file in the working directory of the caller must not change a report.
  *
  * A missing file degrades gracefully: the table stays empty, lookups return
  * null, and `frequencyTableAvailable()` lets the server report that the
  * rare-word layer was skipped instead of failing the whole B1 check
  * (regression: a missing nl-zipf.tsv used to fail check_dutch_b1_text with
- * ENOENT — see straffesites-moonshot #183).
+ * ENOENT in an install without assets/frequency/).
  *
  * Unknown words return null and are never treated as rare: compounds and
  * proper names dominate the unknown set, so flagging them would destroy
  * precision.
  */
+import { nfc } from './nfc.js';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -31,26 +31,18 @@ const tables = new Map<FrequencyLang, { map: Map<string, number>; available: boo
 function loadTable(lang: FrequencyLang): Map<string, number> {
   const cached = tables.get(lang);
   if (cached) return cached.map;
-  const candidates = [
-    join(__dirname, '..', 'assets', 'frequency', `${lang}-zipf.tsv`),
-    join(process.cwd(), 'assets', 'frequency', `${lang}-zipf.tsv`),
-  ];
   const map = new Map<string, number>();
   let available = false;
-  for (const file of candidates) {
-    try {
-      for (const line of readFileSync(file, 'utf8').split('\n')) {
-        const tab = line.indexOf('\t');
-        if (tab <= 0) continue;
-        const zipf = Number.parseFloat(line.slice(tab + 1));
-        if (Number.isFinite(zipf)) map.set(line.slice(0, tab), zipf);
-      }
-      available = true;
-      break;
-    } catch {
-      // try the next candidate; a missing table degrades the rare-word
-      // layer but must never fail the whole B1 check
+  try {
+    for (const line of readFileSync(join(__dirname, '..', 'assets', 'frequency', `${lang}-zipf.tsv`), 'utf8').split('\n')) {
+      const tab = line.indexOf('\t');
+      if (tab <= 0) continue;
+      const zipf = Number.parseFloat(line.slice(tab + 1));
+      if (Number.isFinite(zipf)) map.set(line.slice(0, tab), zipf);
     }
+    available = true;
+  } catch {
+    // a missing table degrades the rare-word layer but must never fail the whole B1 check
   }
   tables.set(lang, { map, available });
   return map;
@@ -69,7 +61,7 @@ export function frequencyTableAvailable(lang: FrequencyLang = 'nl'): boolean {
  */
 export function getZipf(word: string, lang: FrequencyLang): number | null {
   // The French table uses straight apostrophes (aujourd'hui, quelqu'un).
-  const w = (lang === 'fr' ? stripFrenchElision(word.normalize('NFC')).replace(/’/g, "'") : lang === 'fi' ? word.normalize('NFC') : word).toLowerCase();
+  const w = (lang === 'fr' ? stripFrenchElision(nfc(word)).replace(/’/g, "'") : lang === 'fi' ? nfc(word) : word).toLowerCase();
   const v = loadTable(lang).get(w);
   return v === undefined ? null : v;
 }

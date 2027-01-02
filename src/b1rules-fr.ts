@@ -33,6 +33,8 @@ export interface B1HitFr {
 // JavaScript's \b is ASCII-only: \bétant\b never matches. Use Unicode
 // lookarounds instead, and accept straight and typographic apostrophes.
 const L = '(?<![\\p{L}\\p{N}_])';
+// A lookbehind with an open run of spaces walks that run again from every place in it: put a lookahead for the next
+// word in front of it. Node 22 needs this (quadratic without it); newer versions find the word first.
 // An alternative ending in an apostrophe (d', qu') is followed by a letter.
 const R = "(?:(?<=['’])|(?![\\p{L}\\p{N}_]))";
 function w(pattern: string): RegExp {
@@ -115,7 +117,7 @@ const WORDY_RULES: B1Rule[] = [
   r('à l\'heure actuelle|à l\'heure d\'aujourd\'hui|au jour d\'aujourd\'hui|à l\'heure où nous parlons', 'aujourd\'hui, maintenant'),
   r('à ce jour', 'aujourd\'hui, jusqu\'ici'),
   r('dans les (?:plus )?brefs délais|dans les meilleurs délais', '(give a date or a duration)', 'Écrire pour être lu: avoid vague formulas'),
-  r('en raison du fait que|en raison du fait qu\'|du fait que|du fait qu\'|compte tenu du fait que|compte tenu du fait qu\'|étant donné que|étant donné qu\'|(?<=(?:^|[.!?;:,(\\n])\\s*)(?:vu que|vu qu\')', 'parce que, comme'),
+  r('en raison du fait que|en raison du fait qu\'|du fait que|du fait qu\'|compte tenu du fait que|compte tenu du fait qu\'|étant donné que|étant donné qu\'|(?=vu )(?<=(?:^|[.!?;:,(\\n])\\s*)(?:vu que|vu qu\')', 'parce que, comme'),
   r('malgré le fait que|malgré le fait qu\'|en dépit du fait que|en dépit du fait qu\'', 'bien que, même si'),
   r('dans l\'hypothèse où|dans le cas où|dans l\'éventualité où', 'si'),
   r('en l\'absence de|en l\'absence d\'', 'sans'),
@@ -156,11 +158,13 @@ const PRENDRE = 'prendre|prends|prend|prenez|prenons|prennent|pris|prise|prendra
 const ASSURER = 'assur(?:er|e|es|ent|ez|ons|é|ée|és|ées|era|erons|eront)';
 const REALISER = 'réalis(?:er|e|es|ent|ez|ons|é|ée|és|ées|era|erons|eront)';
 const ART = "(?:la |le |l'|les |une |un |des |votre |vos |notre |nos |son |sa |ses |leur |leurs |du |au |aux |à la |à l'|d'|de )?";
+// Far above any French word; without a limit one endless word makes every phrase lookup slow.
+const MAX_NOUN = 100;
 const hv = (verb: string, noun: string, plain: string, note?: string): B1Rule => r(`(?:${verb}) ${ART}(?:${noun})`, plain, note);
 
 const HIDDEN_VERB_RULES: B1Rule[] = [
   // procéder à + any noun: always a weak construction.
-  r(`(?<!(?:le|un|ce|du|au|son|sa|notre|votre|leur|nouveau|même) )(?:${PROCEDER}) (?:à la |à l'|au |aux |à )[\\p{L}-]+`, '(use the verb: procéder à la vérification → vérifier)'),
+  r(`(?<!(?:le|un|ce|du|au|son|sa|notre|votre|leur|nouveau|même) )(?:${PROCEDER}) (?:à la |à l'|au |aux |à )[\\p{L}-]{1,${MAX_NOUN}}`, '(use the verb: procéder à la vérification → vérifier)'),
   hv(EFFECTUER, 'paiements?|versements?', 'payer, verser'),
   hv(EFFECTUER, 'achats?', 'acheter'),
   hv(EFFECTUER, 'réservations?', 'réserver'),
@@ -231,7 +235,7 @@ const FILLER_RULES: B1Rule[] = [
   r('tout à fait', '(remove)', 'judge in context'),
   // Only the discourse marker: at a clause start or between commas ("En fait,",
   // ", en fait,"), never "il en fait", "personne n'en fait", "Marie en fait autant".
-  r('(?<=(?:^|[.!?;:,(]\\s*|\\n\\s*))en fait(?=\\s*[,.;:!?]|\\s+(?:je|tu|il|elle|on|nous|vous|ils|elles|c\'est|ce|cela|ça|le|la|les))|au final', '(remove)'),
+  r('(?=en fait)(?<=(?:^|[.!?;:,(]\\s*|\\n\\s*))en fait(?=\\s*[,.;:!?]|\\s+(?:je|tu|il|elle|on|nous|vous|ils|elles|c\'est|ce|cela|ça|le|la|les))|au final', '(remove)'),
   r('bien évidemment|bien entendu|évidemment', '(remove)', 'if it is obvious, readers do not need to be told'),
   r('il va sans dire que|il va sans dire qu\'|force est de constater que|force est de constater qu\'|il faut savoir que|il faut savoir qu\'', '(state the point directly)'),
   r('très (?:unique|essentiel|essentielle|primordial|primordiale|crucial|cruciale|indispensable)s?', '(drop "très")'),
@@ -344,7 +348,7 @@ export function findB1HitsFr(text: string): B1HitFr[] {
   }
   // A phrase hit already explains its span; drop single-word hits inside it.
   const phrases = hits.filter((h) => h.category === 'hidden-verb' || h.category === 'wordy' || h.category === 'idiom').sort((a, b) => a.index - b.index);
-  const maxLen = Math.max(0, ...phrases.map((p) => p.matched.length));
+  const maxLen = phrases.reduce((max, p) => Math.max(max, p.matched.length), 0);
   const inside = (h: B1HitFr, p: B1HitFr) => p !== h && h.index >= p.index && h.index + h.matched.length <= p.index + p.matched.length;
   // Only phrases that start at most maxLen before the hit can contain it (binary search, not all pairs).
   const covered = (h: B1HitFr) => {

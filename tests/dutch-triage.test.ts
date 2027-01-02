@@ -136,13 +136,16 @@ describe('Dutch triage', { timeout: 180000 }, () => {
     }
   });
 
-  it('loses no word with 5,000 unique unknown words', async () => {
+  it('lists 300 of 5,000 unique unknown words and counts the rest', async () => {
     const letters = 'bdfgklmnprstvz';
     const word = (i: number) => `qz${[0, 1, 2, 3].map((p) => letters[Math.floor(i / 14 ** p) % 14]).join('a')}`;
     const text = Array.from({ length: 5000 }, (_, i) => word(i)).join(' ');
     const out = await check(text);
-    assert.equal(reportedWords(out).length, 5000);
-    assert.deepEqual(got(out), await expected(text));
+    assert.match(out, /, 5000 unknown words\.$/m);
+    assert.equal(reportedWords(out).length, 300);
+    assert.match(out, /^- \.\.\.and 4700 more unknown words; check the text in parts$/m);
+    const all = new Set(await expected(text));
+    assert.ok(got(out).every((entry) => all.has(entry)));
   });
 
   it('adds little time for 100 unknown words', async () => {

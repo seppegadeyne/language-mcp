@@ -101,7 +101,8 @@ not checked, so `Ruokagossä` and a typo that looks like an ending (`Acmena` for
 this list.
 
 - Unknown words (with suggestions, position, and count). Case endings after a
-  colon (`EU:n`, `USA:ssa`, `5:een`), abbreviations with a dot (`esim.`),
+  colon (`EU:n`, `USA:ssa`, `5:een`; a closed list, any other word after a colon is
+  checked), abbreviations with a dot (`esim.`),
   hyphenated compounds (`linja-auto`, `24-vuotias`), and apostrophes
   (`vaa'an`) are handled. A hyphenated compound whose parts are all known but
   that Voikko does not accept as written is listed separately as
@@ -403,7 +404,7 @@ narrowed, removed, added).
 
 | Rule | Date | Outcome |
 |---|---|---|
-| `fi-noun-string` (two nominative nouns side by side) | 2026-12-06 | added: the review flagged keyword strings in machine-translated website copy, and the detector and its tests use those eight headings and their corrected forms |
+| `fi-noun-string` (two nominative nouns side by side) | 2026-12-06 | added: the review flagged keyword strings, and the tests use eight headings with their corrected forms |
 | `fi-name-compound-hyphen` (a name left uninflected before a noun: `GloriaFood tietojen vienti`) | 2026-12-14 | added as a detector (`src/name-compound-fi.ts`): the reviewer could not understand a machine-translated title built on this pattern. Kotus writes a name and a noun with a hyphen (`GloriaFood-tietojen vienti`, `Fetch Menu -avain`) or inflects the name. A name is a protected term, a camel-case word, or a word Voikko reads only as a proper name; inflected camel-case names (`OmaVerossa`, `GloriaFoodin`) are skipped. Since v0.16.2 a protected term that is itself inflected (`Stripen asiakaslista`) is skipped too: callers list such forms, and a genitive before a noun is correct. The exceptions are a base form that Voikko knows as a name (`Amazon`) and a term in `-ia` (`Telia`), which are still reported. The cost: a protected base form that looks inflected and that Voikko does not know (`Nissan`, `Canon`, `Vista`) is no longer reported. This change was not reviewed by a native speaker. Corpus: 0 hits in easy, standard, and official texts after that fix (2 before: `OmaVerossa`, `OmaKelassa`), 2 in web copy (`Ruka majoitus`, a true hit, and `KartoitusKäymme`, a heading glued to a sentence by text extraction) |
 
 | `fi-jargon-sopimusaika` (`sopimusaika` → `sitoutuminen`, `ei sitoutumista`) | 2026-12-07 | added (editorial): bureaucratic in marketing copy; the note says to keep the term in a contract |

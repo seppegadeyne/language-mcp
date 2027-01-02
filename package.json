@@ -1,6 +1,6 @@
 {
   "name": "language-mcp",
-  "version": "0.22.1",
+  "version": "0.22.2",
   "description": "Local MCP server for Dutch, US English, and French spelling and plain-language checks, and Dutch and French word details.",
   "main": "dist/cli.js",
   "directories": {
@@ -16,9 +16,9 @@
   "license": "MIT",
   "type": "commonjs",
   "dependencies": {
-    "@modelcontextprotocol/sdk": "^1.30.0",
+    "@modelcontextprotocol/sdk": "^1.32.3",
     "@xmldom/xmldom": "^0.9.12",
-    "zod": "^4.6.5"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/node": "^26.6.2",

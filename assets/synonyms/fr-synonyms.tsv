@@ -3640,7 +3640,7 @@ bestiaux	bétail,cheptel,troupeau,bêtes
 bestiole	animal,bestial,brutal,grossier
 bette	carde,cardon,poirée
 beuglement	meuglement,mugissement,hurlement
-beugler	aboyer,crier,gueuler,hurler,vagir,​aboyer,bêler,coasser
+beugler	aboyer,crier,gueuler,hurler,vagir,bêler,coasser
 beurk	berk,pouah
 beurrer	cuiter,alcooliser,arsouiller
 beurrerie	laiterie,crémerie
@@ -4893,7 +4893,7 @@ bêcher	ameublir,sarcler,biner,herser
 bêcheur	distant,fier,méprisant,orgueilleux
 bêlant	chevrotant,tremblant
 bêlement	béguètement,chevrotement,tremblement
-bêler	bégueter,chevroter,trembler,crier,​aboyer,beugler,coasser
+bêler	bégueter,chevroter,trembler,crier,aboyer,beugler,coasser
 bêta	nunuche
 bêtatron	accélérateur,champignon,cyclotron
 bête	abruti,brute,ahuri,balourd
@@ -6338,7 +6338,7 @@ coaliser	liguer
 coalisé	ligué
 coalition	apparentement,pacte
 coaltar	goudron,poix
-coasser	criailler,jacasser,jaser,médire,crier,​aboyer,beugler,bêler
+coasser	criailler,jacasser,jaser,médire,crier,aboyer,beugler,bêler
 coassocié	associé
 coauteur	associé,cosignataire
 coaxial	concentrique,enveloppant
@@ -7635,7 +7635,7 @@ couette	édredon,crapaudine,catogan,courtepointe
 couffin	berceau,arc,charmille,cabas
 couffins	berceaux,arcs,charmilles
 couguar	puma,eyra
-couiner	chialer,sangloter,gémir,larmoyer,crier,​aboyer,beugler,bêler
+couiner	chialer,sangloter,gémir,larmoyer,crier,aboyer,beugler,bêler
 coulage	coulée,perte,coulure,dégoulinade
 coulant	baveux,écumeux,spumescent
 coulante	baveuse,écumeuse,spumescente
@@ -7868,7 +7868,7 @@ crevettine	gammare
 crevure	salaud
 crevé	percé,épuisé,mort,rétamé,inanimé,inerte,inactif
 cri	accent,intonation,inflexion,ton
-criailler	coasser,jacasser,jaser,médire,crier,​aboyer,beugler,bêler
+criailler	coasser,jacasser,jaser,médire,crier,aboyer,beugler,bêler
 criaillerie	vocifération
 criailleur	piailleur,piauleur
 criant	aveuglant,éclatant,évident,manifeste
@@ -7880,7 +7880,7 @@ cribler	transpercer,tamiser,larder
 criblé	tamisé,sassé,trié,bluté
 cric	levier,vérin,treuil,cabestan
 crie	graille
-crier	aboyer,gueuler,hurler,glapir,beugler,vagir,déclamer,proclamer,annoncer,proférer,gémir,pleurer,sangloter,geindre,​aboyer,bêler,coasser
+crier	aboyer,gueuler,hurler,glapir,beugler,vagir,déclamer,proclamer,annoncer,proférer,gémir,pleurer,sangloter,geindre,bêler,coasser
 crieur	aboyeur,adjudicateur,annonceur,brailleur
 crieuse	brailleuse,gueularde,piailleuse,pleurnicharde
 crime	attentat
@@ -7921,7 +7921,7 @@ critiqué	discuté,controversé,disputé
 critère	critérium,test
 critérium	critère,test
 criée	enchère,licitation,encan,saisie
-croasser	crier,beugler,​aboyer,bêler
+croasser	crier,beugler,aboyer,bêler
 croc	chicot,débris,dent
 crochet	clé,rossignol,crampon,clef,sésame
 crocheter	ouvrir
@@ -14017,7 +14017,7 @@ grimpeuse	varappeuse,alpiniste
 grimpée	grimpe,grimpette
 grimé	fardé,maquillé
 grincement	chuchotement,chuintement
-grincer	crisser,craquer,crier,gémir,pleurer,sangloter,​aboyer,beugler,bêler
+grincer	crisser,craquer,crier,gémir,pleurer,sangloter,aboyer,beugler,bêler
 grincheuse	grognonne,acrimonieuse,hargneuse
 grincheux	acariâtre,acrimonieux,atrabilaire
 gringalet	fragile
@@ -14813,7 +14813,7 @@ huissier	adjudicateur,notaire,vendeur
 huitante	octante
 hulotte	chouette,chevêche,effraie
 hululement	ululement
-hululer	boubouler,ululer,crier,​aboyer,beugler,bêler
+hululer	boubouler,ululer,crier,aboyer,beugler,bêler
 hum	hem,hé
 humain	anthropomorphique,humanisé,clément
 humaine	désintéressée,prodigue
@@ -18790,7 +18790,7 @@ meuble	bibliothèque,librairie,armoire,rayonnage
 meubles	ameublement
 meublé	appartement,logement,habitation,local
 meuglement	beuglement,mugissement,hurlement
-meugler	beugler,appeler,bramer,mugir,crier,​aboyer,bêler
+meugler	beugler,appeler,bramer,mugir,crier,aboyer,bêler
 meule	cylindre,rouleau,gerbier
 meuler	concasser,affiler
 meulé	affilé,aiguisé,affûté
@@ -21805,7 +21805,7 @@ piaffement	trépignement
 piaffer	trépigner,piétiner,impatienter
 piaillard	braillard,criard,pleurard,pleurnichard
 piaillement	piaulement,pépiement
-piailler	couiner,crier,criailler,beugler,​aboyer,bêler
+piailler	couiner,crier,criailler,beugler,aboyer,bêler
 piailleur	brailleur,crieur,pleurnichard,piaillard
 piailleuse	brailleuse,crieuse,gueularde,pleurnicharde
 pianoter	tapoter
@@ -25365,7 +25365,7 @@ rudération	cailloutis,pavage
 rue	avenue,voie,route,accès
 ruelle	alcôve,chambre,renfoncement,niche
 ruer	élancer,envoler
-rugir	aboyer,crier,gueuler,hurler,​aboyer,beugler,bêler
+rugir	aboyer,crier,gueuler,hurler,beugler,bêler
 rugissant	bruyant,assourdissant,criard,hurleur
 rugissante	bruyante
 rugissement	mugissement,beuglement,meuglement
@@ -31455,4 +31455,3 @@ zézayer	bléser,chuinter
 œuvrer	confectionner
 œuvres	labeurs,besognes
 œuvé	rogué
-​aboyer	crier,beugler,bêler,coasser

@@ -41,13 +41,14 @@ const BASE = `
   doorstaan doorzien weerhouden weersproken weerstaan
 `.trim().split(/\s+/);
 
-const SEPARABLE = 'aan|achter|achterna|af|beet|bij|binnen|bloot|boven|buiten|dicht|dood|door|fijn|fout|gade|gelijk|goed|groot|heen|in|klaar|kwijt|langs|leeg|los|mede|mee|mis|na|neer|om|onder|op|open|over|plaats|recht|rond|samen|schoon|stil|teleur|terecht|terug|tegemoet|tegen|thuis|toe|tot|uit|vast|vol|voor|voorbij|vooruit|voort|vrij|waar|weer|weg';
+// No entry may be a chain of other entries (voorbij = voor + bij): each repeat would then double the matching time.
+const SEPARABLE = 'aan|achter|af|beet|bij|binnen|bloot|boven|buiten|dicht|dood|door|fijn|fout|gade|gelijk|goed|groot|heen|in|klaar|kwijt|langs|leeg|los|mede|mee|mis|na|neer|om|onder|op|open|over|plaats|recht|rond|samen|schoon|stil|teleur|terecht|terug|tegemoet|tegen|thuis|toe|tot|uit|vast|vol|voor|voort|vrij|waar|weer|weg';
 
 export const SEPARABLE_PREFIX_RE = new RegExp(`^(?:${SEPARABLE})+`);
 
 const STRONG_RE = new RegExp(`^(?:${SEPARABLE})*(?:${BASE.filter((w) => w.endsWith('n')).join('|')})$`);
 
 /** True for a strong or irregular participle in -n, with or without separable prefixes. */
-export const isStrongParticiple = (word: string): boolean => STRONG_RE.test(word);
+export const isStrongParticiple = (word: string): boolean => word.length <= 64 && STRONG_RE.test(word);
 
 export const STRONG_PARTICIPLE_BASES: readonly string[] = BASE.filter((w) => w.endsWith('n'));

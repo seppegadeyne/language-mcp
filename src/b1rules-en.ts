@@ -18,6 +18,7 @@
  */
 
 import type { B1Rule } from './b1rules.js';
+import { covers } from './protected-forms.js';
 
 export type B1CategoryEn = 'jargon' | 'wordy' | 'hidden-verb' | 'filler' | 'idiom';
 
@@ -183,7 +184,7 @@ const FILLER_RULES: B1Rule[] = [
   { re: /\bliterally\b/gi, plain: '(remove)' },
   { re: /\bactually\b/gi, plain: '(remove)' },
   // "clearly" only as a sentence opener: "write clearly" is a manner adverb.
-  { re: /\bobviously\b|(?<=^|[.!?]\s+)clearly\b(?=,)/gi, plain: '(remove)', note: 'if it is obvious, readers do not need to be told' },
+  { re: /\bobviously\b|(?=clearly)(?<=^|[.!?]\s+)clearly\b(?=,)/gi, plain: '(remove)', note: 'if it is obvious, readers do not need to be told' },
   { re: /\bneedless to say\b/gi, plain: '(remove)' },
   { re: /\bas a matter of fact\b/gi, plain: 'in fact, (remove)' },
   { re: /\bfor all intents and purposes\b/gi, plain: 'in effect, (remove)' },
@@ -311,11 +312,8 @@ export function findB1HitsEn(text: string): B1HitEn[] {
   // A hidden-verb hit already explains the span; drop jargon hits nested
   // inside it ("provide assistance": report the phrase, not "assistance").
   const phrases = hits.filter((h) => h.category === 'hidden-verb' || h.category === 'wordy');
-  const deduped = hits.filter(
-    (h) =>
-      !(h.category === 'jargon' || h.category === 'filler') ||
-      !phrases.some((p) => h.index >= p.index && h.index + h.matched.length <= p.index + p.matched.length)
-  );
+  const nested = covers(phrases.map((p): [number, number] => [p.index, p.index + p.matched.length]).sort((a, b) => a[0] - b[0]));
+  const deduped = hits.filter((h) => !(h.category === 'jargon' || h.category === 'filler') || !nested(h.index, h.index + h.matched.length));
   deduped.sort((a, b) => a.index - b.index);
   return deduped;
 }

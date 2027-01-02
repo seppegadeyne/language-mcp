@@ -123,6 +123,7 @@ const SPACING_GUILLEMET = rule('fr-punctuation-spacing', BDL,
   OQLF + '22039/la-typographie/espacement/espacement-avant-et-apres-les-signes-de-ponctuation-et-les-symboles',
   'Guillemets français', 'Put a non-breaking space inside French guillemets: « texte ».', 'medium');
 
+// (?=x) before a lookbehind with SPACE: see the note on lookbehinds in src/b1rules-fr.ts.
 const NOT_EDGE = `(?!${WORD_EDGE})`;
 const NOT_AFTER = `(?<!${WORD_EDGE})`;
 const VOWEL_WORD = '[aàâäeéèêëiîïoôöuùûüyœæ][\\p{Ll}]*';
@@ -224,7 +225,7 @@ export function findFrenchSpellingIssues(text: string, options: FrenchSpellingOp
   const french = (w: string) => w.length > 1 && getZipf(w, 'fr') !== null;
   for (const [re, definition] of [
     // Not the noun "le je" (le je est un autre).
-    [new RegExp(`${NOT_AFTER}(?<!(?:le|Le|un|du)${SPACE})(je|ne|Je|Ne)${SPACE}(${VOWEL_WORD})${NOT_EDGE}`, 'gu'), ELISION],
+    [new RegExp(`(?=[jJnN]e)${NOT_AFTER}(?<!(?:le|Le|un|du)${SPACE})(je|ne|Je|Ne)${SPACE}(${VOWEL_WORD})${NOT_EDGE}`, 'gu'), ELISION],
     [new RegExp(`${NOT_AFTER}(me|te|se|Me|Se)${SPACE}(${VOWEL_WORD})${NOT_EDGE}`, 'gu'), ELISION_PRONOUN],
   ] as const) {
     for (const m of t.matchAll(re)) {
@@ -264,7 +265,7 @@ export function findFrenchSpellingIssues(text: string, options: FrenchSpellingOp
 
   // --- Accent on a capital A ---------------------------------------------
   // Sentence-initial "A" + a word that only follows the preposition à.
-  for (const m of t.matchAll(new RegExp(`(?<=(?:^|[.!?\\n\\0])[ \\t\\u00a0]*(?:(?:[-*+>]|\\d+[.)])[ \\t\\u00a0]+)?)A${SPACE}(?=(?:(?:propos|partir|bientôt|noter|savoir|retenir|découvrir|lire|voir|venir|travers|cause|côté|présent|condition|domicile|la|votre|vos|nous|vous|cette|ce|cet|ces|chaque|tout|toute|tous|toutes|quoi|qui|quel|quelle|moins|peine|nouveau|jamais|bientôt|demain)${NOT_EDGE}|l['’]))`, 'gu'))) {
+  for (const m of t.matchAll(new RegExp(`(?=A)(?<=(?:^|[.!?\\n\\0])[ \\t\\u00a0]*(?:(?:[-*+>]|\\d+[.)])[ \\t\\u00a0]+)?)A${SPACE}(?=(?:(?:propos|partir|bientôt|noter|savoir|retenir|découvrir|lire|voir|venir|travers|cause|côté|présent|condition|domicile|la|votre|vos|nous|vous|cette|ce|cet|ces|chaque|tout|toute|tous|toutes|quoi|qui|quel|quelle|moins|peine|nouveau|jamais|bientôt|demain)${NOT_EDGE}|l['’]))`, 'gu'))) {
     // "- A la nationalité belge": a condition list with an elided verb (il a).
     if (/^la\b/.test(t.slice(m.index + 2, m.index + 5)) && /[-*+•·–—▪◦][ \t\u00a0]*$/.test(t.slice(Math.max(0, m.index - 4), m.index))) continue;
     add(CAPITAL_A, m.index, m.index + 1, 'À');
@@ -284,7 +285,7 @@ export function findFrenchSpellingIssues(text: string, options: FrenchSpellingOp
   hyphen(new RegExp(`${NOT_AFTER}(?:moi|toi|lui|elle|elles|nous|vous|eux)${SPACE}mêmes?${NOT_EDGE}(?!${SPACE}(?:(?:si|quand|lorsque|que|pas|le|la|les|un|une|des|du|son|sa|ses|mon|ma|mes|ton|ta|tes|notre|votre|leur|leurs|au|aux|à|en|dans|sans|chez|pour|après|avant|pendant|ce|cette|ces|demain|hier|ici|là|quand|encore|avec|sur|sous|par|entre|contre|vers|dès|depuis|plus|très)${NOT_EDGE}|(?:lorsqu|qu|s|l|aujourd)['’]))`, 'giu'),
     HYPHEN_MEME, ([pronoun, meme]) => `${pronoun}-${/^(?:eux|elles)$/i.test(pronoun) ? 'mêmes' : /^(?:moi|toi|lui|elle)$/i.test(pronoun) ? 'même' : meme}`);
   hyphen(bounded(`quelques${SPACE}(?:uns|unes)`, 'giu'), HYPHEN_QUELQUES, join);
-  hyphen(new RegExp(`(?<=${NOT_AFTER}(?:un|(?<!vous${SPACE})le|(?<!vous${SPACE})les|des|du|au|aux|ce|ces|votre|vos|notre|nos|mon|ton|son|(?<!vous${SPACE})leur|leurs|prendre|prenez|prends|prenons|prend|pris|prise)${SPACE})rendez${SPACE}vous${NOT_EDGE}`, 'giu'), HYPHEN_RDV, join);
+  hyphen(new RegExp(`(?=rendez)(?<=${NOT_AFTER}(?:un|(?<!vous${SPACE})le|(?<!vous${SPACE})les|des|du|au|aux|ce|ces|votre|vos|notre|nos|mon|ton|son|(?<!vous${SPACE})leur|leurs|prendre|prenez|prends|prenons|prend|pris|prise)${SPACE})rendez${SPACE}vous${NOT_EDGE}`, 'giu'), HYPHEN_RDV, join);
 
   // Euphonic t: "a t il", "a-t'il", "va t-elle" (the correct form a-t-il is skipped).
   for (const m of t.matchAll(new RegExp(`${NOT_AFTER}(\\p{L}*[aeAE])([ \\t\\u00a0]+|-)t([ \\t\\u00a0]+|['’]|-)(il|elle|on)${NOT_EDGE}`, 'gu'))) {
@@ -297,7 +298,7 @@ export function findFrenchSpellingIssues(text: string, options: FrenchSpellingOp
   hyphen(bounded(`vis${SPACE}à${SPACE}vis`, 'giu'), VIS_A_VIS, join);
   // Only in questions: sentence start, or after qu', pourquoi, comment, quand,
   // combien ("c'est ce que" and "le problème est ce que" are correct).
-  for (const m of t.matchAll(new RegExp(`(?:(?<=(?:^|[.!?:\\n«"“]|\\0)[ \\t\\u00a0]*)(Est)|(?<=(?:(?<![Cc]e${SPACE})[Qq]u['’]|(?:[Pp]ourquoi|[Cc]omment|[Qq]uand|[Cc]ombien)${SPACE}))(est))${SPACE}ce${SPACE}(?=qu(?:e|i|['’])${NOT_EDGE}|qu['’])`, 'gu'))) {
+  for (const m of t.matchAll(new RegExp(`(?=[Ee]st)(?:(?<=(?:^|[.!?:\\n«"“]|\\0)[ \\t\\u00a0]*)(Est)|(?<=(?:(?<![Cc]e${SPACE})[Qq]u['’]|(?:[Pp]ourquoi|[Cc]omment|[Qq]uand|[Cc]ombien)${SPACE}))(est))${SPACE}ce${SPACE}(?=qu(?:e|i|['’])${NOT_EDGE}|qu['’])`, 'gu'))) {
     const verb = m[1] ?? m[2];
     add(EST_CE, m.index, m.index + m[0].trimEnd().length, `${verb}-ce`);
   }

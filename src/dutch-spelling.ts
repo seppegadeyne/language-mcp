@@ -1,6 +1,6 @@
 import { BOUND, GEO, MATERIALS, NOUN_PAIRS, NUMBER_TAILS, materialAndGeoForms, nounPairs } from './dutch-compounds.js';
 import { scanTerms } from './terms.js';
-import { BARE_DOMAIN_RE, EMAIL_RE } from './tokenize.js';
+import { EMAIL_RE, maskDomains } from './tokenize.js';
 
 /** Selected spelling rules, not a grammar checker or an automatic rewrite. */
 export interface DutchSpellingIssue {
@@ -140,52 +140,88 @@ function mask(text: string): string {
   return text.replace(/[^\r\n]/g, '\0');
 }
 
+/** The place of the first match at or after `from` (as [start, end]), for a `from` that only grows: every part is read once. */
+function nextMatch(t: string, pattern: RegExp): (from: number) => [number, number] {
+  let found: [number, number] = [-1, -1];
+  return (from) => {
+    if (found[0] >= from) return found;
+    pattern.lastIndex = from;
+    const m = pattern.exec(t);
+    return (found = m ? [m.index, pattern.lastIndex] : [Infinity, Infinity]);
+  };
+}
+/** The line break before an empty line. */
+const EMPTY_LINE = '(?:\\r\\n|\\n|\\r(?!\\n))(?=[ \\t]*[\\r\\n])';
+
 /**
- * Mask code, markup, links, headings, quotations, and protected terms with
- * NULs (length-preserving). Shared with src/french-spelling.ts; that layer
- * passes maskQuotes=false only for its guillemet-spacing rule.
- */
-/**
- * Mask <tag>...</tag> for the listed tags up to the nearest closing tag, like the
- * lazy regex <(tag)>[^]*?</\1> did, but linear: that regex rescanned the rest of
- * the text for every unclosed opening tag (quadratic on 200k chars of "<i>").
+ * Mask <tag>...</tag> for the listed tags up to the nearest closing tag, in linear time.
+ * Code can hold empty lines; the other tags sit inside one paragraph, so without a closing
+ * tag before the next empty line they hide nothing.
  */
 export function maskPairedTags(t: string, mask: (m: string) => string): string {
   // Only the tag name: the end of the opening tag is found with indexOf, so an
   // opening tag without ">" does not rescan the rest of the text.
   const open = /<(h[1-6]|pre|code|script|style|title|cite|q|em|i)\b/gi;
-  const noClose = new Set<string>();
+  const closing = new Map<string, (from: number) => [number, number]>();
+  const nextEnd = nextMatch(t, />/g);
+  const nextEmpty = nextMatch(t, new RegExp(EMPTY_LINE, 'g'));
   let out = '';
   let last = 0;
   for (let m = open.exec(t); m; m = open.exec(t)) {
-    const gt = t.indexOf('>', open.lastIndex);
-    if (gt < 0) break; // no later opening tag can be complete either
+    const [gt] = nextEnd(open.lastIndex);
+    if (gt === Infinity) break; // no later opening tag can be complete either
     const name = m[1].toLowerCase();
-    // Like the old regex, retry one character further: a tag can sit inside an
-    // attribute of an unclosed one (<i title="<em>">...</em>).
-    if (noClose.has(name)) {
+    if (!closing.has(name)) closing.set(name, nextMatch(t, new RegExp(`<\\/${name}\\s*>`, 'gi')));
+    const [close, end] = closing.get(name)!(gt + 1);
+    const limit = nextEmpty(m.index)[0];
+    if (close === Infinity || gt > limit || (close > limit && !/^(?:pre|code|script|style)$/.test(name))) {
+      // Go on one character further: a tag can sit inside an attribute of an unclosed one (<i title="<em>">...</em>).
       open.lastIndex = m.index + 1;
       continue;
     }
-    const close = new RegExp(`<\\/${name}\\s*>`, 'gi');
-    close.lastIndex = gt + 1;
-    const c = close.exec(t);
-    if (!c) {
-      noClose.add(name);
-      open.lastIndex = m.index + 1;
-      continue;
-    }
-    out += t.slice(last, m.index) + mask(t.slice(m.index, close.lastIndex));
-    last = close.lastIndex;
-    open.lastIndex = close.lastIndex;
+    out += t.slice(last, m.index) + mask(t.slice(m.index, end));
+    last = end;
+    open.lastIndex = end;
   }
   return out + t.slice(last);
 }
 
+// An opening tag without ">" ends at an empty line.
+const TAG_RE = new RegExp(`<[A-Za-z!/?][^<>\\r\\n]*(?:(?!${EMPTY_LINE})(?:\\r\\n?|\\n)[^<>\\r\\n]*)*>`, 'g');
+
+/** Mask <!-- ... -->. A comment without an end stops at the next empty line, or it would hide all that follows. */
+function maskComments(t: string): string {
+  const nextClose = nextMatch(t, /-->/g);
+  const nextEmpty = nextMatch(t, new RegExp(`${EMPTY_LINE}|$`, 'g'));
+  let out = '';
+  let last = 0;
+  for (let i = t.indexOf('<!--'); i >= 0; i = t.indexOf('<!--', last)) {
+    const closed = nextClose(i + 4)[1];
+    const end = closed === Infinity ? nextEmpty(i)[0] : closed;
+    out += t.slice(last, i) + mask(t.slice(i, end));
+    last = end;
+  }
+  return out + t.slice(last);
+}
+
+/** The last text, per value of maskQuotes: the layers of one check all ask for the same text. */
+const lastMasked = new Map<boolean, { text: string; masked: string }>();
+
+/**
+ * Mask code, markup, links, headings, quotations, and protected terms with
+ * NULs (length-preserving). Shared with src/french-spelling.ts; that layer
+ * passes maskQuotes=false only for its guillemet-spacing rule.
+ */
 export function protectText(text: string, terms: string[], maskQuotes = true): string {
+  let hit = lastMasked.get(maskQuotes);
+  if (hit?.text !== text) lastMasked.set(maskQuotes, hit = { text, masked: maskMarkup(text, maskQuotes) });
+  return maskTerms(hit.masked, terms);
+}
+
+function maskMarkup(text: string, maskQuotes: boolean): string {
   // Process fences line by line, including unclosed fences, before inline code.
   let fence: { char: string; length: number } | undefined;
-  let t = text.replace(/[^\n]*(?:\n|$)/g, (line) => {
+  let t = text.replace(/[^\r\n]*(?:\r\n?|\n|$)/g, (line) => {
     const marker = line.match(/^[ \t]*(?:>[ \t]?)*(`{3,}(?=[^`]*$)|~{3,})/);
     if (fence) {
       const closing = new RegExp(`^[ \\t]*(?:>[ \\t]?)*${fence.char}{${fence.length},}[ \\t\\r\\n]*$`);
@@ -198,30 +234,30 @@ export function protectText(text: string, terms: string[], maskQuotes = true): s
     }
     return line;
   });
-  t = t.replace(/(`+)[^`\n]*?\1/g, mask);
-  t = t.replace(/<!--[^]*?(?:-->|$)/g, mask);
+  t = t.replace(/(`{1,64})[^`\r\n]*?\1/g, mask);
+  t = maskComments(t);
   t = maskPairedTags(t, mask);
-  t = t.replace(/<[A-Za-z!/?][^<>]*>/g, mask);
-  t = t.replace(/^ {0,3}#{1,6}(?:[ \t]+|$)[^\n]*/gm, mask);
-  t = t.replace(/^[^\n]+\r?\n {0,3}(?:=+|-+)[ \t]*\r?$/gm, mask);
+  t = t.replace(TAG_RE, mask);
+  t = t.replace(/^ {0,3}#{1,6}(?:[ \t]+|$)[^\r\n]*/gm, mask);
+  t = t.replace(/(?<![^\r\n])[^\r\n]+(?:\r\n?|\n) {0,3}(?:=+|-+)[ \t]*$/gm, mask);
   t = t.replace(/\b(?:https?:\/\/|www\.)\S+/gi, mask);
   t = t.replace(new RegExp(EMAIL_RE.source, 'g'), mask);
-  t = t.replace(new RegExp(BARE_DOMAIN_RE.source, 'gi'), mask);
+  t = maskDomains(t, mask);
   // Preserve link labels as prose, but never check destinations or titles.
   // shortcut: spans are capped (2000/1000 chars) so unclosed openers cannot scan
   // quadratically; longer link targets or emphasis lines stay unprotected.
-  t = t.replace(/\]\([^\n)]{0,2000}\)/g, mask);
-  t = t.replace(/^ {0,3}\[[^\]\n]+\]:[^\n]*/gm, mask);
+  t = t.replace(/\]\([^\r\n)]{0,2000}\)/g, mask);
+  t = t.replace(/^ {0,3}\[[^\]\n\r\u2028\u2029]+\]:[^\r\n]*/gm, mask);
   // Marked titles and quotations are conservatively excluded, not rewritten.
   // A body never contains its own opening mark: an unclosed opener then fails
   // at the next opener instead of scanning the rest of the line each time.
   if (maskQuotes) {
-    t = t.replace(/"[^"\n]*"|“[^“”\n]*”|„[^„”“\n]*[”“]|”[^”\n]*”|«[^«»\n]*»|‹[^‹›\n]*›/g, mask);
-    t = t.replace(/(?<![\p{L}\p{N}])[‘‚](?![stn][ \t\u00a0])[^’‘‚\n]*’(?![\p{L}\p{N}])/gu, mask);
-    t = t.replace(/(?<![\p{L}\p{N}])'(?![stn][ \t\u00a0])[^'\n]+'(?![\p{L}\p{N}])/gu, mask);
+    t = t.replace(/"[^"\r\n]*"|“[^“”\r\n]*”|„[^„”“\r\n]*[”“]|”[^”\r\n]*”|«[^«»\r\n]*»|‹[^‹›\r\n]*›/g, mask);
+    t = t.replace(/(?<![\p{L}\p{N}])[‘‚](?![stn][ \t\u00a0])[^’‘‚\r\n]*’(?![\p{L}\p{N}])/gu, mask);
+    t = t.replace(/(?<![\p{L}\p{N}])'(?![stn][ \t\u00a0])[^'\r\n]+'(?![\p{L}\p{N}])/gu, mask);
   }
-  t = t.replace(/(?<![\p{L}\p{N}_*])(\*{1,2}|_{1,2})(?=\S)[^\n]{0,1000}?\S\1(?![\p{L}\p{N}_*])/gu, mask);
-  return maskTerms(t, terms);
+  t = t.replace(/(?<![\p{L}\p{N}_*])(\*{1,2}|_{1,2})(?=\S)[^\r\n]{0,1000}?\S\1(?![\p{L}\p{N}_*])/gu, mask);
+  return t;
 }
 
 const WORD_START = new RegExp(`(?<!${WORD_EDGE})`, 'uy');
@@ -448,7 +484,9 @@ export function findDutchSpellingIssues(text: string, options: DutchSpellingOpti
     // A cue at the very start of the look-back window may be the tail of a longer word.
     if (cueMatch.index === 0 && m.index > before.length) continue;
     if (/\p{Lu}/u.test(cueMatch[1])) {
-      const prefix = t.slice(0, m.index - before.length + cueMatch.index);
+      const cueAt = m.index - before.length + cueMatch.index;
+      const from = Math.max(0, cueAt - 100);
+      const prefix = (from ? 'x' : '') + t.slice(from, cueAt);
       // An internal capital may belong to a name ("Elke Maandag") or title.
       // The dot of a title abbreviation ("dr. Elke Maandag") is no sentence end.
       if (!/(?:^|(?<!(?:^|[^\p{L}])(?:dr|drs|mr|mw|mevr|dhr|prof|ir|ing))\.|[!?\n])[ \t\u00a0]*(?:[-*+>|][ \t]*|\d+[.)][ \t]*)?$/u.test(prefix)) continue;

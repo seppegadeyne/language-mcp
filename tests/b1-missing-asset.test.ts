@@ -1,8 +1,8 @@
-// Regression for straffesites-moonshot #183: a missing nl-zipf.tsv must
+// Regression: a missing nl-zipf.tsv must
 // skip the word-frequency layer with a notice, never fail the whole B1 check
 // with ENOENT.
 //
-// Simulates the issue's exact situation: a complete install (dictionaries,
+// Simulates an incomplete install: a complete install (dictionaries,
 // synonyms, node_modules) where ONLY assets/frequency/ is absent — what a
 // checkout of pre-merge master plus a newer dist produced there.
 import { after, before, describe, it } from 'node:test';
@@ -16,7 +16,7 @@ import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js'
 const repo = path.resolve(__dirname, '..');
 const brokenInstall = mkdtempSync(path.join(tmpdir(), 'langmcp-nozipf-'));
 
-describe('missing nl-zipf.tsv degrades gracefully (#183)', { timeout: 30000 }, () => {
+describe('missing nl-zipf.tsv degrades gracefully', { timeout: 30000 }, () => {
   before(() => {
     // Complete install: dist + all assets EXCEPT the frequency table.
     cpSync(path.join(repo, 'dist'), path.join(brokenInstall, 'dist'), { recursive: true });

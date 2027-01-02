@@ -33,6 +33,20 @@ Guidelines for AI agents (Hermes, etc.) working in this repository.
   correct: no client names, project terms, file names, or code words. A
   capitalized `Centre` beside another capitalized word is a name, not a British form.
 
+- **Every check runs in a child process** (`src/isolate.ts`, ADR 004): `tool()` sends each
+  call to a pool, and the server itself never runs a check. Never call a handler, a
+  rule layer, or an external tool from the server side. Start external tools in the same
+  process group (no `detached`) and through `capture` in `src/hunspell.ts`, so that the
+  limits for time, memory, and output cover them.
+- **Text is hostile input.** Time stays linear in its length: no pattern that can retry
+  from every position of a run, no loop over all findings inside a loop over all
+  findings. Anchor a run with a lookbehind, bound a repeat, or sort and search.
+  `tests/bounded-shapes.test.ts` times every exported analysis function and fails on a new
+  one that is not listed in `tests/helpers/slow-shapes.ts`.
+- Text of a document, glossary, file name, or website enters a report line only through
+  `shown()` (one line, no control characters, bounded), and NFC only through `nfc()`.
+  Never spread a list that grows with the text into a call (`Math.max(...list)`).
+
 ## Tool naming (since v0.3.0)
 
 - `check_<language>_text` → check the spelling of a complete text (`dutch`, `us_english`, or `french`).
@@ -67,7 +81,7 @@ Guidelines for AI agents (Hermes, etc.) working in this repository.
   sentences over the limit, findings, at most eight rare words, address form.
   Agents read it often: add a line only when they act on it, and put other
   data under `detail: "full"`. Leave out empty sections. Every `@n` points at
-  the quoted text, so quote slices of the input. No synonym hints: they were
+  the quoted text, so quote slices of the input (a `"` inside becomes `'`). No synonym hints: they were
   often wrong. `tests/eval/b1-amsterdam.ts` and `tests/eval/usage-corpus.ts`
   parse the headings; change them together.
 - Formal words live in `src/formal-words-nl.ts`. An entry needs a public source and an
@@ -150,9 +164,10 @@ Guidelines for AI agents (Hermes, etc.) working in this repository.
   `Not checked:` line. When a rule covers a class on it, shorten the line and move
   the example in `tests/report-wording.test.ts` to a positive test.
 - `check_dutch_text` sorts unknown words (`src/dutch-triage.ts`): likely errors,
-  then names, compounds, English, and other. Sort, never hide: every unknown word
-  stays in the report (`tests/dutch-triage.test.ts` compares the sets), and a
-  word past a limit goes to `other`. The Dutch headings live in that module.
+  then names, compounds, English, and other. Sort, never drop in silence: a
+  report lists at most 300 unknown words (`keepUnknown` in `src/server.ts`), likely
+  errors first, and counts the rest (`tests/dutch-triage.test.ts` compares the sets);
+  a word past a limit of the sorter goes to `other`. The Dutch headings live in that module.
 - `src/closed-grammar.ts` holds the closed grammar patterns (Dutch and US English). A
   new pattern needs at least 20 correct sentences that come close, in
   `tests/closed-grammar.test.ts`; drop it when an ordinary one still fires.
@@ -218,6 +233,9 @@ Guidelines for AI agents (Hermes, etc.) working in this repository.
 - `punctuation_spacing` defaults to `auto` (follow the text's own convention): Belgian
   copy is split between spaced and glued signs. Elision rules report an h-word only
   when it is on the mute-h list; the aspirated-h list follows the OQLF list.
+- A lookbehind with an open run of spaces (`(?<=[.!?]\s*)word`) is quadratic on Node 22: put
+  a lookahead for the next word in front of it (`(?=word)(?<=...)word`). The shape guard
+  (`tests/bounded-shapes.test.ts`) shows this on every Node version.
 - French regexes need Unicode word edges: JavaScript `\b` is ASCII-only and
   never matches next to `é`. Use the `w()` helper in `src/b1rules-fr.ts` or
   `WORD_EDGE` lookarounds. Every new French rule gets incorrect examples and
@@ -292,7 +310,7 @@ Guidelines for AI agents (Hermes, etc.) working in this repository.
 
 ## Development practices
 
-- TypeScript, Node 18+. Tests: `npx tsx --test tests/*.test.ts` (node:test + assert).
+- TypeScript, Node 22+ (run the suite on the lowest version too: older V8 is slower on some patterns). Tests: `npx tsx --test tests/*.test.ts` (node:test + assert).
 - Build: `npx tsc -p tsconfig.json` → `dist/cli.js`.
 - Read CONSTRAINTS.md before writing code. Never weaken it to make a change pass; tightening is fine.
 - Always run the build, tests, and a manual MCP smoke test (for example,

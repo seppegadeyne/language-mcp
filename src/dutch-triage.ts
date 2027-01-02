@@ -6,7 +6,7 @@
  */
 import { getZipf } from './frequency.js';
 import { reviewDutchWords } from './dutch-accept.js';
-import { hunspellRejected, hunspellWords } from './hunspell.js';
+import { hunspellRejected, hunspellSuggestions } from './hunspell.js';
 import { extractWords, type Token } from './tokenize.js';
 
 export interface UnknownWord {
@@ -168,7 +168,12 @@ async function rejected(words: Set<string>, lang: 'nl' | 'en_US'): Promise<Set<s
   const size = Math.max(500, Math.ceil(all.length / PROCESSES));
   const chunks: string[][] = [];
   for (let i = 0; i < all.length; i += size) chunks.push(all.slice(i, i + size));
-  return new Set((await Promise.all(chunks.map((c) => hunspellRejected(c, lang)))).flatMap((s) => [...s]));
+  const halt = new AbortController();
+  try {
+    return new Set((await Promise.all(chunks.map((c) => hunspellRejected(c, lang, halt.signal)))).flatMap((s) => [...s]));
+  } finally {
+    halt.abort(); // one failed run stops the others
+  }
 }
 
 /**
@@ -292,9 +297,10 @@ export async function termWarning(terms: string[]): Promise<string | null> {
     const { unknown } = await reviewDutchWords(text, tokens);
     // Suggestions only decide about lowercase words: a term with a capital reads as a name.
     const lowercase = unknown.map((t) => t.clean).filter((w) => /^\p{Ll}/u.test(w));
-    const chunks: string[][] = [];
-    for (let i = 0; i < Math.min(lowercase.length, TERM_SUGGESTIONS); i += TERM_CHUNK) chunks.push(lowercase.slice(i, i + TERM_CHUNK));
-    const suggestions = new Map((await Promise.all(chunks.map((c) => hunspellWords(c)))).flatMap((m) => [...m]));
+    const compared = [...new Set(lowercase.slice(0, TERM_SUGGESTIONS))];
+    const found = await hunspellSuggestions(compared, 'nl', TERM_CHUNK, TERM_SUGGESTIONS / TERM_CHUNK);
+    if (found.includes(undefined)) throw new Error('hunspell needed too much time for suggestions, or failed');
+    const suggestions = new Map(compared.map((w, i) => [w, found[i]]));
     const words = unknown.map((t) => ({ word: t.clean, suggestions: suggestions.get(t.clean)?.suggestions ?? [], count: 1, first_index: t.index }));
     const { likely } = await triageDutch(words, new Set());
     const limit = lowercase.length > TERM_SUGGESTIONS

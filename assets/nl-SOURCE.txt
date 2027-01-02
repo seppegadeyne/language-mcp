@@ -1,0 +1,17 @@
+Dutch hunspell dictionary: provenance
+=====================================
+
+Files: nl.dic, nl.aff
+Upstream: OpenTaal, "Nederlands woordenboek voor spellingcontrole"
+          https://github.com/OpenTaal/opentaal-hunspell (named in LICENSE.txt)
+Version: 2.20.23, 2023-03-10 14:03:12 (datetimeversion.txt, bundled with the files)
+Added: 2026-09-21, in the first commit of this repository; not changed since.
+License: Revised BSD License and/or CC BY 3.0, see LICENSE.txt.
+
+Not recorded when the files were added: the download address, the upstream
+commit, and an upstream checksum. The sums below are those of the files in this
+repository. They were not compared with an upstream release.
+
+SHA-256
+  nl.dic  33aa357194e7e90e2e4791aeca925a6ad29dbf20e2291bfbbb3ff77ffe4cf0be
+  nl.aff  1a042dc6b6580afd4588679c894f5fc41e99567159c09e0d262708c3f33ac41e

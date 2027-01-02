@@ -47,7 +47,7 @@ file, one per line (see the README).
 - Hyphenated words are checked per part (`garde-corps`, `peut-être`, `avez-vous`).
   Non-breaking spaces (U+00A0, U+202F) before `; : ? !` are not part of any word, so
   they cause no flags and shift no positions.
-- All-caps tokens of up to five letters (acronyms such as HWV, EN) are skipped, like in
+- All-caps tokens of up to five letters (acronyms such as QZX, EN) are skipped, like in
   the other languages. Brand names that are not acronyms (Skylotec) are reported:
   pass them in `protected_terms`.
 - The suffix of a digit ordinal (`1er`, `2es`, `3e`, also `2ème`) is not a word for the
@@ -56,14 +56,15 @@ file, one per line (see the README).
 - Spelling stops after 20,000 words with `INCOMPLETE:` and an error result.
 - Texts with more than 25 unique words: `hunspell -L` (no suggestions, same tokenizer)
   first finds the rejected words, and `-a` computes suggestions only for those, in four
-  parallel chunks, for the first 200 unknown words; the report says how many more are
+  parallel chunks, for the first 200 unknown words and for at most 5 s in total; the report says how many more are
   listed without suggestions. French suggestions cost about 0.14 s per unknown word, so
   a long Wikipedia article (16,700 words) used to time out after 20 s and now takes
   about 6 s. The `-L` verdicts matched `-a` exactly on 12,000 French, 1,714 Dutch, and
   2,818 English words (ADR 001 parity; `tests/hunspell-prepass.test.ts`). The same path
   serves the Dutch and US English spelling tools.
 - HTML entities (`&nbsp;`, `&eacute;`), Roman ordinals (`XXème`), and the parts of
-  inclusive forms with a middle dot (`auteur·rice·s`) are not reported as words.
+  inclusive forms with a middle dot (`auteur·rice·s`; a closed list of endings) are not
+  reported as words. Any other word next to a middle dot is checked.
 - hunspell runs with a forced UTF-8 locale when the client environment has none.
 
 ### Rule layer (`src/french-spelling.ts`, since v0.12.0)
